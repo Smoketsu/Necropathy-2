@@ -199,8 +199,8 @@ leash, recall or pathfinding.
 Owner decision: **one weapon per shape.** A **weapon** fills one of the 4 weapon slots and is
 either a spell (fires from the necromancer) or a summon class (ghosts in the host). N1's whole
 roster was sorted by what the attack physically does; each shape keeps one weapon, and the
-others that did the same thing are folded into it (their best trick can come back as its
-evolution or as a relic). Every weapon has levels 1 to `WEAPON_MAX_LEVEL` and acts on its own.
+others that did the same thing are folded into it. The folded weapons may return later as
+**skins or alternate versions** of the kept one (owner idea, not yet decided: section 15.1). Every weapon has levels 1 to `WEAPON_MAX_LEVEL` and acts on its own.
 
 ### Spells: 17 shapes kept
 
@@ -489,6 +489,7 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 | Nov 29, 2026 | **The player is physically simulated**: bunny-hopping and gaining speed by sliding on ramps must come from the movement simulation (section 3). | Owner answer. |
 | Nov 29, 2026 | ~~Summon classes are the only weapons.~~ **Reversed the same day: spells stay, and the roster shrinks** (N1's is too large for this genre). | Owner answer. |
 | Nov 29, 2026 | **One weapon per shape**: each attack shape exists once (one blast, one slash, one lightning, ...). Sorted from N1's full roster: 17 spells + 13 classes (section 5). | Owner answer. |
+| Nov 29, 2026 | **The shape list in section 5 is approved** (the 30 kept weapons, the groupings, the four shapes left out). | Owner answer. |
 | Nov 29, 2026 | **Summons are ghosts that track with the player**, not physical bodies, so they keep up no matter what (section 4). | Owner answer. |
 
 ### 15.1 Open Questions for the owner
@@ -496,9 +497,11 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 1. **Can ghosts be hurt?** This draft says no: they are not bodies, so only the necromancer has
    health. The alternative (ghosts can be
    dispelled and re-form) brings back army upkeep. Recommended: no. (The Mender then heals only the necromancer, and the Warder folds into it.)
-2. **The shape list (section 5).** Check the groupings: which spell stands for each shape is my
-   pick (base-game ones first), and four N1 shapes are left out (raise the slain, take control,
-   decoys, the planted banner). Raise Dead could return as temporary ghosts if you want it.
+2. **Folded weapons as skins or alternate versions** (owner idea, "maybe"). Two ways to do it:
+   a **skin** is cosmetic only (the Draugr Thane's sprite on the Warrior; the cheap one, N1's
+   skin rule), an **alternate version** is the same shape with one changed rule (the Thane's
+   strikes slow), unlocked in the Ossuary and chosen before the run. Recommended: skins first,
+   since the sprites exist; alternate versions only where the changed rule is worth a choice.
 3. **Story.** Sequel after the First Spring, a prequel, or no stated link? It decides whether the
    Crimson Covenant is the right first enemy, and why the army is ghosts now.
 4. **Run shape.** 3 depths × 10:00 as drafted, or one long stage as in N1?
