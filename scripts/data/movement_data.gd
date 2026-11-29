@@ -1,0 +1,63 @@
+## MovementData: every tunable number of the necromancer's momentum simulation
+## (GDD §3, "Movement variables"), read by NecroMotor. Data only, no logic.
+## GDD values are tagged `# GDD §3`; numbers the GDD does not give are
+## `# TUNING (not in GDD)`.
+class_name MovementData
+extends RefCounted
+
+## Simulation tick in seconds (fixed 60 Hz, GDD §13).
+const TICK: float = 1.0 / 60.0  # GDD §13
+
+## Top ground speed from running alone, m/s (0+).
+const RUN_SPEED: float = 7.0  # GDD §3
+## Acceleration toward RUN_SPEED on the ground, m/s² (also the stopping rate with no input).
+const RUN_ACCEL: float = 60.0  # GDD §3
+## Rate at which ground speed above RUN_SPEED is lost while running, 1/s (fraction of the excess per second).
+const GROUND_FRICTION: float = 10.0  # GDD §3
+## Upward speed at the start of a jump, m/s.
+const JUMP_SPEED: float = 8.5  # GDD §3
+## Downward acceleration in the air, m/s².
+const GRAVITY: float = 20.0  # GDD §3
+## Steering strength in the air, m/s². Air steering can turn the velocity but never
+## raises its magnitude above max(current speed, RUN_SPEED); speed gain is AIR_STRAFE_GAIN's job.
+const AIR_ACCEL: float = 18.0  # GDD §3
+## Most horizontal speed one well-strafed hop can add, m/s per hop (0 disables air strafing).
+const AIR_STRAFE_GAIN: float = 1.0  # GDD §3
+## Speed one radian of camera turn adds while strafing into the turn in the air, m/s per rad
+## (capped per hop by AIR_STRAFE_GAIN; ~40° of turn earns the full gain).
+const AIR_STRAFE_PER_RAD: float = 1.5  # TUNING (not in GDD)
+## Grace period after leaving the ground in which a jump still works, s.
+const COYOTE_TIME: float = 0.10  # GDD §3
+## A jump pressed this long before landing (or held) re-jumps on landing with no friction, s.
+const HOP_WINDOW: float = 0.12  # GDD §3
+
+## Speed loss while sliding, m/s² (a constant deceleration, not a share of speed).
+## Changed from the GDD's 0.6 1/s: a proportional drag caps a 17° slide near 9 m/s
+## (barely above RUN_SPEED); a constant 1.5 m/s² lets slopes build speed up to the
+## soft cap and still ends a flat slide from 10 m/s in about 4 s.
+const SLIDE_FRICTION: float = 1.5  # TUNING (GDD §3 said 0.6 1/s)
+## Share of gravity's downhill pull a slide turns into speed, × (0 = none, 1 = all).
+const SLIDE_SLOPE_GAIN: float = 1.0  # GDD §3
+## Below this horizontal speed a slide cannot start and a running slide ends, m/s.
+const SLIDE_MIN_SPEED: float = 4.0  # GDD §3
+## Steering strength while sliding, m/s² (turns the slide without adding speed).
+const SLIDE_STEER: float = 6.0  # TUNING (not in GDD)
+
+## Horizontal speed above which overspeed decays, m/s.
+const SOFT_SPEED_CAP: float = 16.0  # GDD §3
+## Rate at which speed above SOFT_SPEED_CAP bleeds off, 1/s (fraction of the excess per second).
+const OVERSPEED_DECAY: float = 1.5  # GDD §3
+
+## Length of the Grave Step dash, m.
+const GRAVE_STEP_DISTANCE: float = 6.0  # GDD §3
+## Duration of the dash, s (speed during it = distance / time = 40 m/s).
+const GRAVE_STEP_TIME: float = 0.15  # TUNING (not in GDD), N1's DASH_DURATION
+## Invulnerable time from the start of the dash, s.
+const GRAVE_STEP_IFRAMES: float = 0.2  # GDD §3
+## Time between dashes, s.
+const GRAVE_STEP_COOLDOWN: float = 5.0  # GDD §3
+
+## Starting health of the necromancer, HP.
+const PLAYER_MAX_HP: float = 100.0  # GDD §3
+## Height of the necromancer's body centre above its feet, m (bolts and contact use it).
+const BODY_CENTRE: float = 0.9  # TUNING (not in GDD)
