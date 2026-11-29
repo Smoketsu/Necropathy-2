@@ -1,6 +1,6 @@
 # Necropathy 2: Game Design Document
 
-Status: **third draft** (Nov 29, 2026; the owner's first answers are in section 15.0). Nothing here is built yet.
+Status: **fourth draft** (Nov 29, 2026; the owner's first answers are in section 15.0). Nothing here is built yet.
 Every number is a starting value to be tuned in the prototype, and is tagged `TUNING`.
 Section 15.0, "Resolved Decisions", overrides everything else once the owner starts answering
 the open questions in section 15.1.
@@ -44,8 +44,9 @@ explorable map). The world, factions, classes and names are Necropathy's own.
 2. **Spells and a ghost host.** This is still Necropathy. The necromancer's spells fire on their
    own and a host of ghosts fights around them. No other game in the genre has the host, so it
    is the thing to protect.
-3. **A small roster.** 12 weapons, not N1's 40-odd. Every one must be worth a slot and easy to
-   tell apart at a glance.
+3. **One weapon per shape.** N1 has 54 spells and 31 summon classes, and many do the same thing
+   with a different skin. Here each attack shape exists once (one blast, one slash, one
+   lightning, ...), so every weapon is easy to tell apart at a glance.
 4. **The map is the loot table.** Power is lying around the map. Every minute is a choice between
    farming the swarm for XP and running to the next shrine.
 5. **Break the game.** Relics stack without a cap. A good run ends with numbers that look wrong.
@@ -59,7 +60,7 @@ explorable map). The world, factions, classes and names are Necropathy's own.
 |---|---|
 | Autonomous undead horde | **Kept**, as ghosts bound to the necromancer (section 4). |
 | Undead are physical bodies that block for the player | **Dropped.** Ghosts block nothing; moving is the only defence. |
-| 12 spells and about 30 summon classes | **Shrunk** to 6 spells and 6 classes (section 5). |
+| 54 spells and 31 summon classes | **Shrunk** to one per shape: 17 spells and 13 classes (section 5). |
 | Enemies always advance on the player, nobody kites | **Kept.** Ranged enemies advance while shooting. |
 | The Bone Ring is the only formation | **Kept**, in 3D (section 4). |
 | Evolutions come from chests, paired passive must be maxed | **Kept** (coffins; the passive is now a tome). |
@@ -172,7 +173,7 @@ leash, recall or pathfinding.
   player goes is where the army hits.
 - **Ghosts are not bodies.** They do not block enemies, are not pushed, and (draft assumption,
   open question 15.1) **cannot be hurt**. The necromancer is the only thing the enemy can kill.
-  Defence is movement, max HP and Orb Shield.
+  Defence is movement, max HP, Orb Shield and the Mender.
 - **Ghosts per class.** Each class level adds ghosts up to the class's cap; the host is capped at
   `ARMY_CAP`.
 - **Dread Rally:** for `RALLY_TIME` every ghost attacks faster and harder, and the ring pushes
@@ -195,34 +196,62 @@ leash, recall or pathfinding.
 
 ## 5. Weapons: Spells and Summon Classes
 
-Owner decision: **spells stay, and the roster shrinks.** A **weapon** fills one of the 4 weapon
-slots and is either a spell (fires from the necromancer) or a summon class (ghosts in the host).
-Version 1 has **12 weapons: 6 spells and 6 classes**. Every weapon has levels 1 to
-`WEAPON_MAX_LEVEL` and acts on its own. Which 12 is a draft pick (open question 15.1).
+Owner decision: **one weapon per shape.** A **weapon** fills one of the 4 weapon slots and is
+either a spell (fires from the necromancer) or a summon class (ghosts in the host). N1's whole
+roster was sorted by what the attack physically does; each shape keeps one weapon, and the
+others that did the same thing are folded into it (their best trick can come back as its
+evolution or as a relic). Every weapon has levels 1 to `WEAPON_MAX_LEVEL` and acts on its own.
 
-**Spells:**
+### Spells: 17 shapes kept
 
-| Spell | Behaviour in 3D | Evolution (paired tome) |
-|---|---|---|
-| Shadow Bolt | Homing bolt at the nearest (or strongest: N1's toggle kept) enemy. | Void Lance (Damage) |
-| Orb Shield | Orbs circle the necromancer; block shots, hit on contact. The defensive pick. | Eclipse Ward (Max HP) |
-| Bone Spear | Piercing line in the direction of travel; damage scales with current speed. | Ossuary Lance (Move Speed) |
-| Corpse Explosion | Recent corpses detonate. Stronger the denser the swarm. | Grave Eruption (Area) |
-| Plague Cloud | A rotting trail left behind the necromancer: rewards moving. | Pestilence (Duration) |
-| Soul Chains | Arcing lightning between enemies. | Chains of the Damned (Attack Speed) |
+| Shape | Kept spell | What it does | Evolution (N1) | Same shape in N1, folded in |
+|---|---|---|---|---|
+| Homing bolt | **Shadow Bolt** | Bolts seek the nearest or strongest enemy. | Void Barrage | Soul Caster, Paris's Arrow, Pack Leap |
+| Orbit | **Orb Shield** | Orbs circle you, hit on contact and catch shots. | Eclipse Ward | Forbidden Verse, Night Swarm, Scrap Swarm, Black Sun |
+| Emanating blast | **Shadow Blast** | A burst around you that wounds and slows. | Abyssal Detonation | Revelation, Barrow Grasp |
+| Piercing line | **Bone Spear** | Spears straight ahead through everything; damage scales with your speed. | Ossuary Lance | Gungnir, Hearse Run, Stampede, Wild Hunt |
+| Slash | **Flaming Sword** | A wide arc in front of you cuts every enemy in it. | Sword at the Gate | Moonfang |
+| Lightning | **Soul Chains** | Arcs from enemy to enemy, slowing each. | Chains of the Damned | Stolen Thunder, Valkyrie Spear |
+| Sweeping beam | **Death Ray** | A laser sweeps a full circle around you. | Event Horizon | Burning Eye |
+| Sky strike | **Meteor Call** | A telegraphed meteor falls on the densest pack. | Extinction Event | Brimstone, Fall from Grace, Cannonade, Anchor Drop, Feather's Verdict |
+| Lingering cloud | **Plague Cloud** | Settles on packed enemies and rots them. | Pestilence | Root and Rot, River Styx |
+| Aura | **Wither** | A decay field around you that shreds armour. | Necrotic Blight | Hex Circle |
+| Drain tether | **Soul Siphon** | Tethers the strongest enemies and heals you. | Soul Rapture | none |
+| Kill burst | **Corpse Explosion** | Fresh corpses near you detonate. | Grave Eruption | Bone Beetles |
+| Pushing wave | **Undertow** | A wave rolls out ahead and shoves enemies back. | Maelstrom | none |
+| Trail | **Bone Mines** | Mines dropped behind you as you move. | Killing Ground | none |
+| Bouncer | **Wheel of Eyes** | A burning wheel rolls out and rebounds off terrain. | Ophanim | Chain Shot |
+| Wall | **Bone Wall** | A wall of spikes that holds enemies and tears them. | Charnel Bastion | none |
+| Launch | **Hero's Fist** | Punches the strongest enemy flying through the rest. | Doomsday | Tractor Beam |
 
-**Summon classes** (ghosts, section 4):
+**Unique in N1 but left out, because the shape depends on physical bodies or on standing still**
+(open question 15.1): raising the slain (Raise Dead; also Death Mark, Call of the Drowned, Linen
+Bind), taking control of an enemy (Hollow Puppet, Temptation; the Bound Succubus class below
+covers it), decoys (Hundred Shadows, Glamour: enemies here only ever chase the necromancer) and
+the planted buff (Banner of the Dead: rewards not moving).
 
-| Class | Role | What its ghosts do | Evolution (paired tome) |
-|---|---|---|---|
-| Skeleton Warrior | Melee | Fast single strikes on the nearest enemy. | Death Knight (Ghost Count) |
-| Skeleton Archer | Ranged | Arrows at the nearest or strongest enemy. | Gravebow (Luck: crits) |
-| Skeleton Mage | Area | Slow bolts that burst on impact. | Lich (XP Gain) |
-| Bone Hounds | Melee pack | Many weak ghosts; strikes chain; damage scales with speed. | Hellhound (Strike Range) |
-| Corpse Abomination | Melee area | Flies out and stomps: a ground ring that staggers. | Bone Colossus (Pickup Radius) |
-| Crypt Gargoyle | Diver | Circles overhead and dives on packs; the answer to fliers. | Cathedral Horror (Curse) |
+### Summon classes: 13 shapes kept
 
-Evolution names are N1's where one exists; the tome pairings are first guesses (`TUNING`).
+Ghosts block nothing, so N1's many blockers all collapse into "melee striker" or "stomp".
+
+| Shape | Kept class | What its ghosts do | Evolution (N1) | Same shape in N1, folded in |
+|---|---|---|---|---|
+| Melee striker | **Skeleton Warrior** | Fast single strikes on the nearest enemy. | Death Knight | Draugr Thane, Blood Spawn, Ushabti Sentinel, Myrmidon Shades, Archfiend |
+| Ranged shot | **Skeleton Archer** | Arrows at the nearest or strongest enemy. | Gravebow | Grave Drone, Iron Revenant |
+| Burst caster | **Skeleton Mage** | Orbs that burst over packs. | Lich | Corpse Catapult |
+| Ground stomp | **Corpse Abomination** | Flies out and stomps: a ring that staggers. | Bone Colossus | Bone Golem, Bound Oni, Ossuary Oak |
+| Dash-through | **Grave Rogue** | Dashes through a line of enemies; bleeds. | Shadow Reaper | Bonehorn, Bound Ophan, Fallen Hero |
+| Aerial dive | **Crypt Gargoyle** | Circles overhead and dives on packs. | Cathedral Horror | Fallen Seraph |
+| Freeze | **Frost Wraith** | Chills enemies near it, then locks packs in ice. | Winter Revenant | none |
+| Pack | **Bone Hounds** | Many weak ghosts on one prey; bite harder together; scale with speed. | Hellhound | none |
+| Wail | **Banshee** | A wave that slows enemies and weakens their hits. | Keening Lady | none |
+| Grab | **Spawn of the Deep** | Tentacles seize enemies and hold them fast. | Leviathan | Ghost Saucer |
+| Bomber | **Powder Wraith** | Flies into a pack, bursts, re-forms at the ring. | Magazine Lord | none |
+| Charm | **Bound Succubus** | Charmed enemies fight for you for a while. | Lilim Matriarch | none |
+| Healer | **Grave Mender** | Heals the necromancer. | Profane Bishop | Crypt Warder |
+
+Each evolution keeps N1's rule (weapon maxed + its paired tome maxed, from a coffin). With 30
+weapons and 12 tomes, several weapons share a tome; the pairings are set in the prototype.
 
 - A level-up offers 3 cards from: a new weapon (if a slot is free), a new tome (if a slot is
   free), or +1 level of something held.
@@ -252,7 +281,7 @@ Evolution names are N1's where one exists; the tome pairings are first guesses (
   damage per m/s of speed", "coffins cost 20% less". Version 1 target: 40 relics.
 - **Evolutions:** a weapon at `WEAPON_MAX_LEVEL` whose paired tome is at `TOME_MAX_LEVEL` evolves
   from the next coffin (N1's owner rule, kept; recipes are discovered, never hinted, and the
-  Codex shows them once found). One evolution per weapon, 12 in all (section 5).
+  Codex shows them once found). One evolution per weapon (section 5).
 - **Synergies:** army synergies switch on at class Lv 2 of each required class and are hinted on
   cards, as in N1. Version 1 ships three: Warriors + Mages, Archers + Hounds, Abomination + Gargoyle.
 
@@ -439,7 +468,7 @@ off-screen threats (fliers, charging heavies).
 |---|---|---|
 | **M0 Movement toy** | Grey-box heightmap with ramps, the momentum simulation, a ring of 10 Warrior ghosts (N1 sprites), Shadow Bolt, sprite fodder, the bot. | Are hopping and ramp slides fun? Does a host that only strikes near you feel like an army? |
 | **M1 Vertical slice** | Graveyard depth 1: map generation, 3 spells, 3 classes, 6 tomes, 15 relics, Soul Fonts, coffins, the Boss Gate, Sir Alaric, level-ups, the autotest. | Is one depth a good 10 minutes? |
-| **M2 Full run** | 3 depths, all 12 weapons and 12 tomes, 40 relics, evolutions, every point of interest, both maps, three bosses, the Reckoning. | Do builds break in a good way? |
+| **M2 Full run** | 3 depths, all 30 weapons and 12 tomes, 40 relics, evolutions, every point of interest, both maps, three bosses, the Reckoning. | Do builds break in a good way? |
 | **M3 Meta** | Soul Ash, the Ossuary, quests, 4 characters, the Codex, saves. | Is there a reason for run 20? |
 | **M4 Polish and release** | Art and audio pass, balance, settings, the desktop and desktop Web exports. | |
 
@@ -458,19 +487,18 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 | Nov 29, 2026 | **Billboard art for now**: 2D pixel sprites in a 3D world (section 11). | Owner answer. |
 | Nov 29, 2026 | **Desktop and desktop Web first.** No phones or touch in version 1. | Owner answer. |
 | Nov 29, 2026 | **The player is physically simulated**: bunny-hopping and gaining speed by sliding on ramps must come from the movement simulation (section 3). | Owner answer. |
-| Nov 29, 2026 | ~~Summon classes are the only weapons.~~ **Reversed the same day: spells stay, and the roster shrinks** (N1's is too large for this genre). Draft: 6 spells + 6 classes. | Owner answer. |
+| Nov 29, 2026 | ~~Summon classes are the only weapons.~~ **Reversed the same day: spells stay, and the roster shrinks** (N1's is too large for this genre). | Owner answer. |
+| Nov 29, 2026 | **One weapon per shape**: each attack shape exists once (one blast, one slash, one lightning, ...). Sorted from N1's full roster: 17 spells + 13 classes (section 5). | Owner answer. |
 | Nov 29, 2026 | **Summons are ghosts that track with the player**, not physical bodies, so they keep up no matter what (section 4). | Owner answer. |
 
 ### 15.1 Open Questions for the owner
 
 1. **Can ghosts be hurt?** This draft says no: they are not bodies, so only the necromancer has
    health. The alternative (ghosts can be
-   dispelled and re-form) brings back army upkeep. Recommended: no. (The Mender and Warder are
-   cut from the roster for this reason: with nothing to heal but the necromancer, Orb Shield
-   and Max HP cover defence.)
-2. **Which 12 weapons?** Section 5 is my pick of 6 spells and 6 classes, and 12 is my number.
-   Swap any in or out; cut spells include Shadow Blast, Soul Siphon, Death Mark, Bone Wall,
-   Wither and Raise Dead.
+   dispelled and re-form) brings back army upkeep. Recommended: no. (The Mender then heals only the necromancer, and the Warder folds into it.)
+2. **The shape list (section 5).** Check the groupings: which spell stands for each shape is my
+   pick (base-game ones first), and four N1 shapes are left out (raise the slain, take control,
+   decoys, the planted banner). Raise Dead could return as temporary ghosts if you want it.
 3. **Story.** Sequel after the First Spring, a prequel, or no stated link? It decides whether the
    Crimson Covenant is the right first enemy, and why the army is ghosts now.
 4. **Run shape.** 3 depths × 10:00 as drafted, or one long stage as in N1?
