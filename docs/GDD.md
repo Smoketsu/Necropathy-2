@@ -1,0 +1,442 @@
+# Necropathy 2: Game Design Document
+
+Status: **first draft for owner review** (Nov 29, 2026). Nothing here is built yet.
+Every number is a starting value to be tuned in the prototype, and is tagged `TUNING`.
+Section 15.0, "Resolved Decisions", overrides everything else once the owner starts answering
+the open questions in section 15.1.
+
+## Pitch
+
+**Necropathy 2** is a 3D third-person horde survivor. You are a necromancer who runs, jumps,
+slides and bunny-hops across a large open map while your spells fire on their own and your undead
+army rides in a ring around you. You explore for shrines, coffins and grave mounds, stack a build
+that gets ridiculous, break the stage boss's gate, and descend. Runs are short (about 10 minutes a
+depth), loud, and meant to be broken.
+
+Genre reference: the 3D "survivors-like" (auto-attacking roguelike with momentum movement and an
+explorable map). The world, factions, classes, spells and names are Necropathy's own.
+
+## Table of Contents
+
+1. Vision and Pillars
+2. Core Loop
+3. Player Necromancer and Controls
+4. Undead Horde
+5. Weapons: Spells and Summon Classes
+6. Tomes, Relics, Evolutions and Synergies
+7. Enemies and Bosses
+8. Maps, Depths and the Run Clock
+9. Progression (meta)
+10. UI and HUD
+11. Art Direction
+12. Audio
+13. Technical Architecture and Performance Budgets
+14. Development Roadmap
+15. Resolved Decisions and Open Questions
+
+---
+
+## 1. Vision and Pillars
+
+1. **Momentum is power.** Moving well is the main skill. A player who chains slides and hops
+   outruns the swarm, reaches more shrines and gets a stronger build. Standing still is the
+   careless way to play.
+2. **The horde is your weapon.** This is still Necropathy. Half of your damage is an undead army
+   that body-blocks for you. No other game in the genre has this, so it is the thing to protect.
+3. **The map is the loot table.** Power is lying around the map. Every minute is a choice between
+   farming the swarm for XP and running to the next shrine.
+4. **Break the game.** Relics stack without a cap. A good run ends with numbers that look wrong.
+   This is a deliberate change from Necropathy 1, where builds were paced to complete at 16-18
+   minutes.
+5. **Ten-minute decisions.** A depth is short. One more run should always feel possible.
+
+### What carries over from Necropathy 1, and what does not
+
+| Necropathy 1 rule | Necropathy 2 |
+|---|---|
+| Autonomous undead horde, undead don't dodge, Warriors block | **Kept.** |
+| Enemies always advance on the player, nobody kites | **Kept.** Ranged enemies advance while shooting. |
+| The Bone Ring is the only formation | **Kept**, in 3D (section 4). |
+| Evolutions come from chests, paired passive must be maxed | **Kept** (coffins; the passive is now a tome). |
+| One innate passive per playable character, no exclusive cards | **Kept.** |
+| Soul Ash kept on death; Profane Pact trades difficulty for reward | **Kept** (Pact Altars on the map). |
+| Data-driven numbers, single paths for modifiers, pooling, determinism per seed, headless autotest | **Kept** (section 13). |
+| 20:00 countdown, boss with 3:00 left | **Changed**: 10:00 per depth, the player opens the boss gate (section 8). |
+| "Not too powerful too quickly" | **Dropped.** Pillar 4 replaces it. |
+| 24 actives for 6 slots | **Changed**: 4 weapon slots + 4 tome slots + unlimited relics. |
+| Top-down 2D pixel art | **Changed**: low-poly 3D with pixel textures (section 11). |
+| Online co-op (lockstep) | **Not in version 1.** The simulation stays deterministic so it can come later. |
+| 15 acts, 45 stages | **Not carried.** Version 1 ships 2 maps (section 8). |
+
+---
+
+## 2. Core Loop
+
+**In a run (about 10 minutes a depth):**
+
+1. Drop into a generated map. Spells auto-fire; the army fights around you.
+2. Kill enemies → soul crystals (XP) and gold.
+3. Level up → pick 1 of 3 cards (a weapon, a tome, or an upgrade to one you hold).
+4. Explore → shrines (free stats), coffins (relics, cost gold), grave mounds (free summons),
+   Pact Altars (risk for reward), the merchant.
+5. Find the **Boss Gate**, open it when ready, kill the boss, **descend** to the next depth with the
+   whole build. Or stay until 0:00, when the Reckoning comes for you.
+6. Die, or clear depth 3. Bank Soul Ash either way.
+
+**Between runs:** spend Soul Ash in the Ossuary to unlock characters, weapons, tomes and relics
+into the pool; complete quests for more unlocks.
+
+---
+
+## 3. Player Necromancer and Controls
+
+Third-person camera behind the necromancer. The player never presses an attack button.
+
+| Action | Keyboard / mouse | Gamepad | Notes |
+|---|---|---|---|
+| Move | WASD | Left stick | Camera-relative. |
+| Camera | Mouse | Right stick | Free orbit; spells aim themselves. |
+| Jump | Space | A | Hold to hop again on landing (bunny-hop). |
+| Slide | Ctrl | B | Keeps and builds speed on downslopes. |
+| Grave Step | Shift | RB | Returning from N1: short invulnerable dash, on a cooldown. |
+| Dread Rally | Q | LB | Returning from N1: kill-charged ultimate, raises the fallen army. |
+| Interact | E | X | Coffins, the merchant, the Boss Gate. Shrines charge by standing in them. |
+
+Touch controls and the Web build are an open question (15.1); nothing here blocks them.
+
+### Movement model
+
+- **Ground run** with fast acceleration, so the necromancer always feels responsive.
+- **Jump** with air control. Holding jump re-jumps on the frame of landing and keeps horizontal
+  speed, so hopping is faster than running once speed is built.
+- **Slide** has low friction. On a downslope it adds speed; on flat ground it slowly loses it. A
+  slide into a jump carries the slide speed into the air.
+- **Speed is capped softly**, not hard: above the soft cap, extra speed decays over time instead
+  of being clipped, so slope tricks pay off for a few seconds.
+- **No fall damage.** Height is always good for the player.
+- **Speed bonus:** some weapons and tomes scale with current speed (pillar 1 made into a build).
+
+### Movement variables (all `TUNING`, first prototype values)
+
+| Variable | Value | Unit | What it is |
+|---|---|---|---|
+| `RUN_SPEED` | 7.0 | m/s | Top ground speed from running alone, before bonuses. |
+| `RUN_ACCEL` | 60 | m/s² | How fast the necromancer reaches `RUN_SPEED` on the ground. |
+| `GROUND_FRICTION` | 10 | 1/s | Rate at which speed above the input direction is lost while running. |
+| `JUMP_SPEED` | 8.5 | m/s | Upward speed at the start of a jump (about 1.8 m apex with `GRAVITY`). |
+| `GRAVITY` | 20 | m/s² | Downward acceleration in the air. |
+| `AIR_ACCEL` | 18 | m/s² | Steering strength in the air; low enough that momentum matters. |
+| `COYOTE_TIME` | 0.10 | s | Grace period after leaving a ledge in which a jump still works. |
+| `HOP_WINDOW` | 0.12 | s | Jump held or pressed this long before landing re-jumps with no friction applied. |
+| `SLIDE_FRICTION` | 0.6 | 1/s | Speed loss while sliding on flat ground (compare `GROUND_FRICTION`). |
+| `SLIDE_SLOPE_GAIN` | 1.0 | × gravity along slope | How much of the downhill pull a slide turns into speed. |
+| `SLIDE_MIN_SPEED` | 4.0 | m/s | Below this a slide ends and the necromancer stands up. |
+| `SOFT_SPEED_CAP` | 16 | m/s | Horizontal speed above which the decay below applies. |
+| `OVERSPEED_DECAY` | 1.5 | 1/s | Rate at which speed above `SOFT_SPEED_CAP` bleeds off. |
+| `GRAVE_STEP_DISTANCE` | 6 | m | Length of the Grave Step dash. |
+| `GRAVE_STEP_IFRAMES` | 0.2 | s | Invulnerable time during the dash (N1 value). |
+| `GRAVE_STEP_COOLDOWN` | 5 | s | Time between dashes (N1 value). |
+| `PICKUP_RADIUS` | 3.0 | m | Distance at which crystals and gold fly to the player, before tomes. |
+| `PLAYER_MAX_HP` | 100 | HP | Starting health of the default character. |
+
+---
+
+## 4. Undead Horde
+
+The army is what makes this Necropathy. The risk in 3D is that a fast player leaves it behind, so
+the horde is built to **keep up, never to be babysat**.
+
+- **The Bone Ring rides with you.** Summons hold posts on a ring around the necromancer:
+  blockers and flankers on the ring, ranged and priests inside. The ring follows the ground under it.
+- **Leash and recall.** A summon further than `HORDE_LEASH` from its post stops fighting and
+  sprints back. Further than `HORDE_RECALL`, or with no ground path (the player jumped a cliff),
+  it sinks into the earth and rises at its post after `RECALL_RISE_TIME`. The player never waits.
+- **Speed match.** Summons move at the necromancer's current speed plus a margin while returning,
+  so a bunny-hopping player keeps a ring, only a looser one. Standing and fighting gives the
+  tightest, strongest ring. That is the trade: speed for exploration, stillness for army damage.
+- **Fewer, heavier bodies than N1.** The 3D budget and readability both want a smaller army. Each
+  class level adds bodies up to its cap; the whole army is capped at `ARMY_CAP`.
+- **Undead don't dodge** and **Warriors block**: enemies path around or through blockers the same
+  way as in N1 (push-out on the ground plane).
+- **Death and return.** A fallen summon comes back after its class's respawn time, or at once with
+  Dread Rally.
+- **Grave mounds** on the map raise a free temporary summon of a random owned class when the
+  player runs over them.
+
+| Variable | Value | Unit | What it is |
+|---|---|---|---|
+| `ARMY_CAP` | 40 | bodies | Most permanent summons alive at once across all classes. |
+| `RING_RADIUS_MIN` / `_MAX` | 2.5 / 6.0 | m | Ring radius for the smallest and the largest army. |
+| `HORDE_LEASH` | 12 | m | Distance from its post at which a summon breaks off and returns. |
+| `HORDE_RECALL` | 25 | m | Distance at which a summon is pulled through the earth to its post. |
+| `RECALL_RISE_TIME` | 0.6 | s | Time a recalled summon takes to rise before it can act. |
+| `RETURN_SPEED_MARGIN` | 1.25 | × player speed | Speed of a summon running back to its post. |
+| `MOUND_SUMMON_LIFE` | 30 | s | Lifetime of a grave mound's temporary summon. |
+
+**Version 1 summon classes** (all returning from N1, rebuilt in 3D): Skeleton Warrior (blocker),
+Skeleton Archer (ranged), Skeleton Mage (area caster), Grave Mender (heals), Bone Hounds (fast
+pack), Corpse Abomination (heavy blocker, stomp), Crypt Gargoyle (flier, swoop), Banshee (debuff
+wail). The flier and the swoop get real height in 3D.
+
+---
+
+## 5. Weapons: Spells and Summon Classes
+
+A **weapon** is anything that fills one of the 4 weapon slots: a spell (fires from the
+necromancer) or a summon class (bodies in the ring). Every weapon has levels 1 to `WEAPON_MAX_LEVEL`
+and fires or acts on its own.
+
+**Version 1 spells** (returning names, 3D behaviour):
+
+| Spell | Behaviour in 3D |
+|---|---|
+| Shadow Bolt | Homing bolt at the nearest (or strongest: toggle kept) enemy. The starter. |
+| Orb Shield | Orbs circle the necromancer at chest height; block shots, hit on contact. |
+| Shadow Blast | Ground ring burst around the necromancer. |
+| Bone Spear | Piercing line in the direction of travel; damage scales with current speed. |
+| Corpse Explosion | Recent corpses detonate. Stronger the denser the swarm. |
+| Plague Cloud | Trail of rotting cloud left behind the necromancer: rewards moving. |
+| Soul Chains | Arcing lightning between enemies. |
+| Bone Wall | Wall segments that hold the swarm; also something to jump from. |
+
+- A level-up offers 3 cards from: a new weapon (if a slot is free), a new tome (if a slot is
+  free), or +1 level of something held.
+- **Upgrade rarity:** each upgrade card rolls a rarity (common / rare / epic / legendary) that
+  multiplies its stat gain. Luck raises the odds.
+- **Reroll / Banish / Skip** charges, bought in the Ossuary, as in the genre.
+
+| Variable | Value | Unit | What it is |
+|---|---|---|---|
+| `WEAPON_SLOTS` | 4 | slots | Spells plus summon classes a run can hold. |
+| `TOME_SLOTS` | 4 | slots | Tomes a run can hold. |
+| `WEAPON_MAX_LEVEL` | 8 | level | Level at which a weapon can evolve. |
+| `TOME_MAX_LEVEL` | 5 | level | Top level of a tome (needed for its evolution, the N1 rule). |
+| `CARDS_PER_LEVEL` | 3 | cards | Choices shown on a level-up. |
+| `RARITY_MULT` | 1 / 1.5 / 2 / 3 | × | Stat gain of a common / rare / epic / legendary upgrade. |
+| `RARITY_ODDS` | 70 / 22 / 7 / 1 | % | Base chance of each rarity before Luck. |
+
+---
+
+## 6. Tomes, Relics, Evolutions and Synergies
+
+- **Tomes** are N1's passives: 4 slots, 5 levels, plain stat lines (Damage, Attack Speed, Area,
+  Max HP, Move Speed, Pickup Radius, Luck, XP Gain, Summon HP, Summon Damage, Curse = more
+  enemies for more reward).
+- **Relics** come from coffins and bosses, have a rarity, and **stack without limit**. They are
+  where builds break: "every 5th hop fires a Shadow Blast", "summons explode on death", "+1%
+  damage per m/s of speed", "coffins cost 20% less". Version 1 target: 40 relics.
+- **Evolutions:** a weapon at `WEAPON_MAX_LEVEL` whose paired tome is at `TOME_MAX_LEVEL` evolves
+  from the next coffin (N1's owner rule, kept; recipes are discovered, never hinted, and the
+  Codex shows them once found). Death Knight, Lich, Hellhound, Ossuary Lance and the other N1
+  evolutions return as the first set.
+- **Synergies:** army synergies switch on at class Lv 2 of each required class and are hinted on
+  cards, as in N1. Version 1 ships the four original pairs only.
+
+Coffins cost gold, and each one opened in a run raises the price of the next
+(`COFFIN_BASE_COST`, `COFFIN_COST_GROWTH`), so gold relics and coffin routes are a real choice.
+
+| Variable | Value | Unit | What it is |
+|---|---|---|---|
+| `COFFIN_BASE_COST` | 30 | gold | Price of the first coffin in a run. |
+| `COFFIN_COST_GROWTH` | 1.25 | × per coffin | Price multiplier after each coffin opened. |
+| `RELIC_RARITY_ODDS` | 60 / 28 / 10 / 2 | % | Chance of a common / rare / epic / legendary relic before Luck. |
+
+---
+
+## 7. Enemies and Bosses
+
+The enemy is the **Crimson Covenant** again (open question 15.1 on the story reason).
+
+- **Fodder** (Zealot, Footman): walks at the player, dies in crowds. The swarm.
+- **Ranged** (Crossbowman, Acolyte): advances while firing slow, visible shots the player can
+  jump or slide under.
+- **Fliers** (Censer Angel): ignores terrain, dives. The reason to own an Archer or Gargoyle.
+- **Heavies** (Templar, Shieldbearer): slow, charge in a telegraphed straight line.
+- **Elites**: a random kind with a modifier (fast, shielded, splitting), marked with a gold
+  outline, always drops gold and a chance at a relic.
+- **Minibosses**: one roams each depth from 4:00 elapsed; killing it drops a free coffin.
+- **Depth bosses**: behind the Boss Gate. Sir Alaric (depth 1), Marshal Vael (depth 2),
+  Grand Inquisitor Seraphine (depth 3), each rebuilt for 3D with attacks you dodge by moving
+  (shockwaves to jump, beams to slide under, arena hazards).
+
+Enemies always advance. They follow a flow field over the terrain (section 13), climb any slope
+the player can walk, and drop off ledges after the player. Cliffs buy seconds, not safety.
+
+Scaling: enemy HP and damage grow with run time and depth; spawn rate grows with time, depth and
+the Curse stat.
+
+---
+
+## 8. Maps, Depths and the Run Clock
+
+- A **map** is a biome with generated terrain: a seeded heightmap (hills, ridges, pits, ramps
+  placed so slide lines exist), biome props, and points of interest scattered by rule.
+- A **run** on a map is **3 depths**. Each depth is a fresh generated layout, harder, with the
+  same build carried over.
+- **The clock:** each depth has a `DEPTH_TIME` countdown. The **Boss Gate** stands somewhere on the
+  map from the start and can be opened at any time: earlier is a weaker build against the same
+  boss, later is less time before 0:00. Killing the boss opens the descent.
+- **The Reckoning** (N1's rule, kept): at 0:00 the map floods with escalating, near-unbeatable
+  enemies. On depths 1-2 it is the punishment for dawdling. On depth 3 after the boss is dead it
+  is the endless score phase.
+- **Victory** = depth 3's boss killed. **Defeat** = dying before that. Soul Ash is banked either
+  way.
+
+### Points of interest
+
+| Name | What it does |
+|---|---|
+| **Soul Font** (shrine) | Stand in its circle for `FONT_CHARGE_TIME` while the swarm closes in; pick 1 of 3 small permanent stat boosts for the run. |
+| **Challenge Cairn** | Touch to spawn an elite pack; kill it for a relic. |
+| **Pact Altar** | The Profane Pact: accept a stacking difficulty curse for more gold, XP and Soul Ash. |
+| **Coffin** | Costs gold; gives a relic, or an evolution if one is ready. |
+| **Grave Mound** | Run over it: a free temporary summon. |
+| **Soul Bell** | Pulls every crystal on the map to the player. |
+| **The Ferryman** (merchant) | Sells 3 relics and a heal for gold, once per depth. |
+| **Rib Vault** | A bone ramp or launch pad: the map's hand-placed speed lines. |
+| **Boss Gate** | Starts the depth's boss fight. |
+
+### Version 1 maps
+
+1. **The Desecrated Graveyard**: rolling hills, crypts to run across, open graves as pits. The
+   teaching map: gentle slopes, wide lines.
+2. **The Crimson March**: a war road through ridges and siege works. Steeper, with trenches,
+   palisades and more ranged enemies.
+
+| Variable | Value | Unit | What it is |
+|---|---|---|---|
+| `DEPTH_TIME` | 600 | s | Countdown of one depth (10:00). |
+| `DEPTHS_PER_RUN` | 3 | depths | Depths in a full run of a map. |
+| `MAP_SIZE` | 300 | m (square side) | Playable extent of a depth; about 40 s edge to edge at running speed. |
+| `FONT_CHARGE_TIME` | 8 | s | Time the player must stay in a Soul Font to claim it. |
+| `FONTS_PER_DEPTH` | 8 | count | Soul Fonts generated on a depth. |
+| `COFFINS_PER_DEPTH` | 12 | count | Coffins generated on a depth (not all affordable). |
+| `MINIBOSS_AT` | 240 | s elapsed | When a depth's miniboss starts to roam. |
+| `DEPTH_HP_MULT` | 1 / 2.5 / 6 | × | Enemy HP multiplier on depth 1 / 2 / 3. |
+| `ALIVE_CAP` | 600 | enemies | Most enemies alive at once on desktop (section 13 for other platforms). |
+
+---
+
+## 9. Progression (meta)
+
+- **Soul Ash**: earned by every run (kills, bosses, depth reached, Pact stacks), kept on death.
+- **The Ossuary** (shop): unlocks characters, weapons, tomes and relics into the card pool, buys
+  Reroll / Banish / Skip charges and a small set of flat upgrades. Unlocked pool entries can be
+  toggled off, so a player can shape what a run offers.
+- **Quests**: about 60 small goals ("reach 20 m/s", "clear depth 2 with no spells", "open 15
+  coffins in one run") that unlock specific items, so there is always a named next thing.
+- **Characters**: one starting weapon and **one innate passive** each (N1 rule). Version 1: the
+  Gravecaller (Shadow Bolt, no innate, the baseline), the Bone Oracle (Bone Spear; more damage
+  with speed), the Wither Witch (Plague Cloud; longer trail), the Houndmaster (Bone Hounds; hounds
+  match hop speed for free).
+- **Codex**: carried over in spirit; fills in as runs meet things.
+- **Leaderboards / daily seed**: open question (15.1). Seeded determinism makes a daily seed cheap.
+
+---
+
+## 10. UI and HUD
+
+N1's UI rules carry over unchanged: cut corners, Jersey 10 and Jacquard 24 at the fixed sizes,
+one-word buttons, input chips from the current bindings, colour with meaning (gold = evolution /
+coffin / victory, crimson = danger, soul-teal = affordable / new, violet base), short motion.
+
+HUD in a run: HP and XP bars, the depth clock, gold, weapon and tome slots with levels, Grave Step
+and Dread Rally, a **speedometer** (the pillar on screen), a compass strip with the nearest
+unvisited points of interest and the Boss Gate, and the full map on a held key.
+
+---
+
+## 11. Art Direction
+
+- **Low-poly 3D with pixel textures**, rendered at a low internal resolution and scaled up with
+  nearest-neighbour, so the game still reads as Necropathy's pixel art in motion.
+- Unlit or simple toon lighting plus fog in the biome colour; distance fog hides the terrain edge
+  and the far swarm.
+- The N1 palette and colour language are reused; N1's sprites become the reference sheets for the
+  models and are reused directly for icons, portraits and the Codex.
+- Units are low-bone-count models (target under 600 triangles for fodder) with 3-4 animations
+  (walk, attack, die, special).
+
+---
+
+## 12. Audio
+
+Reuse N1's sample set and song pipeline (`tools/audio/`). New: movement sounds that rise with
+speed (wind, cloak, bone clatter of the ring), a hop-chain pitch ladder, and positional audio for
+off-screen threats (fliers, charging heavies).
+
+---
+
+## 13. Technical Architecture and Performance Budgets
+
+- **Engine:** Godot 4 (latest stable at project start), GDScript with static typing,
+  GL Compatibility renderer so a Web build stays possible.
+- **N1 conventions kept:** every variable documented with units; tunables only in
+  `scripts/data/*.gd`, tagged `# GDD §N` or `# TUNING`; one path per modifier concern; pooling
+  with generation counters; deterministic per seed (no wall-clock, no unseeded RNG, no instance
+  IDs in gameplay); headless `--autotest` with summary lines from day one.
+- **No physics engine for units, the player included.** The world is a heightmap plus simple
+  box and cylinder props, so "where is the ground" is a function call. The necromancer uses a
+  custom kinematic step against that (this is what makes the movement deterministic and the bot
+  able to play it); enemies and summons use a spatial hash on the ground plane plus the height
+  sample.
+- **Enemy pathing:** one flow field toward the player on a coarse grid over the heightmap,
+  rebuilt a few times a second. No per-unit navigation.
+- **Rendering the swarm:** `MultiMeshInstance3D` per enemy kind with vertex-animation textures,
+  not one skinned node per enemy. Summons and bosses can be real skinned models.
+- **Simulation and view are separate**: the simulation ticks at a fixed 60 Hz on plain data; the
+  3D scene only reads it. That keeps the autotest headless and co-op possible later.
+- **Code reuse from N1:** the data-driven pattern, `CombatResolver`-style single damage path,
+  meta save, UI kit, input hints, audio pipeline and the autotest harness are ported. Gameplay
+  code is rewritten for 3D.
+
+| Budget | Value | What it is |
+|---|---|---|
+| Desktop frame rate | 60 fps | With `ALIVE_CAP` 600 enemies, `ARMY_CAP` 40 summons, 300 shots. |
+| Web desktop | 60 fps | Alive cap 400. |
+| Web phone (if in scope) | 30 fps | Alive cap 250, reduced effects. |
+| Simulation tick | under 4 ms | At the desktop caps, so the autotest runs at ×8 or better. |
+| Draw calls | under 150 | One per enemy kind, one terrain, batched props and effects. |
+
+---
+
+## 14. Development Roadmap
+
+| Milestone | Content | Question it answers |
+|---|---|---|
+| **M0 Movement toy** | Grey-box heightmap, the movement model, a ring of 10 capsule summons, capsule fodder, Shadow Bolt, the bot. | Is hopping around with an army in tow fun? Does the ring keep up? If not, stop and rethink section 4. |
+| **M1 Vertical slice** | Graveyard depth 1: map generation, 4 spells, 3 classes, 6 tomes, 15 relics, Soul Fonts, coffins, the Boss Gate, Sir Alaric, level-ups, the autotest. | Is one depth a good 10 minutes? |
+| **M2 Full run** | 3 depths, all version 1 weapons and tomes, 40 relics, evolutions, every point of interest, both maps, three bosses, the Reckoning. | Do builds break in a good way? |
+| **M3 Meta** | Soul Ash, the Ossuary, quests, 4 characters, the Codex, saves. | Is there a reason for run 20? |
+| **M4 Polish and release** | Art and audio pass, balance, settings, exports, the Web build if in scope. | |
+
+Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboards, more
+characters and skins.
+
+---
+
+## 15. Resolved Decisions and Open Questions
+
+### 15.0 Resolved Decisions (overrides everything above)
+
+| Date | Decision | Source |
+|---|---|---|
+| Nov 29, 2026 | The game is **Necropathy 2**, a 3D horde survivor with momentum movement in the style of the genre's 3D entries. | Owner request. |
+
+### 15.1 Open Questions for the owner
+
+1. **Army or solo?** This draft keeps the undead army as half the build (pillar 2). The
+   alternative is a pure genre game where the necromancer's weapons do everything and summons
+   are just one weapon type. Recommended: keep the army; M0 exists to test it.
+2. **Platforms.** Desktop only, or Web and phones too as in N1? Phones need a touch scheme for a
+   3D camera plus jump and slide, and lower caps. Recommended: desktop and desktop Web for
+   version 1, phones after.
+3. **Story.** Sequel after the First Spring, a prequel, or no stated link? It decides whether the
+   Crimson Covenant is the right first enemy.
+4. **Run shape.** 3 depths × 10:00 as drafted, or one long stage as in N1?
+5. **Leaderboards and a daily seed** in version 1?
+6. **Co-op** is out of version 1 in this draft. Agree?
+7. **3D art source.** Hand-modelled, generated meshes cleaned up by hand, or 2D billboard
+   sprites in a 3D world (cheapest, reuses all N1 art, the most "Necropathy" look)? This is the
+   largest cost decision in the project.
+8. **Engine version**: stay on Godot 4.3 like N1, or move to the newest 4.x?
