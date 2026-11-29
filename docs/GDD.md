@@ -171,8 +171,8 @@ leash, recall or pathfinding.
   Melee ghosts **strike**: the ghost flies from its post to an enemy within `STRIKE_RANGE` of the
   necromancer, hits, and snaps back. Range is always measured from the necromancer, so where the
   player goes is where the army hits.
-- **Ghosts are not bodies.** They do not block enemies, are not pushed, and (draft assumption,
-  open question 15.1) **cannot be hurt**. The necromancer is the only thing the enemy can kill.
+- **Ghosts are not bodies.** They do not block enemies, are not pushed, and **cannot be hurt**
+  (owner decision). The necromancer is the only thing the enemy can kill.
   Defence is movement, max HP, Orb Shield and the Mender.
 - **Ghosts per class.** Each class level adds ghosts up to the class's cap; the host is capped at
   `ARMY_CAP`.
@@ -489,14 +489,12 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 | Nov 29, 2026 | **The player is physically simulated**: bunny-hopping and gaining speed by sliding on ramps must come from the movement simulation (section 3). | Owner answer. |
 | Nov 29, 2026 | ~~Summon classes are the only weapons.~~ **Reversed the same day: spells stay, and the roster shrinks** (N1's is too large for this genre). | Owner answer. |
 | Nov 29, 2026 | **One weapon per shape**: each attack shape exists once (one blast, one slash, one lightning, ...). Sorted from N1's full roster: 17 spells + 13 classes (section 5). | Owner answer. |
+| Nov 29, 2026 | **Ghosts cannot be hurt.** Only the necromancer has health; the Mender heals the necromancer and the Warder folds into it. | Owner answer. |
 | Nov 29, 2026 | **The shape list in section 5 is approved** (the 30 kept weapons, the groupings, the four shapes left out). | Owner answer. |
 | Nov 29, 2026 | **Summons are ghosts that track with the player**, not physical bodies, so they keep up no matter what (section 4). | Owner answer. |
 
 ### 15.1 Open Questions for the owner
 
-1. **Can ghosts be hurt?** This draft says no: they are not bodies, so only the necromancer has
-   health. The alternative (ghosts can be
-   dispelled and re-form) brings back army upkeep. Recommended: no. (The Mender then heals only the necromancer, and the Warder folds into it.)
 2. **Folded weapons as skins or alternate versions** (owner idea, "maybe"). Two ways to do it:
    a **skin** is cosmetic only (the Draugr Thane's sprite on the Warrior; the cheap one, N1's
    skin rule), an **alternate version** is the same shape with one changed rule (the Thane's
