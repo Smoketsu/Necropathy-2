@@ -1,6 +1,6 @@
 # Necropathy 2: Game Design Document
 
-Status: **second draft** (Nov 29, 2026; the owner's first answers are in section 15.0). Nothing here is built yet.
+Status: **third draft** (Nov 29, 2026; the owner's first answers are in section 15.0). Nothing here is built yet.
 Every number is a starting value to be tuned in the prototype, and is tagged `TUNING`.
 Section 15.0, "Resolved Decisions", overrides everything else once the owner starts answering
 the open questions in section 15.1.
@@ -8,8 +8,8 @@ the open questions in section 15.1.
 ## Pitch
 
 **Necropathy 2** is a 3D third-person horde survivor. You are a necromancer who runs, jumps,
-slides and bunny-hops across a large open map while a host of ghosts flies with you and does all
-of the fighting. You explore for shrines, coffins and grave mounds, stack a build
+slides and bunny-hops across a large open map while your spells fire on their own and a host of
+ghosts flies with you. You explore for shrines, coffins and grave mounds, stack a build
 that gets ridiculous, break the stage boss's gate, and descend. Runs are short (about 10 minutes a
 depth), loud, and meant to be broken.
 
@@ -22,7 +22,7 @@ explorable map). The world, factions, classes and names are Necropathy's own.
 2. Core Loop
 3. Player Necromancer and Controls
 4. Undead Horde
-5. Weapons: the Summon Classes
+5. Weapons: Spells and Summon Classes
 6. Tomes, Relics, Evolutions and Synergies
 7. Enemies and Bosses
 8. Maps, Depths and the Run Clock
@@ -41,15 +41,17 @@ explorable map). The world, factions, classes and names are Necropathy's own.
 1. **Momentum is power.** Moving well is the main skill. A player who chains slides and hops
    outruns the swarm, reaches more shrines and gets a stronger build. Standing still is the
    careless way to play.
-2. **The horde is your weapon, and your only one.** This is still Necropathy. The necromancer
-   casts nothing: every point of damage comes from the ghost host around them. No other game in
-   the genre has this, so it is the thing to protect.
-3. **The map is the loot table.** Power is lying around the map. Every minute is a choice between
+2. **Spells and a ghost host.** This is still Necropathy. The necromancer's spells fire on their
+   own and a host of ghosts fights around them. No other game in the genre has the host, so it
+   is the thing to protect.
+3. **A small roster.** 12 weapons, not N1's 40-odd. Every one must be worth a slot and easy to
+   tell apart at a glance.
+4. **The map is the loot table.** Power is lying around the map. Every minute is a choice between
    farming the swarm for XP and running to the next shrine.
-4. **Break the game.** Relics stack without a cap. A good run ends with numbers that look wrong.
+5. **Break the game.** Relics stack without a cap. A good run ends with numbers that look wrong.
    This is a deliberate change from Necropathy 1, where builds were paced to complete at 16-18
    minutes.
-5. **Ten-minute decisions.** A depth is short. One more run should always feel possible.
+6. **Ten-minute decisions.** A depth is short. One more run should always feel possible.
 
 ### What carries over from Necropathy 1, and what does not
 
@@ -57,7 +59,7 @@ explorable map). The world, factions, classes and names are Necropathy's own.
 |---|---|
 | Autonomous undead horde | **Kept**, as ghosts bound to the necromancer (section 4). |
 | Undead are physical bodies that block for the player | **Dropped.** Ghosts block nothing; moving is the only defence. |
-| Spells (12 in N1) | **Dropped.** Summon classes are the only weapons. |
+| 12 spells and about 30 summon classes | **Shrunk** to 6 spells and 6 classes (section 5). |
 | Enemies always advance on the player, nobody kites | **Kept.** Ranged enemies advance while shooting. |
 | The Bone Ring is the only formation | **Kept**, in 3D (section 4). |
 | Evolutions come from chests, paired passive must be maxed | **Kept** (coffins; the passive is now a tome). |
@@ -65,8 +67,8 @@ explorable map). The world, factions, classes and names are Necropathy's own.
 | Soul Ash kept on death; Profane Pact trades difficulty for reward | **Kept** (Pact Altars on the map). |
 | Data-driven numbers, single paths for modifiers, pooling, determinism per seed, headless autotest | **Kept** (section 13). |
 | 20:00 countdown, boss with 3:00 left | **Changed**: 10:00 per depth, the player opens the boss gate (section 8). |
-| "Not too powerful too quickly" | **Dropped.** Pillar 4 replaces it. |
-| 24 actives for 6 slots | **Changed**: 4 weapon slots (summon classes only) + 4 tome slots + unlimited relics. |
+| "Not too powerful too quickly" | **Dropped.** Pillar 5 replaces it. |
+| 24 actives for 6 slots | **Changed**: 4 weapon slots + 4 tome slots + unlimited relics. |
 | Top-down 2D pixel art | **Changed**: the same pixel sprites as billboards in a 3D world (section 11). |
 | Online co-op (lockstep) | **Not in version 1.** The simulation stays deterministic so it can come later. |
 | 15 acts, 45 stages | **Not carried.** Version 1 ships 2 maps (section 8). |
@@ -77,9 +79,9 @@ explorable map). The world, factions, classes and names are Necropathy's own.
 
 **In a run (about 10 minutes a depth):**
 
-1. Drop into a generated map. Your ghosts attack on their own; you steer and move.
+1. Drop into a generated map. Spells and ghosts attack on their own; you steer and move.
 2. Kill enemies → soul crystals (XP) and gold.
-3. Level up → pick 1 of 3 cards (a summon class, a tome, or an upgrade to one you hold).
+3. Level up → pick 1 of 3 cards (a weapon, a tome, or an upgrade to one you hold).
 4. Explore → shrines (free stats), coffins (relics, cost gold), grave mounds (free ghosts),
    Pact Altars (risk for reward), the merchant.
 5. Find the **Boss Gate**, open it when ready, kill the boss, **descend** to the next depth with the
@@ -98,7 +100,7 @@ Third-person camera behind the necromancer. The player never presses an attack b
 | Action | Keyboard / mouse | Gamepad | Notes |
 |---|---|---|---|
 | Move | WASD | Left stick | Camera-relative. |
-| Camera | Mouse | Right stick | Free orbit; ghosts aim themselves. |
+| Camera | Mouse | Right stick | Free orbit; spells and ghosts aim themselves. |
 | Jump | Space | A | Hold to hop again on landing (bunny-hop). |
 | Slide | Ctrl | B | Keeps and builds speed on downslopes. |
 | Grave Step | Shift | RB | Returning from N1: short invulnerable dash, on a cooldown. |
@@ -125,7 +127,7 @@ machine and stays deterministic (section 13).
 - **Speed is capped softly**, not hard: above the soft cap, extra speed decays over time instead
   of being clipped, so slope tricks pay off for a few seconds.
 - **No fall damage.** Height is always good for the player.
-- **Speed bonus:** some classes and tomes scale with current speed (pillar 1 made into a build).
+- **Speed bonus:** some weapons and tomes scale with current speed (pillar 1 made into a build).
 
 ### Movement variables (all `TUNING`, first prototype values)
 
@@ -170,7 +172,7 @@ leash, recall or pathfinding.
   player goes is where the army hits.
 - **Ghosts are not bodies.** They do not block enemies, are not pushed, and (draft assumption,
   open question 15.1) **cannot be hurt**. The necromancer is the only thing the enemy can kill.
-  Defence is movement, max HP, the Mender's heals and the Warder's wards.
+  Defence is movement, max HP and Orb Shield.
 - **Ghosts per class.** Each class level adds ghosts up to the class's cap; the host is capped at
   `ARMY_CAP`.
 - **Dread Rally:** for `RALLY_TIME` every ghost attacks faster and harder, and the ring pushes
@@ -191,29 +193,38 @@ leash, recall or pathfinding.
 
 ---
 
-## 5. Weapons: the Summon Classes
+## 5. Weapons: Spells and Summon Classes
 
-Owner decision: **summon classes are the only weapons.** There are no spells. A run holds up to
-4 classes; each has levels 1 to `WEAPON_MAX_LEVEL` and acts on its own.
+Owner decision: **spells stay, and the roster shrinks.** A **weapon** fills one of the 4 weapon
+slots and is either a spell (fires from the necromancer) or a summon class (ghosts in the host).
+Version 1 has **12 weapons: 6 spells and 6 classes**. Every weapon has levels 1 to
+`WEAPON_MAX_LEVEL` and acts on its own. Which 12 is a draft pick (open question 15.1).
 
-**Version 1 classes** (N1's classes as ghosts; 12, so that 4 slots are a real choice):
+**Spells:**
 
-| Class | Role | What its ghosts do |
+| Spell | Behaviour in 3D | Evolution (paired tome) |
 |---|---|---|
-| Skeleton Warrior | Melee | Fast single strikes on the nearest enemy. The starter. |
-| Skeleton Archer | Ranged | Arrows at the nearest (or strongest: N1's aim toggle kept) enemy. |
-| Skeleton Mage | Area | Slow bolts that burst on impact. |
-| Bone Hounds | Melee pack | Many weak ghosts; strikes chain to nearby enemies; damage scales with current speed. |
-| Corpse Abomination | Melee area | Flies out and stomps: a ground ring that staggers. |
-| Grave Rogue | Melee single target | Long-range strike on the strongest enemy; bleeds. The boss killer. |
-| Crypt Gargoyle | Diver | Circles overhead, dives on packs; the answer to fliers. |
-| Frost Wraith | Control | Chilling aura at its post; chilled enemies freeze. |
-| Banshee | Debuff | A wail around the necromancer: slows and weakens. |
-| Corpse Catapult | Siege | Arcing boulders at dense packs and structures, long range. |
-| Grave Mender | Support | Heals the necromancer over time. |
-| Crypt Warder | Support | Puts a ward on the necromancer that absorbs one hit, then recharges. |
+| Shadow Bolt | Homing bolt at the nearest (or strongest: N1's toggle kept) enemy. | Void Lance (Damage) |
+| Orb Shield | Orbs circle the necromancer; block shots, hit on contact. The defensive pick. | Eclipse Ward (Max HP) |
+| Bone Spear | Piercing line in the direction of travel; damage scales with current speed. | Ossuary Lance (Move Speed) |
+| Corpse Explosion | Recent corpses detonate. Stronger the denser the swarm. | Grave Eruption (Area) |
+| Plague Cloud | A rotting trail left behind the necromancer: rewards moving. | Pestilence (Duration) |
+| Soul Chains | Arcing lightning between enemies. | Chains of the Damned (Attack Speed) |
 
-- A level-up offers 3 cards from: a new class (if a slot is free), a new tome (if a slot is
+**Summon classes** (ghosts, section 4):
+
+| Class | Role | What its ghosts do | Evolution (paired tome) |
+|---|---|---|---|
+| Skeleton Warrior | Melee | Fast single strikes on the nearest enemy. | Death Knight (Ghost Count) |
+| Skeleton Archer | Ranged | Arrows at the nearest or strongest enemy. | Gravebow (Luck: crits) |
+| Skeleton Mage | Area | Slow bolts that burst on impact. | Lich (XP Gain) |
+| Bone Hounds | Melee pack | Many weak ghosts; strikes chain; damage scales with speed. | Hellhound (Strike Range) |
+| Corpse Abomination | Melee area | Flies out and stomps: a ground ring that staggers. | Bone Colossus (Pickup Radius) |
+| Crypt Gargoyle | Diver | Circles overhead and dives on packs; the answer to fliers. | Cathedral Horror (Curse) |
+
+Evolution names are N1's where one exists; the tome pairings are first guesses (`TUNING`).
+
+- A level-up offers 3 cards from: a new weapon (if a slot is free), a new tome (if a slot is
   free), or +1 level of something held.
 - **Upgrade rarity:** each upgrade card rolls a rarity (common / rare / epic / legendary) that
   multiplies its stat gain. Luck raises the odds.
@@ -221,9 +232,9 @@ Owner decision: **summon classes are the only weapons.** There are no spells. A 
 
 | Variable | Value | Unit | What it is |
 |---|---|---|---|
-| `WEAPON_SLOTS` | 4 | slots | Summon classes a run can hold. |
+| `WEAPON_SLOTS` | 4 | slots | Spells plus summon classes a run can hold. |
 | `TOME_SLOTS` | 4 | slots | Tomes a run can hold. |
-| `WEAPON_MAX_LEVEL` | 8 | level | Level at which a class can evolve. |
+| `WEAPON_MAX_LEVEL` | 8 | level | Level at which a weapon can evolve. |
 | `TOME_MAX_LEVEL` | 5 | level | Top level of a tome (needed for its evolution, the N1 rule). |
 | `CARDS_PER_LEVEL` | 3 | cards | Choices shown on a level-up. |
 | `RARITY_MULT` | 1 / 1.5 / 2 / 3 | × | Stat gain of a common / rare / epic / legendary upgrade. |
@@ -233,19 +244,17 @@ Owner decision: **summon classes are the only weapons.** There are no spells. A 
 
 ## 6. Tomes, Relics, Evolutions and Synergies
 
-- **Tomes** are N1's passives: 4 slots, 5 levels, plain stat lines (Damage, Attack Speed, Area,
-  Max HP, Move Speed, Pickup Radius, Luck, XP Gain, Ghost Count, Strike Range, Curse = more
+- **Tomes** are N1's passives: 4 slots, 5 levels, 12 plain stat lines (Damage, Attack Speed, Area,
+  Duration, Max HP, Move Speed, Pickup Radius, Luck, XP Gain, Ghost Count, Strike Range, Curse = more
   enemies for more reward).
 - **Relics** come from coffins and bosses, have a rarity, and **stack without limit**. They are
-  where builds break: "every 5th hop makes the whole host strike at once", "strikes chain once", "+1%
+  where builds break: "every 5th hop fires a free Shadow Bolt volley", "strikes chain once", "+1%
   damage per m/s of speed", "coffins cost 20% less". Version 1 target: 40 relics.
-- **Evolutions:** a class at `WEAPON_MAX_LEVEL` whose paired tome is at `TOME_MAX_LEVEL` evolves
+- **Evolutions:** a weapon at `WEAPON_MAX_LEVEL` whose paired tome is at `TOME_MAX_LEVEL` evolves
   from the next coffin (N1's owner rule, kept; recipes are discovered, never hinted, and the
-  Codex shows them once found). N1's summon evolutions return as the first set: Death Knight,
-  Gravebow, Lich, Hellhound, Bone Colossus, Shadow Reaper, Cathedral Horror, Winter Revenant,
-  Keening Lady, Ossuary Engine, Profane Bishop (Mender or Warder).
+  Codex shows them once found). One evolution per weapon, 12 in all (section 5).
 - **Synergies:** army synergies switch on at class Lv 2 of each required class and are hinted on
-  cards, as in N1. Version 1 ships N1's pairs for these 12 classes, re-read for ghosts (marks and finishers work unchanged).
+  cards, as in N1. Version 1 ships three: Warriors + Mages, Archers + Hounds, Abomination + Gargoyle.
 
 Coffins cost gold, and each one opened in a run raises the price of the next
 (`COFFIN_BASE_COST`, `COFFIN_COST_GROWTH`), so gold relics and coffin routes are a real choice.
@@ -339,11 +348,11 @@ the Curse stat.
 - **The Ossuary** (shop): unlocks characters, weapons, tomes and relics into the card pool, buys
   Reroll / Banish / Skip charges and a small set of flat upgrades. Unlocked pool entries can be
   toggled off, so a player can shape what a run offers.
-- **Quests**: about 60 small goals ("reach 20 m/s", "clear depth 2 with one class", "open 15
+- **Quests**: about 60 small goals ("reach 20 m/s", "clear depth 2 with no spells", "open 15
   coffins in one run") that unlock specific items, so there is always a named next thing.
-- **Characters**: one starting class and **one innate passive** each (N1 rule). Version 1: the
-  Gravecaller (Warriors, no innate, the baseline), the Bone Oracle (Archers; more damage with
-  speed), the Wither Witch (Frost Wraith; wider aura), the Houndmaster (Bone Hounds; one extra
+- **Characters**: one starting weapon and **one innate passive** each (N1 rule). Version 1: the
+  Gravecaller (Shadow Bolt, no innate, the baseline), the Bone Oracle (Bone Spear; more damage
+  with speed), the Wither Witch (Plague Cloud; longer trail), the Houndmaster (Bone Hounds; one extra
   hound per class level).
 - **Codex**: carried over in spirit; fills in as runs meet things.
 - **Leaderboards / daily seed**: open question (15.1). Seeded determinism makes a daily seed cheap.
@@ -356,7 +365,7 @@ N1's UI rules carry over unchanged: cut corners, Jersey 10 and Jacquard 24 at th
 one-word buttons, input chips from the current bindings, colour with meaning (gold = evolution /
 coffin / victory, crimson = danger, soul-teal = affordable / new, violet base), short motion.
 
-HUD in a run: HP and XP bars, the depth clock, gold, class and tome slots with levels, Grave Step
+HUD in a run: HP and XP bars, the depth clock, gold, weapon and tome slots with levels, Grave Step
 and Dread Rally, a **speedometer** (the pillar on screen), a compass strip with the nearest
 unvisited points of interest and the Boss Gate, and the full map on a held key.
 
@@ -428,9 +437,9 @@ off-screen threats (fliers, charging heavies).
 
 | Milestone | Content | Question it answers |
 |---|---|---|
-| **M0 Movement toy** | Grey-box heightmap with ramps, the momentum simulation, a ring of 10 Warrior ghosts (N1 sprites), sprite fodder, the bot. | Are hopping and ramp slides fun? Does a host that only strikes near you feel like an army? |
-| **M1 Vertical slice** | Graveyard depth 1: map generation, 5 classes, 6 tomes, 15 relics, Soul Fonts, coffins, the Boss Gate, Sir Alaric, level-ups, the autotest. | Is one depth a good 10 minutes? |
-| **M2 Full run** | 3 depths, all 12 classes and the tomes, 40 relics, evolutions, every point of interest, both maps, three bosses, the Reckoning. | Do builds break in a good way? |
+| **M0 Movement toy** | Grey-box heightmap with ramps, the momentum simulation, a ring of 10 Warrior ghosts (N1 sprites), Shadow Bolt, sprite fodder, the bot. | Are hopping and ramp slides fun? Does a host that only strikes near you feel like an army? |
+| **M1 Vertical slice** | Graveyard depth 1: map generation, 3 spells, 3 classes, 6 tomes, 15 relics, Soul Fonts, coffins, the Boss Gate, Sir Alaric, level-ups, the autotest. | Is one depth a good 10 minutes? |
+| **M2 Full run** | 3 depths, all 12 weapons and 12 tomes, 40 relics, evolutions, every point of interest, both maps, three bosses, the Reckoning. | Do builds break in a good way? |
 | **M3 Meta** | Soul Ash, the Ossuary, quests, 4 characters, the Codex, saves. | Is there a reason for run 20? |
 | **M4 Polish and release** | Art and audio pass, balance, settings, the desktop and desktop Web exports. | |
 
@@ -449,16 +458,19 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 | Nov 29, 2026 | **Billboard art for now**: 2D pixel sprites in a 3D world (section 11). | Owner answer. |
 | Nov 29, 2026 | **Desktop and desktop Web first.** No phones or touch in version 1. | Owner answer. |
 | Nov 29, 2026 | **The player is physically simulated**: bunny-hopping and gaining speed by sliding on ramps must come from the movement simulation (section 3). | Owner answer. |
-| Nov 29, 2026 | **Summon classes are the only weapons.** No spells. | Owner answer. |
+| Nov 29, 2026 | ~~Summon classes are the only weapons.~~ **Reversed the same day: spells stay, and the roster shrinks** (N1's is too large for this genre). Draft: 6 spells + 6 classes. | Owner answer. |
 | Nov 29, 2026 | **Summons are ghosts that track with the player**, not physical bodies, so they keep up no matter what (section 4). | Owner answer. |
 
 ### 15.1 Open Questions for the owner
 
 1. **Can ghosts be hurt?** This draft says no: they are not bodies, so only the necromancer has
-   health, and the Mender and Warder protect the necromancer. The alternative (ghosts can be
-   dispelled and re-form) brings back army upkeep. Recommended: no.
-2. **Grave Step and Dread Rally** stay as the necromancer's two own buttons even though spells
-   are gone. Agree, or should the necromancer have no abilities at all?
+   health. The alternative (ghosts can be
+   dispelled and re-form) brings back army upkeep. Recommended: no. (The Mender and Warder are
+   cut from the roster for this reason: with nothing to heal but the necromancer, Orb Shield
+   and Max HP cover defence.)
+2. **Which 12 weapons?** Section 5 is my pick of 6 spells and 6 classes, and 12 is my number.
+   Swap any in or out; cut spells include Shadow Blast, Soul Siphon, Death Mark, Bone Wall,
+   Wither and Raise Dead.
 3. **Story.** Sequel after the First Spring, a prequel, or no stated link? It decides whether the
    Crimson Covenant is the right first enemy, and why the army is ghosts now.
 4. **Run shape.** 3 depths × 10:00 as drafted, or one long stage as in N1?
