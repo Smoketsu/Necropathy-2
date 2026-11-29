@@ -6,11 +6,11 @@ extends RefCounted
 ## World size of one sprite pixel, m (a 50 px N1 figure stands ~1.8 m tall).
 const PIXEL_SIZE: float = 0.036  # TUNING (not in GDD)
 ## Camera distance behind the necromancer's head, m.
-const CAM_DISTANCE: float = 7.5  # TUNING (not in GDD)
+const CAM_DISTANCE: float = 8.5  # TUNING (not in GDD)
 ## Height of the camera's look-at point above the necromancer's feet, m.
 const CAM_PIVOT_HEIGHT: float = 1.6  # TUNING (not in GDD)
 ## Starting camera pitch, rad (negative looks down).
-const CAM_PITCH_START: float = -0.32  # TUNING (not in GDD)
+const CAM_PITCH_START: float = -0.45  # TUNING (not in GDD)
 ## Lowest and highest camera pitch, rad.
 const CAM_PITCH_MIN: float = -1.2  # TUNING (not in GDD)
 ## See CAM_PITCH_MIN.
@@ -25,7 +25,7 @@ const STICK_LOOK_SPEED: float = 3.0  # TUNING (not in GDD)
 const CAM_FOV: float = 70.0  # TUNING (not in GDD)
 
 ## Ghost colour: soul-teal, additive; alpha is the ghost's strength (GDD §11).
-const GHOST_TINT: Color = Color(0.35, 1.0, 0.85, 0.8)  # GDD §11 (soul-teal), value TUNING
+const GHOST_TINT: Color = Color(0.35, 1.0, 0.85, 0.5)  # GDD §11 (soul-teal), value TUNING
 ## Ground colour of the rolling hills (grey box).
 const GROUND_COLOR: Color = Color(0.42, 0.45, 0.43)  # TUNING (not in GDD)
 ## Ground colour on the ramps, so slide lines read at a glance.

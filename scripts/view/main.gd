@@ -1,5 +1,6 @@
 ## Main: the entry point. With `-- --autotest [--seed=N] [--seconds=S]` or
-## `-- --selfcheck` it runs that headless and quits with its exit code. Otherwise
+## `-- --selfcheck` it runs that headless and quits with its exit code. With
+## `-- --bot` (or `?bot` on the Web) the bot plays in the 3D view. Otherwise
 ## it builds the 3D view of the M0 toy: the terrain mesh from Ground, the orbit
 ## camera, the billboards (MultiMesh per sprite sheet) and the HUD, and steps the
 ## Sim at the fixed 60 Hz physics tick. The view only reads the Sim and hands it
@@ -12,6 +13,8 @@ const V := preload("res://scripts/data/view_data.gd")
 var sim: Sim
 ## The input handed to the sim each tick (reused).
 var inp: PlayerInput = PlayerInput.new()
+## When set (`-- --bot`, or `?bot` in the Web page's URL), the autotest bot plays and the camera follows it.
+var bot: Bot = null
 ## Camera yaw, rad (also the movement frame); 0 looks toward -z.
 var yaw: float = 0.0
 ## Camera pitch, rad (negative looks down).
@@ -54,6 +57,9 @@ func _ready() -> void:
 		return
 	InputSetup.ensure()
 	sim = Sim.new(seed_value)
+	var web_bot: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("bot")
+	if args.has("--bot") or web_bot:
+		bot = Bot.new()
 	ring_pos = sim.motor.pos
 	_build_world()
 	_build_sprites()
@@ -75,6 +81,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	if sim == null:
+		return
+	if bot != null:
+		var b: PlayerInput = bot.think(sim)
+		sim.step(b)
+		yaw = lerp_angle(yaw, b.yaw, 0.08)  # the camera eases after the bot's aim
 		return
 	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	yaw -= look.x * V.STICK_LOOK_SPEED * delta
@@ -116,6 +127,7 @@ func _process(delta: float) -> void:
 	var host: GhostHost = sim.host
 	for g in host.size():
 		var p: Vector3 = host.post_pos(g, ring_pos, ring_facing)
+		p.y = maxf(p.y, sim.ground.height(p.x, p.z) + 0.1)  # drawing only: keep posts out of hillsides
 		var flip: float = player_flip
 		if host.strike_t[g] >= 0.0 and host.target[g] >= 0:
 			var e: Vector3 = sim.swarm.centre(host.target[g]) - Vector3(0.0, 0.6, 0.0)
@@ -143,7 +155,7 @@ func _process(delta: float) -> void:
 	hud.text = "%.1f m/s   HP %d   Kills %d (ghosts %d, bolt %d)   Hop chain %d   Grave Step %s   Deaths %d\n%s" % [
 		m.speed(), int(ceil(sim.hp)), sim.kills_ghost + sim.kills_bolt, sim.kills_ghost, sim.kills_bolt, m.chain,
 		"ready" if m.step_cooldown <= 0.0 else "%.1fs" % m.step_cooldown, sim.deaths,
-		"WASD move · mouse look (click to capture, Esc frees) · Space jump, hold to bunny-hop · Ctrl or C slide · Shift Grave Step · strafe + turn in the air to gain speed"]
+		"WASD move · mouse look (click to capture, Esc frees) · Space jump, hold to bunny-hop\nCtrl or C slide (gains speed downhill) · Shift Grave Step · in the air, strafe while turning to gain speed"]
 
 
 func _place(mmesh: MultiMesh, i: int, p: Vector3, flip: float) -> void:

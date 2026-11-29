@@ -143,7 +143,7 @@ machine and stays deterministic (section 13).
 | `AIR_STRAFE_GAIN` | 1.0 | m/s per clean hop | Most speed one well-strafed hop can add; 0 disables air strafing. |
 | `COYOTE_TIME` | 0.10 | s | Grace period after leaving a ledge in which a jump still works. |
 | `HOP_WINDOW` | 0.12 | s | Jump held or pressed this long before landing re-jumps with no friction applied. |
-| `SLIDE_FRICTION` | 0.6 | 1/s | Speed loss while sliding on flat ground (compare `GROUND_FRICTION`). |
+| `SLIDE_FRICTION` | 1.5 | m/s² | Speed loss while sliding: a constant deceleration (M0 change from 0.6 1/s drag, section 15.0). |
 | `SLIDE_SLOPE_GAIN` | 1.0 | × gravity along slope | How much of the downhill pull a slide turns into speed. |
 | `SLIDE_MIN_SPEED` | 4.0 | m/s | Below this a slide ends and the necromancer stands up. |
 | `SOFT_SPEED_CAP` | 16 | m/s | Horizontal speed above which the decay below applies. |
@@ -492,6 +492,7 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 | Nov 29, 2026 | **Ghosts cannot be hurt.** Only the necromancer has health; the Mender heals the necromancer and the Warder folds into it. | Owner answer. |
 | Nov 29, 2026 | **The shape list in section 5 is approved** (the 30 kept weapons, the groupings, the four shapes left out). | Owner answer. |
 | Nov 29, 2026 | **Summons are ghosts that track with the player**, not physical bodies, so they keep up no matter what (section 4). | Owner answer. |
+| Nov 29, 2026 | **Slide friction is a constant deceleration** (1.5 m/s²), not a share of speed (0.6 1/s): a proportional drag capped a 17° slide near 9 m/s, barely above `RUN_SPEED`; now slopes build speed up to the soft cap and a flat slide from 10 m/s lasts about 4 s. | M0 prototype tuning. |
 
 ### 15.1 Open Questions for the owner
 
