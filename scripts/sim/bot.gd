@@ -36,10 +36,6 @@ const WEAVE: float = 0.3  # TUNING (not in GDD), bot behaviour only
 const AIM_DEADZONE: float = 0.04  # TUNING (not in GDD), bot behaviour only
 ## Distance from a ramp's top at which the bot starts its slide, m.
 const TOP_REACH: float = 5.0  # TUNING (not in GDD), bot behaviour only
-## Distance ahead at which the bot checks for ground too steep to climb, m.
-const WALL_LOOK: float = 2.0  # TUNING (not in GDD), bot behaviour only
-## Grade (rise per metre, unitless) the bot will not walk up: it turns along the face (a run crawls at ~0.6 m/s there).
-const WALL_AVOID_GRADE: float = 1.3  # TUNING (not in GDD), bot behaviour only
 ## Share of a ramp's length after which the bot jumps off the slide (0..1).
 const SLIDE_END: float = 0.9  # TUNING (not in GDD), bot behaviour only
 ## Seconds a phase may last before the bot gives up on that ramp.
@@ -185,28 +181,8 @@ func _spare_tome_slots(sim: Sim, paired: PackedStringArray) -> int:
 	return RUN.TOME_SLOTS - ars.tomes.size() - need - to_come
 
 
-## Fills and returns the input for this tick: the plan (_think), then turned along any ground
-## ahead that is too steep to climb at a useful pace (MovementData.STEEP_FRICTION brakes it).
+## Fills and returns the input for this tick.
 func think(sim: Sim) -> PlayerInput:
-	_think(sim)
-	var m: NecroMotor = sim.motor
-	var dir: Vector2 = (Vector2(cos(inp.yaw), -sin(inp.yaw)) * inp.move.x + Vector2(-sin(inp.yaw), -cos(inp.yaw)) * inp.move.y).normalized()
-	var grad: Vector2 = sim.ground.gradient(m.pos.x + dir.x * WALL_LOOK, m.pos.z + dir.y * WALL_LOOK)
-	var here: Vector2 = sim.ground.gradient(m.pos.x, m.pos.z)  # a steep band can be narrower than WALL_LOOK
-	if here.length() > grad.length():
-		grad = here
-	if grad.length() > WALL_AVOID_GRADE and dir.dot(grad) > 0.0:
-		# Follow the steep face sideways, on the side nearer the plan, instead of crawling up it.
-		var t: Vector2 = grad.orthogonal().normalized()
-		if dir.dot(t) < 0.0:
-			t = -t
-		inp.yaw = atan2(-t.x, -t.y)
-		inp.move = Vector2(0.0, 1.0)
-	return inp
-
-
-## The bot's plan for this tick, before steep ground is considered (fills and returns inp).
-func _think(sim: Sim) -> PlayerInput:
 	var m: NecroMotor = sim.motor
 	var ramps: Array[Dictionary] = sim.ground.ramps
 	var p := Vector2(m.pos.x, m.pos.z)
