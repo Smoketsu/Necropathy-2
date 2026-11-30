@@ -24,6 +24,9 @@ extends RefCounted
 
 const M := preload("res://scripts/data/movement_data.gd")
 
+## Bisection steps of the wall solve in _wall_cap (count; 8 pins the uphill share to 1/256).
+const WALL_SOLVE_STEPS: int = 8
+
 ## Feet position in the world, m.
 var pos: Vector3 = Vector3.ZERO
 ## Velocity, m/s.
@@ -122,7 +125,8 @@ func step(inp: PlayerInput, dt: float = M.TICK) -> void:
 			carry_left = maxf(0.0, carry_left - dt)
 
 	if on_ground:
-		if want_jump:
+		# No jumping from a sheer wall: hops would climb it a little at a time.
+		if want_jump and ground.gradient(pos.x, pos.z).length() <= M.WALL_GRADE:
 			_jump()
 		else:
 			_ground_move(inp, wish_dir, wish_len, dt)
@@ -175,6 +179,7 @@ func _ground_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, dt: floa
 	else:
 		h = h.move_toward(Vector2.ZERO, maxf(M.RUN_ACCEL, M.GROUND_FRICTION * spd) * dt)
 
+	h = _wall_cap(h, dt)
 	var grad: Vector2 = ground.gradient(pos.x, pos.z)
 	var vy: float = h.dot(grad)  # vertical speed of following the surface
 	var nx: float = pos.x + h.x * dt
@@ -213,6 +218,9 @@ func _air_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, yaw_rate: f
 	# Vertical soft cap: only rising speed above RISE_SOFT_CAP decays (a fast crest launch).
 	if vy > M.RISE_SOFT_CAP:
 		vy = M.RISE_SOFT_CAP + (vy - M.RISE_SOFT_CAP) * maxf(0.0, 1.0 - M.RISE_OVERSPEED_DECAY * dt)
+	# Flying into steep ground: the uphill part of the flight is capped like a run's (flying over it is untouched).
+	if pos.y + vy * dt < ground.height(pos.x + h.x * dt, pos.z + h.y * dt):
+		h = _wall_cap(h, dt)
 	vel = Vector3(h.x, vy, h.y)
 	pos += vel * dt
 	_clamp_to_world()
@@ -238,6 +246,41 @@ func _land(inp: PlayerInput, want_jump: bool) -> void:
 	else:
 		chain = 0
 		sliding = inp.slide_held and speed() >= M.SLIDE_MIN_SPEED
+
+
+## Most uphill speed (m/s) allowed onto ground of grade g: unlimited up to WALL_GRADE_SOFT,
+## falling smoothly (WALL_CLIMB_SPEED x (1/t - 1), t = the smoothstep between the two grades)
+## to zero at WALL_GRADE.
+static func _climb_cap(g: float) -> float:
+	if g <= M.WALL_GRADE_SOFT:
+		return INF
+	return M.WALL_CLIMB_SPEED * (1.0 / smoothstep(M.WALL_GRADE_SOFT, M.WALL_GRADE, g) - 1.0)
+
+
+## Horizontal velocity h (m/s) for a move of dt seconds from pos, with its uphill part cut back
+## until it fits the climb cap of the ground the move then reaches, so the necromancer eases to a
+## stop against a wall. Moving down or along the wall is never touched. The cut is solved for the
+## spot actually reached (a short bisection): judging by the uncut move's spot made the speed
+## flip up and down every tick while scraping along a wall.
+func _wall_cap(h: Vector2, dt: float) -> Vector2:
+	var grad: Vector2 = ground.gradient(pos.x + h.x * dt, pos.z + h.y * dt)
+	var g: float = grad.length()
+	if g <= M.WALL_GRADE_SOFT:
+		return h
+	var uphill: Vector2 = grad / g  # unit uphill direction on the ground plane
+	var up: float = h.dot(uphill)  # uphill speed, m/s
+	if up <= _climb_cap(g):
+		return h
+	var lo: float = 0.0  # share of the uphill speed known to fit, 0..1
+	var hi: float = 1.0  # share known not to fit, 0..1
+	for i in WALL_SOLVE_STEPS:
+		var mid: float = (lo + hi) * 0.5
+		var hm: Vector2 = h - uphill * (up * (1.0 - mid))
+		if up * mid <= _climb_cap(ground.gradient(pos.x + hm.x * dt, pos.z + hm.y * dt).length()):
+			lo = mid
+		else:
+			hi = mid
+	return h - uphill * (up * (1.0 - lo))
 
 
 ## Speed-squared drag on the horizontal velocity (not on running, where ground friction
@@ -273,6 +316,9 @@ func _dash(inp: PlayerInput, dt: float) -> void:
 	var t: float = minf(dt, step_left)
 	step_left -= t
 	var v: Vector2 = step_dir * (M.GRAVE_STEP_DISTANCE / M.GRAVE_STEP_TIME)
+	# A Grave Step cannot climb a sheer wall either (one that passes above it is untouched).
+	if pos.y <= ground.height(pos.x + v.x * t, pos.z + v.y * t):
+		v = _wall_cap(v, t)
 	pos.x += v.x * t
 	pos.z += v.y * t
 	_clamp_to_world()
