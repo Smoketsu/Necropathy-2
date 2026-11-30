@@ -187,6 +187,7 @@ func _slot(sim: Sim, i: int, dt: float) -> void:
 			sw.xs[i] = clampf(sw.xs[i] + dir_x[i] * s, -lim, lim)
 			sw.zs[i] = clampf(sw.zs[i] + dir_z[i] * s, -lim, lim)
 			sw.ys[i] = sim.ground.height(sw.xs[i], sw.zs[i])
+			sw.travel[i] += s  # the stuck check counts the dash (it moves outside EnemySwarm.step())
 			left[i] -= s
 			if charge_hit[i] == 0 and HostileShots.touches_body(sim, sw.centre(i), float(ch["width"]) * 0.5):
 				charge_hit[i] = 1

@@ -1,7 +1,7 @@
 ## Main: the entry point. With `-- --autotest [--seed=N] [--seconds=S] [--weapons=a,b]
 ## [--tomes=a,b] [--evolve-at=T] [--boss-at=T]` or `-- --selfcheck` it runs that headless and quits with its exit
 ## code. With `-- --bot` (or `?bot` on the Web) the bot plays in the 3D view, picking
-## its own cards (`--boss-at=T` opens the boss's gate at T s here too, for testing). Otherwise it builds the 3D view of the run: the terrain mesh from
+## its own cards (`--boss-at=T`, `--weapons=` and `--tomes=` work here too, for testing). Otherwise it builds the 3D view of the run: the terrain mesh from
 ## Ground, the hashed clutter, the orbit camera with its speed effects (FOV,
 ## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites),
 ## the HUD, the card screen (the mouse is released while it shows and recaptured
@@ -97,6 +97,10 @@ func _ready() -> void:
 	var web_bot: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("bot")
 	if args.has("--bot") or web_bot:
 		bot = Bot.new()
+		bot.allowed_weapons = weapons  # --weapons / --tomes work for the view's bot as in the autotest
+		bot.allowed_tomes = tomes
+		sim.level_ups.forced_weapons = weapons
+		sim.level_ups.forced_tomes = tomes
 	cam_pivot = sim.motor.pos
 	_build_world()
 	sprites = WorldSprites.new()

@@ -87,7 +87,7 @@ const KINDS: Array[Dictionary] = [
 	},
 	{
 		"id": "cathedral_guardian", "name": "Cathedral Guardian",  # GDD §7 the depth's miniboss (N1's Sanctum miniboss)
-		"hp": 1500.0, "speed": 4.2, "contact_dps": 14.0, "xp": 80.0, "gold_chance": 1.0, "gold": 40,  # TUNING (not in GDD); a big drop stands in for the free coffin until coffins exist
+		"hp": 1500.0, "speed": 4.2, "contact_dps": 14.0, "xp": 80.0, "gold_chance": 1.0, "gold": 8,  # TUNING (not in GDD); its free coffin reward (Coffin.grant_reward()) replaced the 40-gold stand-in
 		"radius": 1.0, "centre": 1.4, "sprite": "res://assets/sprites/cathedral_guardian.png",  # TUNING (not in GDD), N1's sprite
 		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",
 		"miniboss": true,

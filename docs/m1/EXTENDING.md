@@ -42,7 +42,8 @@ and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
 3. Its evolution: one row in `EvolutionData.ROWS` (`scripts/data/evolution_data.gd`) naming the
    weapon, the evolved name / desc / icon / sprite, and `gains` (added once) and `mult` (multiplied
    once). The recipe is the weapon row's `tome` at Lv 5 with the weapon at Lv 8; `Arsenal`
-   checks and applies it (`eligible_evolutions()`, `evolve()`). A new rule the evolution brings
+   checks and applies it (`eligible_evolutions()`, `evolve()`); in play a coffin or the miniboss's
+   drop evolves it (`Coffin.grant_reward()`). A new rule the evolution brings
    (pierce, cleave, a second hit) is a key your script reads with `stats.get(key, 0)`.
 
 Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes only it); add
@@ -136,7 +137,9 @@ Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `host
   `count(id)` as its strength and acts only through the single paths (`Sim.heal()`,
   `Sim.damage_area()` / `damage_enemy()`, `RunStats.add()`).
 - Give one from anywhere (a boss drop): `sim.relics.grant_random(sim)` or
-  `sim.relics.grant(sim, Relics.index_of("id"))`.
+  `sim.relics.grant(sim, Relics.index_of("id"))`. A coffin's reward (an evolution if one is ready,
+  else a relic) is `Coffin.grant_reward(sim, "<source>")`; the miniboss's kill uses it, an elite's
+  kill rolls `RelicData.ELITE_RELIC_CHANCE` (both in `Sim.damage_enemy()`).
 
 ## Change the map
 
@@ -164,10 +167,11 @@ The view only reads the Sim.
 ## Autotest
 
 ```
-godot --headless --fixed-fps 60 -- --autotest --seed=N [--seconds=S] [--weapons=a,b] [--tomes=a,b] [--boss-at=T]
+godot --headless --fixed-fps 60 -- --autotest --seed=N [--seconds=S] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T]
 ```
 
 Runs the full 10:00 depth and up to 4:00 of the Reckoning (or S seconds) with the bot; `--boss-at`
 opens the Boss Gate at T s. `--weapons` / `--tomes`: those are always on
-an offer while a slot is free, and the bot takes no other new weapon / tome. Add a summary line
+an offer while a slot is free, no other new weapon / tome is offered, and the bot takes no other.
+`--evolve-at=T` evolves every eligible weapon from T s (testing). Add a summary line
 for every new system (between `summary begin` and `summary end`, deterministic).

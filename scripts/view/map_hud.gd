@@ -1,7 +1,8 @@
 ## MapHud: the HUD's map part (GDD §8, §10): a marker over the Boss Gate with its
 ## distance (pinned to the screen edge when the gate is off screen or behind the
 ## camera), the relics held as a row of icons with their copy counts under the gold
-## line, and a short "new relic" line under the clock. It only reads the Sim (and the
+## line, and a short reward line under the clock (a new relic, or a weapon evolved by
+## a coffin or the miniboss, whichever came last). It only reads the Sim (and the
 ## view's camera, to place the marker).
 class_name MapHud
 extends Control
@@ -45,7 +46,12 @@ func update(sim: Sim) -> void:
 		relics_seen = sim.relics.total
 		_build_row(sim)
 	var r: Relics = sim.relics
-	if r.last >= 0 and sim.t - r.last_t < U.RELIC_TOAST_TIME:
+	var evo: String = sim.arsenal.last_evolved
+	var evo_t: float = float(sim.arsenal.evolved_at.get(evo, -1e9))
+	if evo != "" and evo_t >= r.last_t and sim.t - evo_t < U.RELIC_TOAST_TIME:
+		var w: Weapon = sim.arsenal.weapon(evo)
+		toast_label.text = "Evolved: %s  (%s)" % [w.row["name"], w.row.get("desc", "")]
+	elif r.last >= 0 and sim.t - r.last_t < U.RELIC_TOAST_TIME:
 		var row: Dictionary = RD.ROWS[r.last]
 		toast_label.text = "Relic: %s  (%s)" % [row["name"], row["desc"]]
 	else:

@@ -21,6 +21,8 @@ const S := preload("res://scripts/data/stat_data.gd")
 ## Chance of a common / rare / epic / legendary relic before Luck, % (Luck raises the last three
 ## the way it does for cards, RunData.LUCK_RARITY_SCALE).
 const RELIC_RARITY_ODDS: Array[float] = [60.0, 28.0, 10.0, 2.0]  # GDD §6
+## Chance an elite (EnemyData row "elite") also gives a random relic when it dies, 0..1.
+const ELITE_RELIC_CHANCE: float = 0.15  # TUNING (not in GDD)
 
 ## Mourner's Bell: each copy multiplies coffin prices by this, × (0.8 = 20% less).
 const BELL_COST_MULT: float = 0.8  # GDD §6 "coffins cost 20% less"

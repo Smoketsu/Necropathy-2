@@ -29,7 +29,6 @@ const RECKONING_SECONDS: float = 240.0  # TUNING (not in GDD), autotest only
 ## `boss_at`: run time at which the autotest opens the Boss Gate (sets Sim.boss_requested), s (< 0 = never).
 static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tomes: PackedStringArray, evolve_at: float = -1.0, boss_at: float = -1.0) -> int:
 	var evo_ok: bool = EvolutionCheck.run()
-	var evolved_at: Dictionary = {}  # weapon id -> s of play it evolved at (read back in slot order)
 	var sim := Sim.new(seed_value)
 	var bot := Bot.new()
 	bot.allowed_weapons = weapons
@@ -37,18 +36,21 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	sim.level_ups.forced_weapons = weapons
 	sim.level_ups.forced_tomes = tomes
 	var n: int = int(round(seconds / MovementData.TICK))
+	var first_max: float = -1.0  # sim time the first weapon reached WEAPON_MAX_LEVEL, s (-1 = never)
 	var t0: int = Time.get_ticks_usec()  # perf report only, never gameplay
 	while sim.ticks < n:
 		if boss_at >= 0.0 and sim.t >= boss_at:
 			sim.boss_requested = true
 		if sim.state == Sim.State.CARDS:
 			sim.pick(bot.choose(sim))
+			for w: Weapon in sim.arsenal.weapons:
+				if first_max < 0.0 and w.level >= R.WEAPON_MAX_LEVEL:
+					first_max = sim.t
 		elif sim.state == Sim.State.PLAYING:
 			sim.step(bot.think(sim))
 			if evolve_at >= 0.0 and sim.t >= evolve_at:
 				for wid: String in sim.arsenal.eligible_evolutions():
-					if sim.arsenal.evolve(wid):
-						evolved_at[wid] = sim.t
+					sim.arsenal.evolve(wid, sim.t, "autotest")
 		else:
 			break
 	var usec: int = Time.get_ticks_usec() - t0
@@ -56,6 +58,8 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	var result: String = ["survived", "survived", "dead", "cleared"][sim.state]
 	print("run: result=%s time=%.1f s clock_left=%.1f s reckoning=%s" % [result, sim.t, sim.clock(), sim.reckoning.active])
 	print("level: level=%d first_level_up=%.1f s xp=%.1f/%.1f offers=%d picks_by_rarity=%s" % [sim.level, sim.first_level_at, sim.xp, sim.xp_needed(), sim.level_ups.offers, sim.level_ups.picked_rarity])
+	var o: PackedInt32Array = sim.level_ups.offered
+	print("cards_offered: new_weapon=%d weapon_up=%d new_tome=%d tome_up=%d gold_heal=%d first_weapon_lv8=%.1f s" % [o[0], o[1], o[2], o[3], o[4], first_max])
 	var wl := PackedStringArray()
 	for w: Weapon in sim.arsenal.weapons:
 		wl.append("%s Lv%d dmg=%.0f kills=%d%s" % [w.id, w.level, float(sim.damage_by.get(w.id, 0.0)), int(sim.kills_by.get(w.id, 0)), (" evo=" + String(w.row["evolution"])) if w.evolved else ""])
@@ -63,7 +67,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	var el := PackedStringArray()
 	for w: Weapon in sim.arsenal.weapons:
 		if w.evolved:
-			el.append("%s->%s@%.1f s" % [w.id, w.row["evolution"], float(evolved_at.get(w.id, -1.0))])
+			el.append("%s->%s@%.1f s by %s" % [w.id, w.row["evolution"], float(sim.arsenal.evolved_at.get(w.id, -1.0)), sim.arsenal.evolved_by.get(w.id, "")])
 	print("evolutions: %s eligible_left=%s check=%s" % [" | ".join(el) if not el.is_empty() else "none", ",".join(sim.arsenal.eligible_evolutions()), "PASS" if evo_ok else "FAIL"])
 	var tl := PackedStringArray()
 	for i in sim.arsenal.tomes.size():

@@ -1,12 +1,14 @@
 ## HazardMarks: draws the enemies' telegraphs (GDD §7: threats you dodge by moving
 ## must read at speed) from every EnemyBehavior's marks(): charge lanes filling up
 ## until the charge, slam windup discs, travelling shockwave rings, and aim lines from a
-## ranged enemy to the necromancer. Ground marks hug the terrain (Ground.height per
+## ranged enemy to the necromancer; also each Soul Font's circle (a soul-teal ring, filling
+## as it charges). Ground marks hug the terrain (Ground.height per
 ## vertex). One ImmediateMesh rebuilt each frame. View only: it reads the Sim.
 class_name HazardMarks
 extends MeshInstance3D
 
 const HD := preload("res://scripts/data/hostile_data.gd")
+const MD := preload("res://scripts/data/map_data.gd")
 
 ## The mesh rebuilt each frame.
 var im: ImmediateMesh = ImmediateMesh.new()
@@ -34,6 +36,9 @@ func update(sim: Sim) -> void:
 	for b: EnemyBehavior in sim.spawner.behaviours:
 		if b != null:
 			b.marks(sim, list)
+	for o: MapObject in sim.objects:
+		if o is SoulFont and o.alive:
+			list.append({"type": "font", "x": o.pos.x, "z": o.pos.z, "r": o.radius, "k": (o as SoulFont).charge / MD.FONT_CHARGE_TIME})
 	im.clear_surfaces()
 	if list.is_empty():
 		return
@@ -56,6 +61,11 @@ func update(sim: Sim) -> void:
 				_band(Vector2(mk["x"], mk["z"]), maxf(0.0, r - hw), r + hw, HD.RING_COLOR)
 			"line":
 				_line(mk["from"], mk["to"])
+			"font":
+				var fc := Vector2(mk["x"], mk["z"])
+				var fr: float = mk["r"]
+				_band(fc, fr - MD.FONT_RING_WIDTH, fr, MD.FONT_RING_COLOR)
+				_band(fc, 0.0, fr * clampf(mk["k"], 0.0, 1.0), MD.FONT_FILL_COLOR)
 	im.surface_end()
 
 

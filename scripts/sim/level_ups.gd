@@ -26,12 +26,16 @@ var pending: int = 0
 var queued: Array = []
 ## The offer on screen (empty = none; the simulation is paused while it is not).
 var cards: Array[Dictionary] = []
-## Autotest: weapon ids always put on an offer while not held and a slot is free.
+## Autotest: weapon ids always put on an offer while not held and a slot is free; while it is
+## not empty no other new weapon is offered (the offer fills with upgrades, then gold / heal).
 var forced_weapons: PackedStringArray = PackedStringArray()
-## Autotest: tome ids always put on an offer while not held and a slot is free.
+## Autotest: tome ids always put on an offer while not held and a slot is free; while it is not
+## empty no other new tome is offered.
 var forced_tomes: PackedStringArray = PackedStringArray()
 ## Offers shown this run.
 var offers: int = 0
+## Cards shown on rolled level-up offers this run, by type: new weapon, weapon +1, new tome, tome +1, gold / heal.
+var offered: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
 ## Cards picked per rarity this run (common, rare, epic, legendary; new weapons and fallbacks count as common).
 var picked_rarity: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
 
@@ -101,13 +105,19 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 	var tome_free: bool = ars.tomes.size() < R.TOME_SLOTS
 	for row: Dictionary in W.ROWS:
 		if weapon_free and ars.weapon(row["id"]) == null:
-			(forced if forced_weapons.has(row["id"]) else pool).append({"type": "weapon_new", "id": row["id"]})
+			if forced_weapons.has(row["id"]):
+				forced.append({"type": "weapon_new", "id": row["id"]})
+			elif forced_weapons.is_empty():
+				pool.append({"type": "weapon_new", "id": row["id"]})
 	for w: Weapon in ars.weapons:
 		if w.level < R.WEAPON_MAX_LEVEL:
 			pool.append({"type": "weapon_up", "id": w.id})
 	for row: Dictionary in T.ROWS:
 		if tome_free and ars.tome_level(row["id"]) == 0:
-			(forced if forced_tomes.has(row["id"]) else pool).append({"type": "tome_new", "id": row["id"]})
+			if forced_tomes.has(row["id"]):
+				forced.append({"type": "tome_new", "id": row["id"]})
+			elif forced_tomes.is_empty():
+				pool.append({"type": "tome_new", "id": row["id"]})
 	for id: String in ars.tomes:
 		if ars.tome_level(id) < R.TOME_MAX_LEVEL:
 			pool.append({"type": "tome_up", "id": id})
@@ -124,6 +134,7 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 			out.append({"type": fill, "id": fill})
 	for c: Dictionary in out:
 		var t: String = c["type"]
+		offered[maxi(0, ["weapon_new", "weapon_up", "tome_new", "tome_up"].find(t)) if t != "gold" and t != "heal" else 4] += 1
 		c["rarity"] = roll_rarity(sim) if t in ["weapon_up", "tome_new", "tome_up"] else 0
 		c["mult"] = R.RARITY_MULT[int(c["rarity"])]
 		_describe(sim, c)

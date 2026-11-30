@@ -80,6 +80,12 @@ const FONT_RADIUS: float = 4.0  # TUNING (not in GDD)
 const FONT_CARDS: int = 3  # GDD §8 "pick 1 of 3"
 ## Billboard of a Soul Font (N1's tide font, ×2).
 const FONT_SPRITE: String = "res://assets/sprites/objects/soul_font.png"  # TUNING (not in GDD)
+## Width of the soul-teal ring HazardMarks draws on the ground at a Soul Font's FONT_RADIUS, m (view only).
+const FONT_RING_WIDTH: float = 0.25  # TUNING (not in GDD)
+## Colour of that ring (soul-teal, GDD §10 colour meaning).
+const FONT_RING_COLOR: Color = Color(0.35, 1.0, 0.85, 0.75)  # TUNING (not in GDD)
+## Colour of the disc that fills the circle as a woken font charges (0 → FONT_RADIUS).
+const FONT_FILL_COLOR: Color = Color(0.35, 1.0, 0.85, 0.22)  # TUNING (not in GDD)
 ## The small permanent boosts a Soul Font offers (before the card's rarity): stat (a StatData.Stat), flat gain (stat's unit), pct gain (0.05 = +5%), name.
 const FONT_BOOSTS: Array[Dictionary] = [
 	{"stat": S.Stat.DAMAGE, "flat": 0.0, "pct": 0.05, "name": "Font of Ruin"},  # TUNING (not in GDD)

@@ -19,6 +19,12 @@ var weapons: Array[Weapon] = []
 var tomes: PackedStringArray = PackedStringArray()
 ## Level of each held tome, 1..TOME_MAX_LEVEL (parallel to `tomes`).
 var tome_levels: PackedInt32Array = PackedInt32Array()
+## Weapon id -> sim time it evolved, s (read by key only: the HUD and the autotest).
+var evolved_at: Dictionary = {}
+## Weapon id -> what evolved it ("coffin", "miniboss", "autotest"; read by key only).
+var evolved_by: Dictionary = {}
+## Id of the latest weapon evolved ("" = none yet; the HUD's reward line).
+var last_evolved: String = ""
 
 
 ## The WeaponData row with this id, or an empty Dictionary.
@@ -73,10 +79,14 @@ func eligible_evolutions() -> Array[String]:
 
 
 ## Evolves the held weapon with this id if it is eligible; returns true if it evolved.
-func evolve(weapon_id: String) -> bool:
+## `at` (sim time, s) and `by` (the source's name) are recorded for the HUD and the autotest.
+func evolve(weapon_id: String, at: float = 0.0, by: String = "") -> bool:
 	if not eligible_evolutions().has(weapon_id):
 		return false
 	weapon(weapon_id).evolve(evolution_row(weapon_id))
+	evolved_at[weapon_id] = at
+	evolved_by[weapon_id] = by
+	last_evolved = weapon_id
 	return true
 
 

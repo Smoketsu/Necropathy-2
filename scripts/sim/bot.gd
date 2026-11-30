@@ -9,18 +9,26 @@
 ## sheds the hop speed, so it can turn onto the pickup); an enemy within SEEK_SAFE sends
 ## it back to hopping for at least FLEE_TIME. A careful farmer: once the
 ## map is littered with crystals it spends most of the run farming, not on the ramps.
-## On a card offer it picks by a fixed policy (choose()): a new weapon, then a weapon
-## upgrade, a new tome (TOME_PREFERENCE order), a tome upgrade (higher rarity first), then heal or gold; with
-## --weapons / --tomes given it takes no new weapon or tome outside those lists.
+## On a card offer it commits to a build (choose()): a new weapon while a slot is free, then
+## the paired tome of a held weapon (WeaponData "tome", the evolution recipe), then upgrades of
+## held weapons (the nearest to Lv 8 first) and of their paired tomes; another new tome
+## (TOME_PREFERENCE order) only while a tome slot is spare beyond the paired tomes still to come;
+## then heal or gold. With --weapons / --tomes given it takes no new weapon or tome outside those
+## lists; when every card on an offer is refused it takes an unlisted tome before an unlisted weapon.
 ## Points of interest (MapGen): with HP above POI_SAFE_HP it travels to the nearest unclaimed
 ## Soul Font or affordable coffin within POI_RANGE (and a grave mound within MOUND_DETOUR),
 ## after farming (before it, within POI_PREFER) and before the next ramp, presses Interact there, and runs loops inside a
 ## woken font's circle until it is claimed; with GATE_CLOCK or less on the clock it heads for
-## the Boss Gate and opens it, ahead of everything else.
+## the Boss Gate and opens it, ahead of everything else. With a weapon ready to evolve and the
+## gold for a coffin it goes to the nearest coffin first (any distance); otherwise, after POI_START, an
+## affordable coffin within POI_RANGE comes before fonts, mounds and farming (both from COFFIN_SAFE_HP).
+## Near enemies (within SEEK_SAFE) it keeps hopping on such trips instead of running.
 ## While a boss lives it fights him instead (BossBot.goal(): circle him, step out of his charge lanes).
 ## It reads the Sim and writes a PlayerInput or a card index; it never touches the simulation.
 class_name Bot
 extends RefCounted
+
+const RUN := preload("res://scripts/data/run_data.gd")
 
 ## Heading wobble the bot aims at while hopping, rad (alternates side each hop to earn strafe speed).
 const WEAVE: float = 0.3  # TUNING (not in GDD), bot behaviour only
@@ -61,6 +69,29 @@ const POI_PREFER: float = 45.0  # TUNING (not in GDD), bot behaviour only
 const MOUND_DETOUR: float = 30.0  # TUNING (not in GDD), bot behaviour only
 ## Within this distance of a point of interest the bot runs instead of hopping (so it can stop), m.
 const POI_RUN_DIST: float = 10.0  # TUNING (not in GDD), bot behaviour only
+## The bot heads for an affordable coffin while its HP is at least this share of max HP (0..1; lower than
+## POI_SAFE_HP: HP seldom comes back, and a coffin is a quick stop).
+const COFFIN_SAFE_HP: float = 0.3  # TUNING (not in GDD), bot behaviour only
+## Card scores (choose()): higher is taken; a refused card scores below every fallback.
+const SCORE_NEW_WEAPON: float = 100.0  # TUNING (not in GDD), bot behaviour only
+## A new tome that a held weapon's evolution needs.
+const SCORE_PAIRED_TOME: float = 90.0  # TUNING (not in GDD), bot behaviour only
+## A held weapon's upgrade, + SCORE_RARITY × rarity + its current level (nearest to Lv 8 first).
+const SCORE_WEAPON_UP: float = 60.0  # TUNING (not in GDD), bot behaviour only
+## A paired tome's upgrade, + SCORE_RARITY × rarity.
+const SCORE_PAIRED_TOME_UP: float = 58.0  # TUNING (not in GDD), bot behaviour only
+## Another new tome (a spare slot), − 0.5 per place down TOME_PREFERENCE.
+const SCORE_SPARE_TOME: float = 50.0  # TUNING (not in GDD), bot behaviour only
+## Another tome's upgrade, + SCORE_RARITY × rarity.
+const SCORE_OTHER_TOME_UP: float = 40.0  # TUNING (not in GDD), bot behaviour only
+## Added per rarity step (0..3) to an upgrade card.
+const SCORE_RARITY: float = 10.0  # TUNING (not in GDD), bot behaviour only
+## The heal card below half HP (else SCORE_FALLBACK / 2); gold and other cards score SCORE_FALLBACK.
+const SCORE_HEAL_LOW: float = 30.0  # TUNING (not in GDD), bot behaviour only
+## Gold and any other card.
+const SCORE_FALLBACK: float = 10.0  # TUNING (not in GDD), bot behaviour only
+## A refused tome (unlisted, or no spare slot); a refused weapon scores one less (taken last).
+const SCORE_REFUSED: float = -1.0  # TUNING (not in GDD), bot behaviour only
 ## Radius of the loop the bot runs inside a charging Soul Font, m (inside FONT_RADIUS).
 const FONT_LOOP_RADIUS: float = 3.0  # TUNING (not in GDD), bot behaviour only
 
@@ -96,33 +127,58 @@ var allowed_tomes: PackedStringArray = PackedStringArray()
 
 ## Index of the card the bot takes from the offer on screen (highest score, first on a tie).
 func choose(sim: Sim) -> int:
+	var ars: Arsenal = sim.arsenal
+	var paired := PackedStringArray()  # tomes the held weapons' evolutions need
+	for w: Weapon in ars.weapons:
+		paired.append(String(w.row.get("tome", "")))
 	var best: int = 0
 	var best_score: float = -INF
 	for i in sim.level_ups.cards.size():
 		var c: Dictionary = sim.level_ups.cards[i]
 		var rarity: float = float(c["rarity"])
-		var score: float = 0.0
+		var id: String = c["id"]
+		var score: float = SCORE_FALLBACK
 		match String(c["type"]):
 			"weapon_new":
-				score = 100.0 if allowed_weapons.is_empty() or allowed_weapons.has(c["id"]) else -1.0
+				score = SCORE_NEW_WEAPON if allowed_weapons.is_empty() or allowed_weapons.has(id) else SCORE_REFUSED - 1.0
 			"weapon_up":
-				score = 60.0 + 10.0 * rarity
+				score = SCORE_WEAPON_UP + SCORE_RARITY * rarity + float(ars.weapon(id).level)
 			"tome_new":
-				if allowed_tomes.is_empty():
-					var pref: int = TOME_PREFERENCE.find(c["id"])
-					score = 50.0 - float(pref if pref >= 0 else TOME_PREFERENCE.size()) * 0.5
+				if not allowed_tomes.is_empty():
+					score = SCORE_PAIRED_TOME if allowed_tomes.has(id) else SCORE_REFUSED
+				elif paired.has(id):
+					score = SCORE_PAIRED_TOME
+				elif _spare_tome_slots(sim, paired) > 0:
+					var pref: int = TOME_PREFERENCE.find(id)
+					score = SCORE_SPARE_TOME - float(pref if pref >= 0 else TOME_PREFERENCE.size()) * 0.5
 				else:
-					score = 50.0 if allowed_tomes.has(c["id"]) else -1.0
+					score = SCORE_REFUSED
 			"tome_up":
-				score = 40.0 + 10.0 * rarity
+				score = (SCORE_PAIRED_TOME_UP if paired.has(id) else SCORE_OTHER_TOME_UP) + SCORE_RARITY * rarity
 			"heal":
-				score = 30.0 if sim.hp < sim.max_hp * 0.5 else 5.0
-			_:
-				score = 10.0
+				score = SCORE_HEAL_LOW if sim.hp < sim.max_hp * 0.5 else SCORE_FALLBACK * 0.5
 		if score > best_score:
 			best_score = score
 			best = i
 	return best
+
+
+## Tome slots free beyond those the build still needs: one for each held weapon's paired tome not
+## yet held, and one for each weapon slot the bot will still fill (its paired tome comes later).
+func _spare_tome_slots(sim: Sim, paired: PackedStringArray) -> int:
+	var ars: Arsenal = sim.arsenal
+	var need: int = 0
+	for t: String in paired:
+		if t != "" and ars.tome_level(t) == 0:
+			need += 1
+	var to_come: int = RUN.WEAPON_SLOTS - ars.weapons.size()
+	if not allowed_weapons.is_empty():
+		var listed_left: int = 0
+		for w: String in allowed_weapons:
+			if ars.weapon(w) == null:
+				listed_left += 1
+		to_come = mini(to_come, listed_left)
+	return RUN.TOME_SLOTS - ars.tomes.size() - need - to_come
 
 
 ## Fills and returns the input for this tick.
@@ -153,6 +209,7 @@ func think(sim: Sim) -> PlayerInput:
 		sliding = false
 	var poi: MapObject = null if sliding or fighting else _poi(sim, p)
 	var urgent: bool = poi is BossGate or (poi is SoulFont and (poi as SoulFont).woken) \
+		or poi is Coffin \
 		or (poi != null and p.distance_to(Vector2(poi.pos.x, poi.pos.z)) < POI_PREFER)
 	if urgent and dash_slide_left <= 0.0:
 		return _visit(sim, poi, p, threat)
@@ -242,7 +299,8 @@ func _steer(m: NecroMotor, to_goal: Vector2, threat: bool) -> void:
 
 
 ## The point of interest to go to now (null = none): a charging Soul Font (HP to spare), then the Boss
-## Gate once the clock is low, then (with HP to spare, after POI_START) the nearest unclaimed font or affordable
+## Gate once the clock is low, then the nearest affordable coffin (from COFFIN_SAFE_HP; any distance if a weapon
+## is ready to evolve, else within POI_RANGE after POI_START), then the nearest unclaimed font or affordable
 ## coffin within POI_RANGE, or grave mound within MOUND_DETOUR. sim.objects is in a fixed order.
 func _poi(sim: Sim, p: Vector2) -> MapObject:
 	var best: MapObject = null
@@ -256,9 +314,22 @@ func _poi(sim: Sim, p: Vector2) -> MapObject:
 		if o is BossGate and (o as BossGate).opened_at < 0.0 and sim.clock() <= GATE_CLOCK:
 			best = o
 			best_d = -1.0
-	if best != null or not safe or sim.t < POI_START:
+	if best != null:
 		return best
 	var coffin_price: int = Coffin.price(sim)
+	var evo_ready: bool = not sim.arsenal.eligible_evolutions().is_empty()
+	if sim.gold >= coffin_price and sim.hp >= sim.max_hp * COFFIN_SAFE_HP and (evo_ready or sim.t >= POI_START):
+		best_d = INF if evo_ready else POI_RANGE  # an evolution is ready: the nearest coffin at any distance
+		for o: MapObject in sim.objects:  # gold to spend: coffins come before fonts and mounds
+			var dc: float = p.distance_to(Vector2(o.pos.x, o.pos.z))
+			if o.alive and o is Coffin and dc <= best_d:
+				best_d = dc
+				best = o
+		if best != null:
+			return best
+		best_d = INF
+	if not safe or sim.t < POI_START:
+		return best
 	for o: MapObject in sim.objects:
 		if not o.alive:
 			continue
@@ -284,13 +355,17 @@ func _visit(sim: Sim, o: MapObject, p: Vector2, threat: bool) -> PlayerInput:
 	if o is SoulFont and (o as SoulFont).woken:
 		# Run loops inside the circle (standing still would read as stuck, and moving dodges a little).
 		var out: Vector2 = -to.normalized() if to.length() > 0.01 else Vector2(1.0, 0.0)
-		_run_to(m, c + out.rotated(1.2) * FONT_LOOP_RADIUS - p, threat)
+		var loop_to: Vector2 = c + out.rotated(1.2) * FONT_LOOP_RADIUS - p
+		if flee_left > 0.0:
+			_steer(m, loop_to, threat)  # a crowd is close: keep the hop speed on the loop
+		else:
+			_run_to(m, loop_to, threat)
 		return inp
 	if to.length() <= o.radius * 0.8:
 		inp.interact_pressed = true
 		_run_to(m, to, threat)
 		return inp
-	if to.length() < POI_RUN_DIST:
+	if to.length() < POI_RUN_DIST and flee_left <= 0.0:
 		_run_to(m, to, threat)
 	else:
 		_steer(m, to, threat)

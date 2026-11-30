@@ -162,18 +162,20 @@ assets/fonts/                       Jersey 10 (OFL, licence beside it)
   one ordinary ramp 35-60 m from the start, three long slide lines (52-64 m tall, 145-175 m long; a
   straight slide reaches ~36-38 m/s from a hop-chain entry and ~45-48 from a dash-slide entry, against
   ~24 / ~41 on the ordinary ramps) and the other ordinary ramps.
-- **Points of interest:** the **Boss Gate** (E opens it; it sets `Sim.boss_requested` for the boss
-  work; a crimson marker shows where it is), 8 **Soul Fonts** (E wakes one, then stay 8 s in its 4 m
-  circle; 1 of 3 small stat boosts), 12 **coffins** (30 gold, ×1.25 per coffin opened; a relic) and
+- **Points of interest:** the **Boss Gate** (E opens it and Sir Alaric arrives; a crimson marker shows where it is), 8 **Soul Fonts** (E wakes one, then stay 8 s in its 4 m
+  circle, drawn on the ground in soul-teal and filling as it charges; 1 of 3 small stat boosts), 12
+  **coffins** (30 gold, ×1.25 per coffin opened; an evolution if a weapon is ready, else a relic) and
   10 **grave mounds** (run over one: +1 ghost per summon class for 45 s).
 - **Relics:** 15, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line.
-- **Enemies:** Covenant Recruit, Crimson Footman (slow, tough), Purifier (fast, fragile) on a
-  timeline of streams and waves; HP grows 15% and contact damage 8% per minute.
 - **Enemies:** Covenant Recruit, Crimson Footman (slow, tough), Purifier (fast, fragile), the
   Crossbowman (aims, then a slow bolt: move, jump or slide under it) and the Templar Knight
   (a lane, then a charge) on a timeline of streams and waves; HP grows 15% and contact damage 8% per
   minute. **Elites** (gold outline, always drop gold): the Shielded Footman and the Splitting
-  Purifier. **The miniboss**, the Cathedral Guardian, arrives at 4:00 elapsed (charge and slam).
+  Purifier; each has a 15% chance to give a relic. **The miniboss**, the Cathedral Guardian, arrives
+  at 4:00 elapsed (charge and slam); killing it gives a free coffin's reward. The HUD line under the
+  clock names the reward (`Relic: …` or `Evolved: …`).
+- **Evolutions:** a weapon at Lv 8 with its paired tome at Lv 5 evolves from the next coffin (or the
+  miniboss); `evolution_data.gd` has the recipes.
 - **Sir Alaric** (when `Sim.boss_requested` turns true): Divine Charge (a lane, then a dash),
   Hammerfall (a shockwave ring along the ground: jump it), Call to Arms (a guard), his melee, and
   Wrath below half HP. His bar shows at the top of the HUD.
@@ -188,18 +190,25 @@ walked under 1 m in 3 s, or the necromancer itself moving under 1 m of path in 3
 early if the necromancer dies or the depth is cleared. `--boss-at=T` opens the Boss Gate at T s of
 play (the bot then fights Sir Alaric: it circles him and steps out of his charge lanes).
 
-`--weapons=a,b` / `--tomes=a,b`: those are always on an offer while a slot is free, and the bot
-takes no other new weapon or tome (for testing new content). `--evolve-at=T`: from T s of play,
-every weapon that becomes eligible evolves at once (stands in for coffins until they exist). Before
-the run the evolution check asserts the rule on a fresh Sim; a failure makes the exit code 1.
+`--weapons=a,b` / `--tomes=a,b`: those are always on an offer while a slot is free, no other new
+weapon / tome is offered (offers fill with upgrades, then gold and heal), and the bot takes no other
+(for testing content). `--evolve-at=T`: from T s of play, every weapon that becomes eligible evolves
+at once (testing; in play coffins and the miniboss evolve). Before the run the evolution check asserts
+the rule on a fresh Sim; a failure makes the exit code 1.
+
+The bot commits to a build: it fills its weapon slots, takes only the held weapons' paired tomes
+(another tome only into a slot no paired tome will need), then levels the held weapons (the highest
+first) and their paired tomes; it buys coffins when it has the gold (any distance once a weapon is
+ready to evolve). Its survival is a crash check, not a balance target (owner decision).
 
 ```
 evolution_check: PASS|FAIL (eligible before=…)    (before the summary)
 summary begin seed=… seconds=840 ticks=… weapons=… tomes=… evolve_at=… boss_at=…
 run: result=survived|dead|cleared time=… clock_left=… reckoning=…
 level: level=… first_level_up=… xp=…/… offers=… picks_by_rarity=[common, rare, epic, legendary]
+cards_offered: new_weapon=… weapon_up=… new_tome=… tome_up=… gold_heal=… first_weapon_lv8=…   cards on rolled level-up offers
 weapons: <id> Lv… dmg=… kills=… [evo=<id>] | …   damage dealt and kills per weapon
-evolutions: <weapon>-><evolution>@… s | … eligible_left=… check=PASS|FAIL
+evolutions: <weapon>-><evolution>@… s by coffin|miniboss|autotest | … eligible_left=… check=PASS|FAIL
 tomes: <id> Lv… | …
 stats: <stat>=… …                                 every run stat that is not at its base
 host: ghosts=… attacks=… ring_radius=…
@@ -232,28 +241,20 @@ cd build/web && python3 -m http.server 8765                      # then open htt
 `?bot` in the URL lets the bot play (it picks its own cards). `build/` is git-ignored; the playable
 build is published by copying the exported `index.*` files to the `gh-pages` branch.
 
-## Known limitations (M1 foundation)
+## Known limitations (M1)
 
-- No map generation, points of interest, elites, miniboss or boss yet (other M1 work); the
-  Reckoning is a placeholder flood; evolutions exist but nothing offers them yet (coffins;
-  `--evolve-at=` in the autotest).
-- With four weapon slots the bot spreads its level-ups over four weapons and dies earlier than
-  with two (seed 7: 5:26 with four, the full 10:00 with Shadow Bolt and Warriors only); the M1
-  numbers were tuned for two.
-- No elites, miniboss or boss yet (other M1 work); opening the Boss Gate only sets
-  `Sim.boss_requested`; the Reckoning is a placeholder flood; no evolutions (M2): coffins always give
-  a relic (one marked call site in `coffin.gd` for the evolution check).
-- Of the GDD §8 points of interest only the Soul Font, coffin, grave mound and Boss Gate exist; a
-  Soul Font's circle is not drawn on the ground (the prompt shows its charge).
+- Of the GDD §8 points of interest only the Soul Font, coffin, grave mound and Boss Gate exist;
+  Marshal Vael and Seraphine wait for depths 2-3. Relics are granted at once (no relic pickup).
+- With four weapons a full build (4 weapons to Lv 8 and 4 paired tomes to Lv 5) is about 52
+  level-ups, more than a 10:00 run gives (the bot reaches level 17-20 by 4-6 min); an evolution needs
+  one weapon focused. Until the tome slots are full, up to 8 unwanted new tomes sit in the card pool
+  beside at most 4 weapon upgrades, so a picker that waits for its paired tomes sees many tome cards
+  (offer counts: GDD §15.0 "M1 integration").
 - The bot never sets out for a slide line, so its `speed: top` mostly reflects ordinary ramps and
-  dash-slides; its survival on generated maps is noisy (2 of seeds 1-4 and 7 survive the 10:00).
-- No map generation or points of interest yet (other M1 work), so nothing opens the Boss Gate in a
-  normal run (`--boss-at=T` does); no evolutions (M2). Elites drop no relics and the miniboss no
-  coffin until those exist; Marshal Vael and Seraphine wait for depths 2-3.
-- The bot farms crystals more than it rides the ramps once the map is littered with them, so its
-  movement numbers are lower than in M0; with the M1 enemies it reaches 0:00 in about a quarter of
-  the seeds (dying mostly to recruit and footman contact), and the Reckoning ends it in ~15 s. It
-  does not dodge bolts on purpose.
+  dash-slides. It does not dodge bolts on purpose. With all six weapons on offer it dies at 4-6 min
+  in seeds 1-3 and 7; with `--weapons=shadow_bolt,skeleton_warrior --tomes=attack_speed,strike_range`
+  it clears seeds 2, 3 and 7 (Sir Alaric killed). Its survival is not a balance target (owner).
+- The Reckoning ends a worn-down bot in ~15 s.
 - Headless runs of the 3D view (`--bot` without a window) print a dummy-renderer
   `mesh_get_surface_count` error; the autotest and the real renderer do not.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.

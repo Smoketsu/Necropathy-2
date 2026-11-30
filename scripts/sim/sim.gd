@@ -15,6 +15,7 @@ const R := preload("res://scripts/data/run_data.gd")
 const S := preload("res://scripts/data/stat_data.gd")
 const E := preload("res://scripts/data/enemy_data.gd")
 const C := preload("res://scripts/data/combat_data.gd")
+const RD := preload("res://scripts/data/relic_data.gd")
 
 ## Run state.
 enum State {
@@ -214,8 +215,8 @@ func clear_depth() -> void:
 	state = State.CLEARED
 
 
-## The one path for damage to an enemy; a kill drops its crystal (and maybe gold) and is
-## tallied for `source` (the weapon id).
+## The one path for damage to an enemy; a kill drops its crystal (and maybe gold), gives the
+## miniboss's free coffin reward or an elite's chance at a relic, and is tallied for `source` (the weapon id).
 func damage_enemy(i: int, amount: float, source: String) -> void:
 	if swarm.alive[i] == 0:
 		return
@@ -234,6 +235,10 @@ func damage_enemy(i: int, amount: float, source: String) -> void:
 	pickups.drop(Pickups.CRYSTAL, feet, float(row["xp"]))
 	if rng.randf() < float(row["gold_chance"]) * (1.0 + stats.value(S.Stat.CURSE)):
 		pickups.drop(Pickups.GOLD, feet + Vector3(0.3, 0.0, 0.0), float(row["gold"]))
+	if row.get("miniboss", false):
+		Coffin.grant_reward(self, "miniboss")  # the free coffin (GDD §7): an evolution if one is ready, else a relic
+	elif row.get("elite", false) and rng.randf() < RD.ELITE_RELIC_CHANCE:
+		relics.grant_random(self)
 	swarm.kill(i)
 
 

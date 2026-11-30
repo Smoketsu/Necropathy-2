@@ -8,9 +8,12 @@ Guidance for Claude Code (and any agent) working in this repo. Read this first, 
 **Necropathy 2** is a 3D third-person horde survivor with momentum movement, the sequel-in-spirit
 to Necropathy ("N1", the 2D game). Godot **4.3**, **GDScript**, GL Compatibility renderer,
 billboard pixel sprites in a 3D world, desktop and desktop Web. M0 (the movement toy) is accepted;
-the repository holds the **M1 foundation** (GDD §14, §15.0): the run, pickups, level-up cards, the
-weapon framework, tomes through one stat path, enemy kinds and the HUD. Add M1 content as described
-in `docs/m1/EXTENDING.md` (new files plus a data row, no shared-file rewrites).
+the repository holds **M1** (GDD §14, §15.0): the run, pickups, level-up cards, six weapons and
+their evolutions, tomes through one stat path, the seeded map with its points of interest (Soul
+Fonts, coffins, grave mounds, the Boss Gate) and 15 relics, the Covenant's kinds with elites, the
+Cathedral Guardian miniboss, Sir Alaric, the Reckoning, the HUD and the bot. Add content as described
+in `docs/m1/EXTENDING.md` (new files plus a data row, no shared-file rewrites). The bot's survival
+is a crash check: never tune game numbers to it (owner decision, GDD §15.0).
 
 ## Sources of truth
 
@@ -51,7 +54,8 @@ in `docs/m1/EXTENDING.md` (new files plus a data row, no shared-file rewrites).
 godot --headless --import                                  # must print no SCRIPT ERROR / ERROR: / WARNING:
 godot --headless -- --selfcheck                            # movement asserts, exit 1 on failure
 godot --headless --fixed-fps 60 -- --autotest --seed=N     # the 10:00 depth + up to 4:00 of the Reckoning, ~60-90 s
-#   options: --seconds=S (shorter run), --weapons=a,b / --tomes=a,b (always offered; the bot takes only these)
+#   options: --seconds=S (shorter run), --weapons=a,b / --tomes=a,b (always offered, no others; the bot takes only these)
+#            --evolve-at=T (evolves every eligible weapon from T s; in play coffins and the miniboss do it)
 #            --boss-at=T (opens the Boss Gate at T s: Sir Alaric arrives, the bot fights him)
 ```
 

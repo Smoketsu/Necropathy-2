@@ -9,8 +9,8 @@ extends RefCounted
 ## Rows add up; the Curse stat multiplies every rate by (1 + Curse).
 const STREAMS: Array[Dictionary] = [
 	{"kind": "recruit", "from": 0.0, "to": 120.0, "rate": Vector2(2.0, 4.0)},  # TUNING (not in GDD)
-	{"kind": "recruit", "from": 120.0, "to": 600.0, "rate": Vector2(4.0, 6.0)},  # TUNING (not in GDD), end rate 7 -> 6 to make room for the M1 enemies
-	{"kind": "footman", "from": 120.0, "to": 600.0, "rate": Vector2(0.3, 1.7)},  # TUNING (not in GDD), end rate 2.0 -> 1.7 to make room for the M1 enemies
+	{"kind": "recruit", "from": 120.0, "to": 600.0, "rate": Vector2(4.0, 7.0)},  # TUNING (not in GDD); the M1 enemies' cut to 6 reverted (owner, Nov 30, 2026: do not tune difficulty to the bot)
+	{"kind": "footman", "from": 120.0, "to": 600.0, "rate": Vector2(0.3, 2.0)},  # TUNING (not in GDD); the M1 enemies' cut to 1.7 reverted (owner, Nov 30, 2026)
 	{"kind": "purifier", "from": 240.0, "to": 600.0, "rate": Vector2(0.3, 2.0)},  # TUNING (not in GDD)
 	{"kind": "crossbowman", "from": 180.0, "to": 600.0, "rate": Vector2(0.1, 0.35)},  # TUNING (not in GDD)
 	{"kind": "templar", "from": 300.0, "to": 600.0, "rate": Vector2(0.05, 0.2)},  # TUNING (not in GDD)
