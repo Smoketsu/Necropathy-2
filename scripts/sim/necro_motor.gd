@@ -122,8 +122,7 @@ func step(inp: PlayerInput, dt: float = M.TICK) -> void:
 			carry_left = maxf(0.0, carry_left - dt)
 
 	if on_ground:
-		# No jumping off a sheer wall: hops would climb it a little at a time.
-		if want_jump and not _is_wall(pos.x, pos.z):
+		if want_jump:
 			_jump()
 		else:
 			_ground_move(inp, wish_dir, wish_len, dt)
@@ -156,8 +155,7 @@ func _ground_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, dt: floa
 	jumped = false
 	var h := Vector2(vel.x, vel.z)
 	var spd: float = h.length()
-	# A sheer wall gives no footing: the necromancer always slides on it (gravity pulls it back down).
-	sliding = (inp.slide_held and spd >= M.SLIDE_MIN_SPEED) or _is_wall(pos.x, pos.z)
+	sliding = inp.slide_held and spd >= M.SLIDE_MIN_SPEED
 	if sliding:
 		h = h.move_toward(Vector2.ZERO, M.SLIDE_FRICTION * dt)
 		var n: Vector3 = ground.normal(pos.x, pos.z)
@@ -177,7 +175,6 @@ func _ground_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, dt: floa
 	else:
 		h = h.move_toward(Vector2.ZERO, maxf(M.RUN_ACCEL, M.GROUND_FRICTION * spd) * dt)
 
-	h = _wall_block(h, pos.x + h.x * dt, pos.z + h.y * dt)
 	var grad: Vector2 = ground.gradient(pos.x, pos.z)
 	var vy: float = h.dot(grad)  # vertical speed of following the surface
 	var nx: float = pos.x + h.x * dt
@@ -216,9 +213,6 @@ func _air_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, yaw_rate: f
 	# Vertical soft cap: only rising speed above RISE_SOFT_CAP decays (a fast crest launch).
 	if vy > M.RISE_SOFT_CAP:
 		vy = M.RISE_SOFT_CAP + (vy - M.RISE_SOFT_CAP) * maxf(0.0, 1.0 - M.RISE_OVERSPEED_DECAY * dt)
-	# Flying into a sheer wall stops the uphill part of the flight (flying over one is untouched).
-	if pos.y + vy * dt < ground.height(pos.x + h.x * dt, pos.z + h.y * dt):
-		h = _wall_block(h, pos.x + h.x * dt, pos.z + h.y * dt)
 	vel = Vector3(h.x, vy, h.y)
 	pos += vel * dt
 	_clamp_to_world()
@@ -244,22 +238,6 @@ func _land(inp: PlayerInput, want_jump: bool) -> void:
 	else:
 		chain = 0
 		sliding = inp.slide_held and speed() >= M.SLIDE_MIN_SPEED
-
-
-## True where the ground at (x, z) is a sheer wall (steeper than WALL_GRADE).
-func _is_wall(x: float, z: float) -> bool:
-	return ground.gradient(x, z).length() > M.WALL_GRADE
-
-
-## Horizontal velocity h (m/s) with its uphill part removed if the ground at (x, z), the spot
-## the move would reach, is a sheer wall: walls can be slid down and along, never climbed.
-func _wall_block(h: Vector2, x: float, z: float) -> Vector2:
-	var grad: Vector2 = ground.gradient(x, z)
-	var g: float = grad.length()
-	if g <= M.WALL_GRADE:
-		return h
-	var up: float = h.dot(grad) / g  # uphill speed, m/s
-	return h - grad / g * up if up > 0.0 else h
 
 
 ## Speed-squared drag on the horizontal velocity (not on running, where ground friction
@@ -295,9 +273,6 @@ func _dash(inp: PlayerInput, dt: float) -> void:
 	var t: float = minf(dt, step_left)
 	step_left -= t
 	var v: Vector2 = step_dir * (M.GRAVE_STEP_DISTANCE / M.GRAVE_STEP_TIME)
-	# A Grave Step cannot climb a sheer wall either (one that passes above it is untouched).
-	if pos.y <= ground.height(pos.x + v.x * t, pos.z + v.y * t):
-		v = _wall_block(v, pos.x + v.x * t, pos.z + v.y * t)
 	pos.x += v.x * t
 	pos.z += v.y * t
 	_clamp_to_world()

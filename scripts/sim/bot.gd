@@ -36,10 +36,6 @@ const WEAVE: float = 0.3  # TUNING (not in GDD), bot behaviour only
 const AIM_DEADZONE: float = 0.04  # TUNING (not in GDD), bot behaviour only
 ## Distance from a ramp's top at which the bot starts its slide, m.
 const TOP_REACH: float = 5.0  # TUNING (not in GDD), bot behaviour only
-## Distance ahead at which the bot checks for a sheer wall, m.
-const WALL_LOOK: float = 2.0  # TUNING (not in GDD), bot behaviour only
-## Clearance the bot keeps from a ramp's sheer sides while going round to its foot, m.
-const SIDE_CLEAR: float = 6.0  # TUNING (not in GDD), bot behaviour only
 ## Share of a ramp's length after which the bot jumps off the slide (0..1).
 const SLIDE_END: float = 0.9  # TUNING (not in GDD), bot behaviour only
 ## Seconds a phase may last before the bot gives up on that ramp.
@@ -185,24 +181,8 @@ func _spare_tome_slots(sim: Sim, paired: PackedStringArray) -> int:
 	return RUN.TOME_SLOTS - ars.tomes.size() - need - to_come
 
 
-## Fills and returns the input for this tick: the plan (_think), then turned along any sheer wall in its way.
+## Fills and returns the input for this tick.
 func think(sim: Sim) -> PlayerInput:
-	_think(sim)
-	var m: NecroMotor = sim.motor
-	var dir: Vector2 = (Vector2(cos(inp.yaw), -sin(inp.yaw)) * inp.move.x + Vector2(-sin(inp.yaw), -cos(inp.yaw)) * inp.move.y).normalized()
-	var grad: Vector2 = sim.ground.gradient(m.pos.x + dir.x * WALL_LOOK, m.pos.z + dir.y * WALL_LOOK)
-	if grad.length() > MovementData.WALL_GRADE and dir.dot(grad) > 0.0:
-		# A sheer wall ahead cannot be climbed: follow it sideways, on the side nearer the plan.
-		var t: Vector2 = grad.orthogonal().normalized()
-		if dir.dot(t) < 0.0:
-			t = -t
-		inp.yaw = atan2(-t.x, -t.y)
-		inp.move = Vector2(0.0, 1.0)
-	return inp
-
-
-## The bot's plan for this tick, before walls are considered (fills and returns inp).
-func _think(sim: Sim) -> PlayerInput:
 	var m: NecroMotor = sim.motor
 	var ramps: Array[Dictionary] = sim.ground.ramps
 	var p := Vector2(m.pos.x, m.pos.z)
@@ -256,16 +236,7 @@ func _think(sim: Sim) -> PlayerInput:
 			ramp = _next_ramp(ramps, p)
 			inp.jump_pressed = true
 	else:
-		# The ramp's back and sides are sheer walls (MovementData.WALL_GRADE): the only way up is
-		# the downslope itself, so off the slope the bot first heads for the ramp's foot.
-		var rel: Vector2 = p - top
-		var on_slope: bool = rel.dot(down) > 0.0 and rel.dot(down) < float(r["length"]) \
-			and absf(rel.dot(down.orthogonal())) < float(r["width"]) * 0.5 - WorldData.RAMP_EDGE
-		goal = top if on_slope else top + down * (float(r["length"]) * SLIDE_END)  # a point inside the slope, near its foot
-		var across: float = rel.dot(down.orthogonal())  # signed distance from the ramp's centreline, m
-		if not on_slope and rel.dot(down) < float(r["length"]) * 0.5 and absf(across) < float(r["width"]) * 0.5 + SIDE_CLEAR:
-			# Behind or beside the upper half: step out sideways first (pushing straight into a wall goes nowhere).
-			goal = p + down.orthogonal() * (SIDE_CLEAR * (1.0 if across >= 0.0 else -1.0))
+		goal = top
 		if p.distance_to(top) < TOP_REACH or phase_time > PHASE_LIMIT:
 			sliding = phase_time <= PHASE_LIMIT
 			if not sliding:
