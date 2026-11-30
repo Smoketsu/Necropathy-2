@@ -48,8 +48,13 @@ var reckoning: Reckoning = Reckoning.new()
 var pickups: Pickups = Pickups.new()
 ## Level-up and other card offers.
 var level_ups: LevelUps = LevelUps.new()
-## Points of interest on the map (empty on the grey-box map; the map work fills it).
+## Points of interest on the map (MapGen fills it at the start of the run).
 var objects: Array[MapObject] = []
+## The relics held (GDD §6): stat relics live in `stats`, triggered ones step here.
+var relics: Relics = Relics.new()
+## True once the Boss Gate has been opened: the boss system spawns the depth's boss when it sees it.
+## Set only by the Boss Gate (or the autotest's --boss-at).
+var boss_requested: bool = false
 ## The only random source in gameplay, seeded once.
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Current depth, 1..DEPTHS_PER_RUN (M1 plays depth 1 only).
@@ -116,6 +121,7 @@ var carry_age: float = 1e9
 
 func _init(seed_value: int) -> void:
 	rng.seed = seed_value
+	MapGen.generate(self)  # shapes the ground and places the points of interest; before anything reads the ground
 	motor = NecroMotor.new(ground, Vector3(WorldData.START.x, 0.0, WorldData.START.y))
 	for id: String in R.START_WEAPONS:
 		arsenal.add_weapon(id)
@@ -161,6 +167,7 @@ func step(inp: PlayerInput) -> void:
 	shots.step(self, dt)
 	pickups.step(self, dt)
 	_objects(inp, dt)
+	relics.step(self, dt)
 	_contact(dt)
 
 	var s: float = motor.speed()

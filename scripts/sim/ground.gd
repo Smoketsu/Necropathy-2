@@ -1,7 +1,8 @@
 ## Ground: the world's surface as a pure function. height(x, z) and normal(x, z)
 ## answer "where is the ground and what is its slope" anywhere (GDD §13); the
 ## momentum simulation, the enemies and the terrain mesh all read this one function.
-## A Ground made with plane() is a flat or tilted test plane for the self-check.
+## Its shape is `hills` plus `ramps`: WorldData's grey box until MapGen replaces them
+## from the run seed (once, before anything reads the ground). A Ground made with plane() is a flat or tilted test plane for the self-check.
 class_name Ground
 extends RefCounted
 
@@ -12,6 +13,10 @@ const NORMAL_EPS: float = 0.05
 var is_world: bool = true
 ## Test plane only: height change per metre along x and z (dh/dx, dh/dz), unitless.
 var plane_grad: Vector2 = Vector2.ZERO
+## Rolling hills, rows as WorldData.HILLS ([amplitude m, x freq rad/m, z freq rad/m, phase rad]).
+var hills: Array[Vector4] = WorldData.HILLS.duplicate()
+## Ramps and slide lines, rows as WorldData.RAMPS (top, heading, length, back, width, height).
+var ramps: Array[Dictionary] = WorldData.RAMPS.duplicate()
 
 
 ## A test plane through the origin with the given slope (dh/dx, dh/dz).
@@ -27,9 +32,9 @@ func height(x: float, z: float) -> float:
 	if not is_world:
 		return plane_grad.x * x + plane_grad.y * z
 	var h: float = 0.0
-	for w: Vector4 in WorldData.HILLS:
+	for w: Vector4 in hills:
 		h += w.x * sin(w.y * x + w.z * z + w.w)
-	for r: Dictionary in WorldData.RAMPS:
+	for r: Dictionary in ramps:
 		h += _ramp(r, x, z)
 	return h
 

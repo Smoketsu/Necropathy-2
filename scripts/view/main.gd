@@ -252,7 +252,7 @@ func _build_world() -> void:
 			verts.append(Vector3(x, g.height(x, z), z))
 			normals.append(g.normal(x, z))
 			var ramp_h: float = 0.0
-			for r: Dictionary in WorldData.RAMPS:
+			for r: Dictionary in g.ramps:
 				ramp_h += Ground._ramp(r, x, z)
 			colors.append(V.GROUND_COLOR.lerp(V.RAMP_COLOR, clampf(ramp_h / 2.0, 0.0, 1.0)))
 	for zi in n:

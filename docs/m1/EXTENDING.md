@@ -104,11 +104,36 @@ Test: `-- --autotest --seconds=120` and read the `enemies:` line (killed/spawned
    `step(sim, dt)` for walk-in objects (charge while `distance_to_player(sim) <= radius`),
    `interact(sim)` for press-E objects, `prompt(sim)` for the HUD hint. Set `alive = false` when
    used up.
-2. Put instances in `sim.objects` (append) from your placement code (map generation). The view
-   draws them as billboards by `sprite`; the HUD shows `prompt()` in range.
-3. Boss Gate: when the boss dies call `sim.clear_depth()` (ends the run as a clear). The Reckoning
+2. Place instances in `MapGen.generate()` (`scripts/sim/map_gen.gd`): one loop line
+   `sim.objects.append(MyObject.new(_spot(sim, spots, MD.POI_START_CLEARANCE)))` with a count in
+   `map_data.gd`; `_spot()` keeps it on gentle ground off the ramps and apart from the others. The
+   view draws them as billboards by `sprite` (sprites in `assets/sprites/objects/`, feet at the
+   bottom); the HUD shows `prompt()` in range. Examples: `soul_font.gd` (interact + stand),
+   `coffin.gd` (gold), `grave_mound.gd` (walk-in, a timed stat), `boss_gate.gd` (one press).
+   The autotest's `objects:` line counts each kind (add yours in `Autotest._map_lines()`).
+3. Boss Gate: opening it sets `sim.boss_requested = true`; the boss system spawns the boss when it
+   sees that. When the boss dies call `sim.clear_depth()` (ends the run as a clear). The Reckoning
    at 0:00 is `scripts/sim/reckoning.gd` (a placeholder flood); replace the bodies of `start()` /
    `step()`.
+
+## Add a relic
+
+- A stat relic: one row in `RelicData.ROWS` (`scripts/data/relic_data.gd`) with `stats` lines
+  `[StatData.Stat, flat, pct, mult]` and its icon (`assets/icons/relic_*.png`, 32×32). Every copy
+  applies them again through `RunStats.add()`.
+- A triggered relic: a row with an `effect` name, its numbers as constants in `relic_data.gd`, and
+  one block in `Relics.step()` (or a reader such as `Relics.coffin_cost_mult()`) that uses
+  `count(id)` as its strength and acts only through the single paths (`Sim.heal()`,
+  `Sim.damage_area()` / `damage_enemy()`, `RunStats.add()`).
+- Give one from anywhere (a boss drop): `sim.relics.grant_random(sim)` or
+  `sim.relics.grant(sim, Relics.index_of("id"))`.
+
+## Change the map
+
+The layout is `MapGen.generate()` from the run seed; `Ground.hills` / `Ground.ramps` hold the
+result and `Ground.height()` stays the one answer. Ramp rows are WorldData's format plus `"kind"`
+(`"ramp"` or `"line"`). Numbers (counts, size ranges, clearances) are in `map_data.gd`. MapGen runs
+before anything reads the ground; anything new it draws uses `sim.rng` and changes every seed's run.
 
 ## Add a HUD element
 
