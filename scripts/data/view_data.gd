@@ -41,8 +41,12 @@ const FOG_DENSITY: float = 0.012  # TUNING (not in GDD)
 
 ## Horizontal speed at which the speed effects begin, m/s (just above RUN_SPEED, so running stays calm).
 const SPEED_FX_START: float = 7.5  # TUNING (not in GDD)
-## Horizontal speed at which the speed effects are full, m/s (the slide / dash-slide range).
-const SPEED_FX_FULL: float = 24.0  # TUNING (not in GDD)
+## Horizontal speed at which the speed effects are full, m/s (the best ramp lines; was 24 under the
+## old 16 m/s soft cap, stretched Nov 30, 2026 so 25, 40 and 60 m/s still look different).
+const SPEED_FX_FULL: float = 60.0  # TUNING (not in GDD)
+## Shape of the speed effects between SPEED_FX_START and SPEED_FX_FULL, exponent (1 = linear, <1 =
+## more effect early; 0.5 gives about 0.55 / 0.8 / 1.0 of the full effect at 25 / 40 / 60 m/s).
+const SPEED_FX_CURVE: float = 0.5  # TUNING (not in GDD)
 ## Smoothing time of the speed effects (FOV, pull-back, streaks), s.
 const SPEED_FX_SMOOTH: float = 0.15  # TUNING (not in GDD)
 ## Camera field of view at full speed effect, degrees (vertical; CAM_FOV at rest).
@@ -71,7 +75,7 @@ const LAND_DIP_RECOVER: float = 0.12  # TUNING (not in GDD)
 ## Speed streaks (additive lines at the screen edges, no screen-reading shader).
 ## Number of streak lines.
 const STREAK_COUNT: int = 56  # TUNING (not in GDD)
-## Horizontal speed at which streaks start to show, m/s (above the run, below the soft cap).
+## Horizontal speed at which streaks start to show, m/s (above the run).
 const STREAK_START: float = 11.0  # TUNING (not in GDD)
 ## Where streaks start, share of the half screen diagonal from the vanishing point (0..1; keeps the centre clear).
 const STREAK_INNER: float = 0.5  # TUNING (not in GDD)

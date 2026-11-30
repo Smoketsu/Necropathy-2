@@ -2,11 +2,12 @@
 ## planes (`-- --selfcheck`). Prints one PASS / FAIL line per claim and returns the
 ## exit code (0 = all passed, 1 = any failed).
 ##   1. Flat running tops out at RUN_SPEED and never passes it.
-##   2. A held-jump hop chain on flat ground keeps its horizontal speed across landings.
+##   2. A held-jump hop chain on flat ground loses nothing on landing: only the air drag acts.
 ##   3. Plain running after a landing applies ground friction (speed falls toward RUN_SPEED).
 ##   4. Sliding down a ramp ends faster than it started.
-##   5. Sliding on flat ground slowly loses speed.
-##   6. Overspeed decays toward SOFT_SPEED_CAP and stays above it.
+##   5. Sliding on flat ground slowly loses speed (slide friction plus drag).
+##   6. Speed drag (no cap): negligible at 16 m/s, a strafed hop's net gain shrinks as speed
+##      rises, and a skilled strafing hop chain settles near the drag's balance speed.
 ##   7. Air strafing into a camera turn gains speed, at most AIR_STRAFE_GAIN per hop.
 ##   8. Grave Step covers GRAVE_STEP_DISTANCE and gives i-frames.
 ##   9. A Grave Step ending into a slide (held, or pressed within the grace window) keeps
@@ -26,7 +27,7 @@ static func run() -> int:
 	_hop_chain_keeps_speed()
 	_slide_down_ramp_gains()
 	_slide_flat_loses()
-	_overspeed_decays()
+	_speed_drag()
 	_air_strafe_gains()
 	_grave_step()
 	_grave_step_slide()
@@ -68,14 +69,16 @@ static func _hop_chain_keeps_speed() -> void:
 	var inp := _forward()
 	inp.jump_held = true
 	var at_landing: PackedFloat32Array = PackedFloat32Array()
+	var ok: bool = true
+	# Every tick of the chain is airborne (a landing re-jumps in the same tick), and the drag
+	# is exact per tick (1/v grows by SPEED_DRAG * dt), so the speed at tick n is known.
 	for i in 300:
 		m.step(inp)
 		if m.landed_tick:
 			at_landing.append(m.speed())
-	var ok: bool = at_landing.size() >= 4
-	for s: float in at_landing:
-		ok = ok and absf(s - 11.0) < 1e-4
-	_check(ok, "hop chain on flat keeps its speed across %d landings (speeds %s, start 11.0 m/s)" % [at_landing.size(), str(at_landing)])
+			ok = ok and absf(m.speed() - 1.0 / (1.0 / 11.0 + M.SPEED_DRAG * M.TICK * float(i + 1))) < 1e-3
+	ok = ok and at_landing.size() >= 4
+	_check(ok, "hop chain on flat loses only the drag across %d landings (start 11.0 m/s, last %.2f)" % [at_landing.size(), at_landing[-1]])
 	# Same landing, jump released: the ground run's friction must now apply.
 	inp.jump_held = false
 	while not m.on_ground:
@@ -106,26 +109,73 @@ static func _slide_flat_loses() -> void:
 	inp.slide_held = true
 	for i in 60:
 		m.step(inp)
-	_check(m.sliding and absf(m.speed() - (10.0 - M.SLIDE_FRICTION)) < 0.01,
-		"slide on flat slowly loses speed (10.00 -> %.2f m/s in 1 s, SLIDE_FRICTION %.1f m/s²)" % [m.speed(), M.SLIDE_FRICTION])
+	# Expected from the data, tick by tick: slide friction, then the drag (1/v grows by SPEED_DRAG * dt).
+	var want: float = 10.0
+	for i in 60:
+		want = 1.0 / (1.0 / (want - M.SLIDE_FRICTION * M.TICK) + M.SPEED_DRAG * M.TICK)
+	_check(m.sliding and absf(m.speed() - want) < 0.01,
+		"slide on flat slowly loses speed (10.00 -> %.2f m/s in 1 s, want %.2f; SLIDE_FRICTION %.1f m/s², SPEED_DRAG %.4f 1/m)" % [m.speed(), want, M.SLIDE_FRICTION, M.SPEED_DRAG])
 
 
-static func _overspeed_decays() -> void:
-	var m := _flat_motor(26.0)
-	m.pos.y = 500.0  # high in the air: only the soft cap acts
+## A skilled strafer's input for one tick: W plus the strafe key of the turn, the camera
+## weaving ±0.4 rad around the velocity once per hop, so every hop earns AIR_STRAFE_GAIN.
+static func _weave(m: NecroMotor, inp: PlayerInput, t: float) -> void:
+	var ph: float = TAU * t / (2.0 * M.JUMP_SPEED / M.GRAVITY)
+	inp.yaw = atan2(-m.vel.x, -m.vel.z) + 0.4 * sin(ph)
+	inp.move = Vector2(1.0 if cos(ph) < 0.0 else -1.0, 1.0)
+
+
+## Net speed change over one strafed hop on flat ground from speed v, m/s.
+static func _hop_gain(v: float) -> float:
+	var m := _flat_motor(v)
+	var inp := PlayerInput.new()
+	inp.jump_held = true
+	var t: float = 0.0
+	var start: float = v
+	for i in 120:
+		_weave(m, inp, t)
+		m.step(inp)
+		t += M.TICK
+		if m.landed_tick:
+			return m.speed() - start
+	return 0.0
+
+
+static func _speed_drag() -> void:
+	# Falling high in the air from 16 m/s for one hop's air time: only the drag acts.
+	var hop_time: float = 2.0 * M.JUMP_SPEED / M.GRAVITY
+	var m := _flat_motor(16.0)
+	m.pos.y = 500.0
 	m.on_ground = false
 	m.jumped = true
 	var inp := PlayerInput.new()
-	var prev: float = m.speed()
-	var falling: bool = true
-	for i in 120:
+	var ticks: int = int(round(hop_time / M.TICK))
+	for i in ticks:
 		m.step(inp)
-		falling = falling and m.speed() < prev
-		prev = m.speed()
-	# Expected speed after 2 s from the data: the excess over the cap shrinks by exp(-decay * t), m/s.
-	var want: float = M.SOFT_SPEED_CAP + (26.0 - M.SOFT_SPEED_CAP) * exp(-M.OVERSPEED_DECAY * 2.0)
-	_check(falling and m.speed() > M.SOFT_SPEED_CAP and absf(m.speed() - want) < 0.3,
-		"overspeed decays toward SOFT_SPEED_CAP (26.00 -> %.2f m/s in 2 s, cap %.1f)" % [m.speed(), M.SOFT_SPEED_CAP])
+	var want: float = 1.0 / (1.0 / 16.0 + M.SPEED_DRAG * M.TICK * float(ticks))
+	var loss: float = 16.0 - m.speed()
+	_check(absf(m.speed() - want) < 1e-3 and loss < 0.5 * M.AIR_STRAFE_GAIN,
+		"drag is mild at 16 m/s (loses %.2f m/s over one hop's %.2f s, under half of AIR_STRAFE_GAIN %.1f)" % [loss, hop_time, M.AIR_STRAFE_GAIN])
+	var g12: float = _hop_gain(12.0)
+	var g20: float = _hop_gain(20.0)
+	var g28: float = _hop_gain(28.0)
+	_check(g12 > g20 and g20 > g28 and g12 <= M.AIR_STRAFE_GAIN + 1e-4,
+		"a strafed hop gains less the faster you go (12: %+.2f, 20: %+.2f, 28: %+.2f m/s per hop)" % [g12, g20, g28])
+	# Five minutes of perfect strafing hops from running speed: bounded near the speed where
+	# one hop's drag loss equals AIR_STRAFE_GAIN.
+	var balance: float = sqrt(M.AIR_STRAFE_GAIN / (M.SPEED_DRAG * hop_time))
+	m = _flat_motor(M.RUN_SPEED)
+	inp.jump_held = true
+	var t: float = 0.0
+	var at_4min: float = 0.0
+	for i in 5 * 3600:
+		_weave(m, inp, t)
+		m.step(inp)
+		t += M.TICK
+		if i == 4 * 3600:
+			at_4min = m.speed()
+	_check(m.speed() < balance * 1.05 and m.speed() > balance * 0.9 and absf(m.speed() - at_4min) < 0.5,
+		"a perfect strafing hop chain is bounded (%.2f m/s after 5 min, %.2f after 4; balance %.2f m/s)" % [m.speed(), at_4min, balance])
 
 
 static func _air_strafe_gains() -> void:
@@ -185,6 +235,6 @@ static func _grave_step_slide() -> void:
 			ok = ok and (variant == 2 or m.speed() < prev)
 			prev = m.speed()
 		if variant < 2:
-			ok = ok and m.sliding and m.carries == 1 and ends[variant] > carried * 0.9 and ends[variant] <= carried + 1e-3 and prev < carried * 0.5
+			ok = ok and m.sliding and m.carries == 1 and ends[variant] > carried * 0.9 and ends[variant] <= carried + 1e-3 and prev < carried - M.SLIDE_FRICTION * 2.0
 	ok = ok and absf(ends[2] - M.RUN_SPEED) < 0.5
 	_check(ok, "Grave Step into a slide keeps the dash speed, then decays (held %.2f, late %.2f, no slide %.2f m/s; carry %.1f m/s)" % [ends[0], ends[1], ends[2], carried])

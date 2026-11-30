@@ -29,7 +29,7 @@ var ring_facing: Vector2 = Vector2(0.0, -1.0)
 var player_flip: float = 1.0
 ## Camera look-at point, trailing the real one by CAM_FOLLOW_LAG (view only), m.
 var cam_pivot: Vector3 = Vector3.ZERO
-## Smoothed speed-effect strength, 0..1 (from horizontal speed between SPEED_FX_START and SPEED_FX_FULL).
+## Smoothed speed-effect strength, 0..1 (from horizontal speed between SPEED_FX_START and SPEED_FX_FULL, shaped by SPEED_FX_CURVE).
 var speed_fx: float = 0.0
 ## Smoothed streak strength, 0..1.
 var streak_fx: float = 0.0
@@ -179,8 +179,8 @@ func _process(delta: float) -> void:
 func _camera(m: NecroMotor, cam_right: Vector3, delta: float) -> void:
 	var spd: float = m.speed()
 	var k_fx: float = 1.0 - exp(-delta / V.SPEED_FX_SMOOTH)
-	speed_fx = lerpf(speed_fx, clampf((spd - V.SPEED_FX_START) / (V.SPEED_FX_FULL - V.SPEED_FX_START), 0.0, 1.0), k_fx)
-	streak_fx = lerpf(streak_fx, clampf((spd - V.STREAK_START) / (V.SPEED_FX_FULL - V.STREAK_START), 0.0, 1.0), k_fx)
+	speed_fx = lerpf(speed_fx, pow(clampf((spd - V.SPEED_FX_START) / (V.SPEED_FX_FULL - V.SPEED_FX_START), 0.0, 1.0), V.SPEED_FX_CURVE), k_fx)
+	streak_fx = lerpf(streak_fx, pow(clampf((spd - V.STREAK_START) / (V.SPEED_FX_FULL - V.STREAK_START), 0.0, 1.0), V.SPEED_FX_CURVE), k_fx)
 	step_fx = lerpf(step_fx, 1.0 if m.step_left > 0.0 else 0.0, 1.0 - exp(-delta / (V.SPEED_FX_SMOOTH * 0.5)))
 
 	# Landing dip: only hard falls (a ramp jump), never ordinary hops.

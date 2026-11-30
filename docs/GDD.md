@@ -128,11 +128,16 @@ machine and stays deterministic (section 13).
 - **Grave Step into a slide** (owner decision, section 15.0): holding slide as the dash ends, or
   pressing it within `GRAVE_STEP_SLIDE_GRACE` after, keeps the dash's velocity
   (`GRAVE_STEP_SLIDE_CARRY` of it) as the slide's starting speed; slide friction, the slope pull
-  and the soft cap's decay take over from there, and a jump carries it into a hop chain. Without
-  slide the dash ends at the old speed. On flat ground: 40 m/s at the dash's end, ~22 after 1 s,
-  ~16.6 after 2 s, then the slide's slow loss; hopping from it holds ~16 (the soft cap).
-- **Speed is capped softly**, not hard: above the soft cap, extra speed decays over time instead
-  of being clipped, so slope tricks pay off for a few seconds.
+  and the speed drag take over from there, and a jump carries it into a hop chain. Without
+  slide the dash ends at the old speed. On flat ground: 40 m/s at the dash's end, ~36 after 1 s,
+  ~33 after 2 s of sliding; a Grave Step slide on every cooldown between strafed hops holds
+  ~35-40 m/s.
+- **No speed cap** (owner decision, section 15.0): speed gets harder to gain the faster you
+  already are. In the air and while sliding, horizontal speed v loses `SPEED_DRAG` × v² per
+  second, so the drag is mild at 16-20 m/s, a perfectly strafed hop chain on flat ground settles
+  near 28 m/s (where one hop's loss equals `AIR_STRAFE_GAIN`), and faster speeds bleed away over
+  seconds (60 to 40 m/s in ~5.6 s, to 30 in ~11 s). Running on the ground has no drag; ground
+  friction already holds it to `RUN_SPEED`.
 - **No fall damage.** Height is always good for the player.
 - **Speed bonus:** some weapons and tomes scale with current speed (pillar 1 made into a build).
 
@@ -152,8 +157,7 @@ machine and stays deterministic (section 13).
 | `SLIDE_FRICTION` | 1.5 | m/s² | Speed loss while sliding: a constant deceleration (M0 change from 0.6 1/s drag, section 15.0). |
 | `SLIDE_SLOPE_GAIN` | 1.0 | × gravity along slope | How much of the downhill pull a slide turns into speed. |
 | `SLIDE_MIN_SPEED` | 4.0 | m/s | Below this a slide ends and the necromancer stands up. |
-| `SOFT_SPEED_CAP` | 16 | m/s | Horizontal speed above which the decay below applies. |
-| `OVERSPEED_DECAY` | 0.75 | 1/s | Rate at which speed above `SOFT_SPEED_CAP` bleeds off: the excess halves about every 0.9 s. |
+| `SPEED_DRAG` | 0.0015 | 1/m | Speed-squared drag in the air and while sliding: horizontal speed v loses `SPEED_DRAG` × v² per second (replaces the soft cap, section 15.0). |
 | `GRAVE_STEP_DISTANCE` | 6 | m | Length of the Grave Step dash. |
 | `GRAVE_STEP_IFRAMES` | 0.2 | s | Invulnerable time during the dash (N1 value). |
 | `GRAVE_STEP_COOLDOWN` | 5 | s | Time between dashes (N1 value). |
@@ -503,6 +507,7 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 | Nov 30, 2026 | **Grave Step momentum carries into a slide**: a dash that ends with slide held (or pressed within 0.1 s) keeps its velocity (`GRAVE_STEP_SLIDE_CARRY` = 1.0, full) as the slide's start; the existing friction, slope pull and soft-cap decay bleed it off, so it is a speed technique, not an exploit (one dash-slide on flat: 40 → 16.6 m/s in 2 s; used every 5 s cooldown with hops: peaks ~31 m/s at 0.5 s, ~16 between). Plus view-only speed effects (FOV, pull-back, streaks, near-ground detail, clutter). | Owner request ("the momentum from grave step should be conserved when trying to slide. I need a greater sense of speed here"). |
 | Nov 29, 2026 | **Slide friction is a constant deceleration** (1.5 m/s²), not a share of speed (0.6 1/s): a proportional drag capped a 17° slide near 9 m/s, barely above `RUN_SPEED`; now slopes build speed up to the soft cap and a flat slide from 10 m/s lasts about 4 s. | M0 prototype tuning. |
 | Nov 30, 2026 | **Overspeed decay lowered** from 1.5 to 0.75 1/s: speed above the soft cap (a Grave Step slide, a ramp) lasts twice as long. The value 0.75 is a first pick. | Owner request. |
+| Nov 30, 2026 | **Soft speed cap removed.** `SOFT_SPEED_CAP` and `OVERSPEED_DECAY` are gone: there is no speed ceiling and nothing pulls the player back toward a set number. A speed-squared drag (`SPEED_DRAG` 0.0015 1/m, in the air and while sliding) makes speed harder to gain the faster you are, so the limit is a curve out of the physics: a perfect strafed hop chain settles near 28 m/s, Grave Step slides on every cooldown hold ~35-40, and 60 m/s bleeds to 40 in ~5.6 s. | Owner decision. |
 
 ### 15.1 Open Questions for the owner
 

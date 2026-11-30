@@ -38,8 +38,10 @@ Air strafing: in the air, hold A or D while turning the camera the same way; eac
 to 1 m/s. In a browser, Ctrl+W closes the tab, so slide with **C** there.
 
 **Dash-slide** (GDD §3): a Grave Step that ends into a slide keeps the dash's 40 m/s as the slide's
-start; the soft cap bleeds it to ~22 m/s after 1 s and ~16.6 after 2 s, and a jump carries it into
-a hop chain that holds ~16 m/s. Without slide the dash ends at your earlier speed.
+start; slide friction and the speed drag bring it to ~36 m/s after 1 s and ~33 after 2 s, and a
+jump carries it into a hop chain. There is no speed cap (GDD §3, §15.0): a speed-squared drag in the
+air and while sliding makes speed harder to gain the faster you go, so a clean strafed hop chain
+settles near 28 m/s and Grave Step slides on every cooldown hold ~35-40. Without slide the dash ends at your earlier speed.
 
 ## Sense of speed (view only)
 
@@ -121,6 +123,8 @@ cd build/web && python3 -m http.server 8765                      # then open htt
 ## Known limitations (M0)
 
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
+- The ramps (14-20 m high) top a dash-slide out near 42 m/s; the 55-60 m/s lines the GDD's speed
+  curve allows need taller or chained ramps.
 - Running ignores slope steepness, so the steep backs of the ramps can be run straight up.
 - No level-ups, XP, menus, audio, saves or map generation (out of scope for M0).
 - The clutter is built once for the whole 300 m map at startup (~8,000 quads); a bigger map would

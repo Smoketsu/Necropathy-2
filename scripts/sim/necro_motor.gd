@@ -12,12 +12,13 @@
 ##     (a crest at speed), the necromancer launches with its along-slope vertical speed.
 ##   - Landing: the velocity's into-ground part is removed, so landing on a downslope
 ##     turns the fall into forward speed. No fall damage.
-##   - Soft cap: horizontal speed above SOFT_SPEED_CAP decays by OVERSPEED_DECAY.
+##   - Drag: in the air and while sliding, horizontal speed v loses SPEED_DRAG * v² per
+##     second. No cap: gaining speed simply gets harder the faster you go.
 ##   - Grave Step: a short fixed-speed dash with i-frames, on a cooldown. When it ends
 ##     the earlier speed comes back, unless slide is held at that moment or pressed
 ##     within GRAVE_STEP_SLIDE_GRACE after it: then the dash's own velocity (times
 ##     GRAVE_STEP_SLIDE_CARRY) is kept as the slide's start, and from there only the
-##     usual slide friction, slope pull and soft-cap decay act on it.
+##     usual slide friction, slope pull and drag act on it.
 class_name NecroMotor
 extends RefCounted
 
@@ -129,7 +130,8 @@ func step(inp: PlayerInput, dt: float = M.TICK) -> void:
 		if pos.y <= ground.height(pos.x, pos.z):
 			_land(inp, want_jump)
 
-	_soft_cap(dt)
+	if not on_ground or sliding:
+		_drag(dt)
 	var h := Vector2(vel.x, vel.z)
 	if h.length() > 0.5:
 		facing = h.normalized()
@@ -231,14 +233,15 @@ func _land(inp: PlayerInput, want_jump: bool) -> void:
 		sliding = inp.slide_held and speed() >= M.SLIDE_MIN_SPEED
 
 
-func _soft_cap(dt: float) -> void:
-	var h := Vector2(vel.x, vel.z)
-	var s: float = h.length()
-	if s > M.SOFT_SPEED_CAP:
-		var s2: float = M.SOFT_SPEED_CAP + (s - M.SOFT_SPEED_CAP) * maxf(0.0, 1.0 - M.OVERSPEED_DECAY * dt)
-		h *= s2 / s
-		vel.x = h.x
-		vel.z = h.y
+## Speed-squared drag on the horizontal velocity (not on running, where ground friction
+## rules). Exact for the tick: dv/dt = -k v² gives 1/v' = 1/v + k dt, so it never overshoots.
+func _drag(dt: float) -> void:
+	var s: float = speed()
+	if s <= 0.0:
+		return
+	var f: float = 1.0 / (1.0 + M.SPEED_DRAG * s * dt)
+	vel.x *= f
+	vel.z *= f
 
 
 func _start_step(wish_dir: Vector2) -> void:

@@ -33,8 +33,8 @@ const HOP_WINDOW: float = 0.12  # GDD §3
 
 ## Speed loss while sliding, m/s² (a constant deceleration, not a share of speed).
 ## Changed from the GDD's 0.6 1/s: a proportional drag caps a 17° slide near 9 m/s
-## (barely above RUN_SPEED); a constant 1.5 m/s² lets slopes build speed up to the
-## soft cap and still ends a flat slide from 10 m/s in about 4 s.
+## (barely above RUN_SPEED); a constant 1.5 m/s² lets slopes build speed (a long 17° slope tends to
+## ~52 m/s against SPEED_DRAG) and still ends a flat slide from 10 m/s in about 4 s.
 const SLIDE_FRICTION: float = 1.5  # TUNING (GDD §3 said 0.6 1/s)
 ## Share of gravity's downhill pull a slide turns into speed, × (0 = none, 1 = all).
 const SLIDE_SLOPE_GAIN: float = 1.0  # GDD §3
@@ -43,10 +43,13 @@ const SLIDE_MIN_SPEED: float = 4.0  # GDD §3
 ## Steering strength while sliding, m/s² (turns the slide without adding speed).
 const SLIDE_STEER: float = 6.0  # TUNING (not in GDD)
 
-## Horizontal speed above which overspeed decays, m/s.
-const SOFT_SPEED_CAP: float = 16.0  # GDD §3
-## Rate at which speed above SOFT_SPEED_CAP bleeds off, 1/s (fraction of the excess per second).
-const OVERSPEED_DECAY: float = 0.75  # GDD §3 (was 1.5; halved Nov 30, 2026, owner request: speed above the cap lasts twice as long)
+## Air resistance: in the air and while sliding, horizontal speed v loses SPEED_DRAG * v²
+## per second, 1/m (0 = none). There is no speed cap (owner decision Nov 30, 2026): the
+## drag grows with the square of speed, so it is negligible at running speed, mild near
+## 16-20 m/s (a fully strafed hop there still nets +0.7 to +0.5 m/s), and a hop chain settles
+## where one hop's loss equals AIR_STRAFE_GAIN: v = sqrt(AIR_STRAFE_GAIN / (SPEED_DRAG * hop air time)),
+## ~28 m/s. Fast speeds bleed away over seconds (1/v grows by SPEED_DRAG per second: 60 -> 40 m/s in ~5.6 s).
+const SPEED_DRAG: float = 0.0015  # GDD §3 (replaces SOFT_SPEED_CAP / OVERSPEED_DECAY, owner decision Nov 30, 2026)
 
 ## Length of the Grave Step dash, m.
 const GRAVE_STEP_DISTANCE: float = 6.0  # GDD §3
