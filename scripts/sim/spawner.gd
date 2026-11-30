@@ -24,6 +24,9 @@ var waves_done: PackedByteArray = PackedByteArray()
 var spawned: PackedInt32Array = PackedInt32Array()
 ## Enemies killed per kind this run (Sim.damage_enemy counts them).
 var killed: PackedInt32Array = PackedInt32Array()
+## True while the timeline is held (a depth boss lives: his Call to Arms brings the adds). Streams
+## owe nothing while held; a wave whose time passed spawns when the hold ends.
+var held: bool = false
 
 
 func _init() -> void:
@@ -48,6 +51,8 @@ func kind_index(kind_id: String) -> int:
 
 ## Runs the timeline for one tick.
 func step(sim: Sim, dt: float) -> void:
+	if held:
+		return
 	var t: float = sim.t
 	var curse: float = 1.0 + sim.stats.value(S.Stat.CURSE)
 	for r in SD.STREAMS.size():

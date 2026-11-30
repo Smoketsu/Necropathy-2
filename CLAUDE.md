@@ -50,8 +50,9 @@ in `docs/m1/EXTENDING.md` (new files plus a data row, no shared-file rewrites).
 ```bash
 godot --headless --import                                  # must print no SCRIPT ERROR / ERROR: / WARNING:
 godot --headless -- --selfcheck                            # movement asserts, exit 1 on failure
-godot --headless --fixed-fps 60 -- --autotest --seed=N     # the full 10:00 depth, ~60-70 s wall time
+godot --headless --fixed-fps 60 -- --autotest --seed=N     # the 10:00 depth + up to 4:00 of the Reckoning, ~60-90 s
 #   options: --seconds=S (shorter run), --weapons=a,b / --tomes=a,b (always offered; the bot takes only these)
+#            --boss-at=T (opens the Boss Gate at T s: Sir Alaric arrives, the bot fights him)
 ```
 
 **"Done" means:** the import is clean; the self-check passes; the autotest exits 0 with

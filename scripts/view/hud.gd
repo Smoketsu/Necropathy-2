@@ -2,7 +2,7 @@
 ## frame: the XP bar and level across the top, HP, the depth clock (crimson once the
 ## Reckoning starts), gold and kills, the weapon and tome slots with their levels,
 ## the speedometer, hop chain and Grave Step, a map-object prompt and a controls
-## line. It only reads the Sim. A new HUD element is its own Control script added
+## line and the boss bar. It only reads the Sim. A new HUD element is its own Control script added
 ## in _ready() with one add_child() line and refreshed in update().
 class_name Hud
 extends Control
@@ -38,6 +38,8 @@ var move_label: Label
 var prompt_label: Label
 ## Controls line.
 var help_label: Label
+## The boss's (or miniboss's) health bar.
+var boss_bar: BossBar
 
 
 func _ready() -> void:
@@ -84,6 +86,8 @@ func _ready() -> void:
 	help_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	help_label.offset_top = -26
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_bar = BossBar.new()
+	add_child(boss_bar)
 	help_label.text = "WASD move · mouse look (click to capture, Esc frees) · Space hop · C / Ctrl slide · Shift Grave Step · E interact"
 
 
@@ -117,6 +121,7 @@ func update(sim: Sim) -> void:
 			if prompt != "":
 				break
 	prompt_label.text = prompt
+	boss_bar.update(sim)
 
 
 func _label(size: int, color: Color, pos: Vector2, parent: Control = self) -> Label:

@@ -37,3 +37,7 @@ const SLOT_SIZE: float = 52.0  # TUNING (not in GDD)
 const CARD_SIZE: Vector2 = Vector2(300, 360)  # TUNING (not in GDD)
 ## Margin from the screen edges, px.
 const MARGIN: float = 16.0  # TUNING (not in GDD)
+## Size of the boss's health bar, px.
+const BOSS_BAR_SIZE: Vector2 = Vector2(640, 18)  # TUNING (not in GDD)
+## Distance of the boss bar's name line from the top of the screen, px (under the depth clock).
+const BOSS_BAR_TOP: float = 60.0  # TUNING (not in GDD)

@@ -13,7 +13,7 @@ aliased with `preload(...)`, determinism per seed.
 1. `stats` changed? → `_apply_stats()` pushes Max HP and run speed.
 2. `motor.step()` (movement; never edit for content).
 3. `spawner.step()` (timeline) → `reckoning` at 0:00 → `swarm.step()` (move, separate) →
-   every kind's `EnemyBehavior.step()`.
+   every kind's `EnemyBehavior.step()` → `hostile_shots.step()` (the enemies' bolts).
 4. `arsenal.step()`: lays out the ghost ring, then `Weapon.step()` for every held weapon.
 5. `shots.step()`, `pickups.step()`, map objects (`MapObject.step()`, Interact), contact damage.
 6. Death → `DEAD`. An owed or queued card offer → `CARDS` (paused until `Sim.pick(i)`).
@@ -79,14 +79,25 @@ icon. Card text is generated. Nothing else.
 1. Sprite in `assets/sprites/` (feet at the bottom edge).
 2. One row in `EnemyData.KINDS` (append; the index is the kind id).
 3. Its spawns: rows in `SpawnData.STREAMS` and / or `SpawnData.WAVES`.
-4. Extra behaviour (ranged shots, charges, elite modifiers, the miniboss): a script
-   `extends EnemyBehavior` named in the row's `"behaviour"`. It gets `step(sim, dt)` once a tick
-   (loop over `sim.swarm` slots with `swarm.kind[i] == kind`), `on_spawn(sim, i)` and
-   `on_death(sim, i)`. Change movement through the swarm arrays (`speed[i]`, positions); hurt the
-   player with `sim.damage_player()`. Enemy projectiles need their own pool (not `Shots`, which is
-   the necromancer's side).
+4. Ranged shots, charges, slams or splitting: name `res://scripts/sim/enemies/covenant_kit.gd`
+   in `"behaviour"` and give the row `shot` / `charge` / `slam` / `split` keys (documented at the
+   top of `enemy_data.gd`); no code. Its telegraphs are drawn for you. An **elite** is its own row
+   with `"elite": true`, a gold-outlined sprite and `gold_chance` 1.0; the **miniboss** a row with
+   `"miniboss": true` (the HUD shows its bar) and a one-off wave.
+5. Anything else: a script `extends EnemyBehavior` (or `CovenantKit`) named in `"behaviour"`. It
+   gets `step(sim, dt)` once a tick, even with none of its kind alive (loop over `sim.swarm` slots
+   with `swarm.kind[i] == kind`), `on_spawn(sim, i)` and `on_death(sim, i)`; for the view,
+   `marks(sim, out)` (telegraphs: lane, disc, ring, line) and `bar(sim)` (a HUD health bar).
+   Change movement through the swarm arrays (`speed[i]`, positions); hurt the player with
+   `sim.damage_player()`; fire bolts with `sim.hostile_shots.fire()` (not `Shots`, which is the
+   necromancer's side); test a hit with `HostileShots.touches_body()`.
+6. A depth boss: like `enemies/alaric_kit.gd`: its `step()` spawns it the first tick
+   `sim.boss_requested` is true (the Boss Gate sets it), and its `on_death()` calls
+   `sim.clear_depth()`; while it lives it sets `sim.spawner.held` (the timeline waits). The bot
+   fights it through `BossBot.goal()`.
 
-Test: `-- --autotest --seconds=120` and read the `enemies:` line (killed/spawned per kind).
+Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `hostile_shots:` lines;
+`-- --autotest --boss-at=T` for a boss (the `boss:` line).
 
 ## Add a map object (point of interest)
 
@@ -96,9 +107,9 @@ Test: `-- --autotest --seconds=120` and read the `enemies:` line (killed/spawned
    used up.
 2. Put instances in `sim.objects` (append) from your placement code (map generation). The view
    draws them as billboards by `sprite`; the HUD shows `prompt()` in range.
-3. Boss Gate: when the boss dies call `sim.clear_depth()` (ends the run as a clear). The Reckoning
-   at 0:00 is `scripts/sim/reckoning.gd` (a placeholder flood); replace the bodies of `start()` /
-   `step()`.
+3. Boss Gate: opening it sets `sim.boss_requested = true`; the boss's behaviour spawns him and
+   calls `sim.clear_depth()` when he dies (ends the run as a clear). The Reckoning at 0:00 is
+   `scripts/sim/reckoning.gd`, its numbers in `SpawnData.RECKONING_*`.
 
 ## Add a HUD element
 
@@ -119,9 +130,10 @@ The view only reads the Sim.
 ## Autotest
 
 ```
-godot --headless --fixed-fps 60 -- --autotest --seed=N [--seconds=S] [--weapons=a,b] [--tomes=a,b]
+godot --headless --fixed-fps 60 -- --autotest --seed=N [--seconds=S] [--weapons=a,b] [--tomes=a,b] [--boss-at=T]
 ```
 
-Runs the full 10:00 depth (or S seconds) with the bot. `--weapons` / `--tomes`: those are always on
+Runs the full 10:00 depth and up to 4:00 of the Reckoning (or S seconds) with the bot; `--boss-at`
+opens the Boss Gate at T s. `--weapons` / `--tomes`: those are always on
 an offer while a slot is free, and the bot takes no other new weapon / tome. Add a summary line
 for every new system (between `summary begin` and `summary end`, deterministic).

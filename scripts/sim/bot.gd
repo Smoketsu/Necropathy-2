@@ -12,6 +12,7 @@
 ## On a card offer it picks by a fixed policy (choose()): a new weapon, then a weapon
 ## upgrade, a new tome (TOME_PREFERENCE order), a tome upgrade (higher rarity first), then heal or gold; with
 ## --weapons / --tomes given it takes no new weapon or tome outside those lists.
+## While a boss lives it fights him instead (BossBot.goal(): circle him, step out of his charge lanes).
 ## It reads the Sim and writes a PlayerInput or a card index; it never touches the simulation.
 class_name Bot
 extends RefCounted
@@ -114,7 +115,11 @@ func think(sim: Sim) -> PlayerInput:
 	var near_e: int = sim.swarm.nearest(centre, SEEK_SAFE)
 	if near_e >= 0:
 		flee_left = FLEE_TIME
-	if not sliding and dash_slide_left <= 0.0 and flee_left <= 0.0 and _seek(sim, p):
+	var boss_goal: Vector2 = BossBot.goal(sim, p)  # a living boss overrides the ramps and the farming
+	var fighting: bool = boss_goal != BossBot.NONE
+	if fighting:
+		sliding = false
+	if not fighting and not sliding and dash_slide_left <= 0.0 and flee_left <= 0.0 and _seek(sim, p):
 		# Farm: run (no hop) straight at the nearest pickup; the ramp's clock waits.
 		phase_time -= MovementData.TICK
 		farm_ticks += 1
@@ -127,7 +132,10 @@ func think(sim: Sim) -> PlayerInput:
 		return inp
 
 	var goal: Vector2
-	if sliding:
+	if fighting:
+		goal = boss_goal
+		phase_time = 0.0
+	elif sliding:
 		goal = top + down * float(r["length"])
 		var along: float = (p - top).dot(down)
 		if along > float(r["length"]) * SLIDE_END or phase_time > PHASE_LIMIT or (m.on_ground and not m.sliding and phase_time > 1.0):

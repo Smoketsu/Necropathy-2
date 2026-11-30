@@ -1,7 +1,7 @@
 ## Main: the entry point. With `-- --autotest [--seed=N] [--seconds=S] [--weapons=a,b]
-## [--tomes=a,b]` or `-- --selfcheck` it runs that headless and quits with its exit
+## [--tomes=a,b] [--boss-at=T]` or `-- --selfcheck` it runs that headless and quits with its exit
 ## code. With `-- --bot` (or `?bot` on the Web) the bot plays in the 3D view, picking
-## its own cards. Otherwise it builds the 3D view of the run: the terrain mesh from
+## its own cards (`--boss-at=T` opens the boss's gate at T s here too, for testing). Otherwise it builds the 3D view of the run: the terrain mesh from
 ## Ground, the hashed clutter, the orbit camera with its speed effects (FOV,
 ## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites),
 ## the HUD, the card screen (the mouse is released while it shows and recaptured
@@ -54,6 +54,10 @@ var cards: CardScreen
 var results: ResultsPanel
 ## The edge speed streaks.
 var streaks: SpeedStreaks
+## The enemies' telegraphs (charge lanes, slam warnings, shockwave rings, aim lines).
+var marks: HazardMarks
+## Run time at which the view opens the boss's gate (`--boss-at=T`, testing; -1 = never), s.
+var boss_at: float = -1.0
 ## True if the mouse was captured when the card screen opened (it is recaptured after the pick).
 var mouse_was_captured: bool = false
 ## Seed of the next run after a Restart (-1 = take it from the command line).
@@ -75,11 +79,13 @@ func _ready() -> void:
 			weapons = a.get_slice("=", 1).split(",", false)
 		elif a.begins_with("--tomes="):
 			tomes = a.get_slice("=", 1).split(",", false)
+		elif a.begins_with("--boss-at="):
+			boss_at = float(a.get_slice("=", 1))
 	if args.has("--selfcheck"):
 		get_tree().quit(SelfCheck.run())
 		return
 	if args.has("--autotest"):
-		get_tree().quit(Autotest.run(seed_value, seconds, weapons, tomes))
+		get_tree().quit(Autotest.run(seed_value, seconds, weapons, tomes, boss_at))
 		return
 	InputSetup.ensure()
 	if restart_seed >= 0:
@@ -93,6 +99,8 @@ func _ready() -> void:
 	sprites = WorldSprites.new()
 	sprites.ring_pos = sim.motor.pos
 	add_child(sprites)
+	marks = HazardMarks.new()
+	add_child(marks)
 	_build_hud()
 	restart_seed = seed_value + 1
 	if args.has("--capture-mouse"):
@@ -124,6 +132,8 @@ func _physics_process(delta: float) -> void:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		return
+	if boss_at >= 0.0 and sim.t >= boss_at:
+		sim.boss_requested = true
 	if bot != null:
 		var b: PlayerInput = bot.think(sim)
 		sim.step(b)
@@ -154,6 +164,7 @@ func _process(delta: float) -> void:
 	if absf(side) > 0.3:
 		player_flip = signf(side)
 	sprites.update(sim, delta, cam_right, player_flip)
+	marks.update(sim)
 	hud.update(sim)
 	cards.update(sim)
 	results.update(sim)

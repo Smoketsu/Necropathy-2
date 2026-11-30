@@ -1,7 +1,7 @@
 ## Sim: one run of one depth on plain data, stepped at a fixed 60 Hz (GDD §2, §8, §13).
 ## It owns the ground, the necromancer's motor and health, the run stats (RunStats,
 ## the one stat path), what the run holds (Arsenal: weapons and tomes), the ghost
-## host, the shots, the enemies and their spawner, the pickups, the map objects, the
+## host, the shots (both sides), the enemies and their spawner, the pickups, the map objects, the
 ## level-up cards, the depth clock and the Reckoning, plus the numbers the autotest
 ## prints. damage_enemy() is the one path for every hit on an enemy and every kill
 ## (drops and per-weapon tallies happen there); damage_player() is the one path for
@@ -42,8 +42,13 @@ var shots: Shots = Shots.new()
 var swarm: EnemySwarm = EnemySwarm.new()
 ## Puts enemies on the map (the depth's timeline) and owns the kinds' behaviours.
 var spawner: Spawner = Spawner.new()
-## What happens at 0:00 (a placeholder flood until the boss work).
+## What happens at 0:00 (the Reckoning).
 var reckoning: Reckoning = Reckoning.new()
+## Every projectile on the enemies' side.
+var hostile_shots: HostileShots = HostileShots.new()
+## True once the Boss Gate has been opened: the boss system spawns the depth's boss when it sees it.
+## Set only by the Boss Gate (or the autotest's --boss-at).
+var boss_requested: bool = false
 ## Soul crystals and gold on the map.
 var pickups: Pickups = Pickups.new()
 ## Level-up and other card offers.
@@ -157,6 +162,7 @@ func step(inp: PlayerInput) -> void:
 	for b: EnemyBehavior in spawner.behaviours:
 		if b != null:
 			b.step(self, dt)
+	hostile_shots.step(self, dt)
 	arsenal.step(self, dt)
 	shots.step(self, dt)
 	pickups.step(self, dt)
@@ -179,6 +185,8 @@ func step(inp: PlayerInput) -> void:
 	if stuck_timer <= 0.0:
 		stuck_timer += C.STUCK_CHECK_INTERVAL
 		_stuck_check()
+	if state == State.CLEARED:
+		return  # the boss died this tick: no death, no card offer after the clear
 	if hp <= 0.0:
 		state = State.DEAD
 		return

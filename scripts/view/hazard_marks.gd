@@ -1,0 +1,101 @@
+## HazardMarks: draws the enemies' telegraphs (GDD §7: threats you dodge by moving
+## must read at speed) from every EnemyBehavior's marks(): charge lanes filling up
+## until the charge, slam windup discs, travelling shockwave rings, and aim lines from a
+## ranged enemy to the necromancer. Ground marks hug the terrain (Ground.height per
+## vertex). One ImmediateMesh rebuilt each frame. View only: it reads the Sim.
+class_name HazardMarks
+extends MeshInstance3D
+
+const HD := preload("res://scripts/data/hostile_data.gd")
+
+## The mesh rebuilt each frame.
+var im: ImmediateMesh = ImmediateMesh.new()
+## Scratch list of this frame's marks (view only).
+var list: Array = []
+## The Sim being drawn (set at the start of update()).
+var sim_ref: Sim
+
+
+func _ready() -> void:
+	mesh = im
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material_override = mat
+	custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # marks roam the whole map
+
+
+## Redraws every telegraph of the sim as it is now.
+func update(sim: Sim) -> void:
+	sim_ref = sim
+	list.clear()
+	for b: EnemyBehavior in sim.spawner.behaviours:
+		if b != null:
+			b.marks(sim, list)
+	im.clear_surfaces()
+	if list.is_empty():
+		return
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for mk: Dictionary in list:
+		match String(mk["type"]):
+			"lane":
+				var o := Vector2(mk["x"], mk["z"])
+				var d := Vector2(mk["dx"], mk["dz"])
+				var w: float = mk["width"]
+				var l: float = mk["length"]
+				_lane(o, d, l, w, HD.WARN_COLOR)
+				_lane(o, d, l * clampf(mk["k"], 0.0, 1.0), w * 0.6, HD.WARN_FILL)
+			"disc":
+				_band(Vector2(mk["x"], mk["z"]), 0.0, float(mk["r"]), HD.WARN_COLOR)
+				_band(Vector2(mk["x"], mk["z"]), 0.0, float(mk["r"]) * clampf(mk["k"], 0.0, 1.0), HD.WARN_FILL)
+			"ring":
+				var r: float = mk["r"]
+				var hw: float = float(mk["width"]) * 0.5
+				_band(Vector2(mk["x"], mk["z"]), maxf(0.0, r - hw), r + hw, HD.RING_COLOR)
+			"line":
+				_line(mk["from"], mk["to"])
+	im.surface_end()
+
+
+## A ground point lifted just above the terrain.
+func _g(q: Vector2) -> Vector3:
+	return Vector3(q.x, sim_ref.ground.height(q.x, q.y) + HD.MARK_LIFT, q.y)
+
+
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	for v: Vector3 in [a, b, c, a, c, d]:
+		im.surface_set_color(col)
+		im.surface_add_vertex(v)
+
+
+## A strip of length l and width w from o along unit d, in segments so it follows the ground.
+func _lane(o: Vector2, d: Vector2, l: float, w: float, col: Color) -> void:
+	if l <= 0.01:
+		return
+	var side: Vector2 = d.orthogonal() * (w * 0.5)
+	var n: int = maxi(1, int(l / 2.0))
+	for s in n:
+		var p0: Vector2 = o + d * (l * float(s) / float(n))
+		var p1: Vector2 = o + d * (l * float(s + 1) / float(n))
+		_quad(_g(p0 - side), _g(p0 + side), _g(p1 + side), _g(p1 - side), col)
+
+
+## A flat ring between radii r0 and r1 around c (r0 = 0 is a disc).
+func _band(c: Vector2, r0: float, r1: float, col: Color) -> void:
+	if r1 <= 0.01:
+		return
+	for s in HD.MARK_SEGMENTS:
+		var a0: float = TAU * float(s) / float(HD.MARK_SEGMENTS)
+		var a1: float = TAU * float(s + 1) / float(HD.MARK_SEGMENTS)
+		var u0 := Vector2(cos(a0), sin(a0))
+		var u1 := Vector2(cos(a1), sin(a1))
+		_quad(_g(c + u0 * r0), _g(c + u0 * r1), _g(c + u1 * r1), _g(c + u1 * r0), col)
+
+
+## A thin ribbon from a to b (an aim line), flat side up.
+func _line(a: Vector3, b: Vector3) -> void:
+	var d: Vector3 = b - a
+	var side: Vector3 = Vector3(-d.z, 0.0, d.x).normalized() * HD.AIM_WIDTH
+	_quad(a - side, a + side, b + side, b - side, HD.AIM_COLOR)
