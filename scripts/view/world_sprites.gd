@@ -34,16 +34,21 @@ func _init() -> void:
 	ghost_shader = load("res://shaders/ghost.gdshader")
 
 
+## Where the necromancer is drawn this frame, m: its position smoothed between the last two sim
+## ticks (set by Main before update(); drawing only).
+var player_pos: Vector3 = Vector3.ZERO
+
+
 ## Draws the sim as it is now. cam_right: the camera's right on the ground plane; player_flip: ±1.
 func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> void:
 	var m: NecroMotor = sim.motor
-	_put("p:necromancer", "res://assets/sprites/necromancer.png", sprite_shader, 1, 1.0, m.pos, player_flip)
+	_put("p:necromancer", "res://assets/sprites/necromancer.png", sprite_shader, 1, 1.0, player_pos, player_flip)
 
 	# Ghosts: posts around a lagged necromancer (drawing only); a striking ghost flies to its target.
 	var k: float = 1.0 - exp(-delta / H.GHOST_FOLLOW_LAG)
-	ring_pos = ring_pos.lerp(m.pos, k)
-	if ring_pos.distance_to(m.pos) > 30.0:
-		ring_pos = m.pos  # a teleport; do not stream across the map
+	ring_pos = ring_pos.lerp(player_pos, k)
+	if ring_pos.distance_to(player_pos) > 30.0:
+		ring_pos = player_pos  # a teleport; do not stream across the map
 	var f: Vector2 = ring_facing.lerp(m.facing, k)
 	ring_facing = f.normalized() if f.length() > 0.01 else m.facing
 	var host: GhostHost = sim.host

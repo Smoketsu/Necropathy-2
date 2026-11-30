@@ -55,6 +55,9 @@ const CAM_FOV_FAST: float = 86.0  # TUNING (not in GDD)
 const CAM_FOV_STEP_KICK: float = 8.0  # TUNING (not in GDD)
 ## Extra camera distance at full speed effect, m (the camera falls back a little).
 const CAM_PULLBACK: float = 1.2  # TUNING (not in GDD)
+## A jump of the necromancer or the camera target farther than this in one step is a teleport
+## (a new run): the view snaps there instead of gliding or interpolating, m.
+const CAM_TELEPORT_DISTANCE: float = 30.0  # TUNING (not in GDD)
 ## Time constant of the camera's follow lag, s (at 20 m/s it trails ~1 m; 0 = rigid).
 const CAM_FOLLOW_LAG: float = 0.05  # TUNING (not in GDD)
 ## Most camera roll from moving sideways across the view, rad (~3°).

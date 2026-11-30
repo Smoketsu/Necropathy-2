@@ -28,6 +28,11 @@ var pitch: float = V.CAM_PITCH_START
 var player_flip: float = 1.0
 ## Camera look-at point, trailing the real one by CAM_FOLLOW_LAG (view only), m.
 var cam_pivot: Vector3 = Vector3.ZERO
+## The necromancer's position at the start of the latest physics tick, before the sim's step, m.
+var tick_start_pos: Vector3 = Vector3.ZERO
+## Where the necromancer is drawn this frame, m: between tick_start_pos and its sim position, by
+## the frame's place between two ticks (drawing only; the sim never reads it).
+var view_pos: Vector3 = Vector3.ZERO
 ## Smoothed speed-effect strength, 0..1 (from horizontal speed between SPEED_FX_START and SPEED_FX_FULL, shaped by SPEED_FX_CURVE).
 var speed_fx: float = 0.0
 ## Smoothed streak strength, 0..1.
@@ -133,6 +138,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if sim == null:
 		return
+	tick_start_pos = sim.motor.pos  # before this tick's step (stays equal to pos while the sim is paused)
 	if sim.state == Sim.State.CARDS:
 		if bot != null:
 			sim.pick(bot.choose(sim))
@@ -169,6 +175,12 @@ func _process(delta: float) -> void:
 		return
 	var m: NecroMotor = sim.motor
 	var cam_right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	# The sim moves in 60 Hz steps but frames fall anywhere between them: draw the necromancer
+	# where it is between the last two ticks, or it visibly jitters against the smooth camera.
+	view_pos = m.pos
+	if tick_start_pos.distance_to(m.pos) < V.CAM_TELEPORT_DISTANCE:
+		view_pos = tick_start_pos.lerp(m.pos, Engine.get_physics_interpolation_fraction())
+	sprites.player_pos = view_pos
 	_camera(m, cam_right, delta)
 
 	# Necromancer, mirrored by its screen-space motion.
@@ -210,9 +222,9 @@ func _camera(m: NecroMotor, cam_right: Vector3, delta: float) -> void:
 	prev_vy = m.vel.y
 	dip *= exp(-delta / V.LAND_DIP_RECOVER)
 
-	var target: Vector3 = m.pos + Vector3(0.0, V.CAM_PIVOT_HEIGHT - dip, 0.0)
+	var target: Vector3 = view_pos + Vector3(0.0, V.CAM_PIVOT_HEIGHT - dip, 0.0)
 	cam_pivot = cam_pivot.lerp(target, 1.0 - exp(-delta / V.CAM_FOLLOW_LAG))
-	if cam_pivot.distance_to(target) > 30.0:
+	if cam_pivot.distance_to(target) > V.CAM_TELEPORT_DISTANCE:
 		cam_pivot = target  # a run reset teleports
 	var back := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch))
 	var cp: Vector3 = cam_pivot + back * (V.CAM_DISTANCE + V.CAM_PULLBACK * speed_fx)
@@ -226,7 +238,7 @@ func _camera(m: NecroMotor, cam_right: Vector3, delta: float) -> void:
 
 	# Streaks fly out from where the motion is heading on screen (screen centre if behind).
 	var size: Vector2 = get_viewport().get_visible_rect().size
-	var aim: Vector3 = m.pos + Vector3(m.vel.x, 0.0, m.vel.z).normalized() * V.STREAK_AIM_DISTANCE + Vector3(0.0, V.CAM_PIVOT_HEIGHT, 0.0)
+	var aim: Vector3 = view_pos + Vector3(m.vel.x, 0.0, m.vel.z).normalized() * V.STREAK_AIM_DISTANCE + Vector3(0.0, V.CAM_PIVOT_HEIGHT, 0.0)
 	var focus: Vector2 = size * 0.5
 	if spd > 0.5 and not cam.is_position_behind(aim):
 		focus = focus.lerp(cam.unproject_position(aim).clamp(Vector2.ZERO, size), 0.6)
