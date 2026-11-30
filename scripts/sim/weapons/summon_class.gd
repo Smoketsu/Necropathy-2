@@ -7,7 +7,8 @@
 ##   "ranged" : the ghost fires a shot (Shots) from its post at the nearest enemy
 ##              within reach, using the row's shot numbers (speed, life, hit_radius, turn).
 ## A class with another shape (stomp, dive, heal, ...) overrides attack() and, if it
-## flies out, land(). Reach is always measured from the necromancer (GDD §4).
+## flies out, land(). Evolved rows may add `pierce` (ranged shots) and `cleave`
+## (melee hits; see cleave()). Reach is always measured from the necromancer (GDD §4).
 class_name SummonClass
 extends Weapon
 
@@ -15,8 +16,6 @@ extends Weapon
 var first: int = 0
 ## Ghosts of this class in the host right now (set by GhostHost's layout).
 var count: int = 0
-## Sprite index of this class's shots in Shots ("ranged" role; -1 = not registered yet).
-var shot_sprite: int = -1
 
 
 ## Ghosts this class wants: its level's ghosts + the Ghost Count stat (rounded down).
@@ -64,12 +63,11 @@ func attack(sim: Sim, k: int) -> bool:
 		var e: int = swarm.nearest(centre, reach(sim))
 		if e < 0:
 			return false
-		if shot_sprite < 0:
-			shot_sprite = sim.shots.sprite_id(row["shot_sprite"])
+		var shot_sprite: int = sim.shots.sprite_id(row["shot_sprite"])  # per shot: evolving changes the sprite
 		var from: Vector3 = h.post_pos(k, sim.motor.pos, sim.motor.facing)
 		sim.shots.fire(id, shot_sprite, from, swarm.centre(e) - from, float(stats["speed"]),
 				float(stats["life"]), hit_damage(sim), float(stats["hit_radius"]), e, swarm.gen[e],
-				float(stats.get("turn", 0.0)))
+				float(stats.get("turn", 0.0)), int(stats.get("pierce", 0)))
 		return true
 	var e2: int = swarm.nearest(centre, reach(sim), h.claimed)
 	if e2 < 0:
@@ -86,7 +84,18 @@ func land(sim: Sim, k: int) -> void:
 	var h: GhostHost = sim.host
 	var e: int = h.target[k]
 	if e >= 0 and sim.swarm.alive[e] == 1 and sim.swarm.gen[e] == h.target_gen[k]:
-		sim.damage_enemy(e, hit_damage(sim), id)
+		var c: Vector3 = sim.swarm.centre(e)
+		var dmg: float = hit_damage(sim)
+		sim.damage_enemy(e, dmg, id)
+		cleave(sim, c, dmg)
+
+
+## An evolved melee class's cleave (`cleave`, `cleave_radius`): `cleave` × the hit to every
+## enemy within cleave_radius (× Area) of the struck point c, the target included.
+func cleave(sim: Sim, c: Vector3, dmg: float) -> void:
+	var share: float = float(stats.get("cleave", 0.0))
+	if share > 0.0:
+		sim.damage_area(c, float(stats["cleave_radius"]) * sim.stats.value(S.Stat.AREA), dmg * share, id)
 
 
 ## How far ghost k is through its strike flight, 0..1, or -1 while on its post (the view reads it).

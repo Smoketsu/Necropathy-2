@@ -39,7 +39,14 @@ and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
 3. Anything the view must draw beyond shots: see "Add a HUD element" / ask for a view hook; shots
    are drawn automatically by sprite.
 
-Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes only it).
+3. Its evolution: one row in `EvolutionData.ROWS` (`scripts/data/evolution_data.gd`) naming the
+   weapon, the evolved name / desc / icon / sprite, and `gains` (added once) and `mult` (multiplied
+   once). The recipe is the weapon row's `tome` at Lv 5 with the weapon at Lv 8; `Arsenal`
+   checks and applies it (`eligible_evolutions()`, `evolve()`). A new rule the evolution brings
+   (pierce, cleave, a second hit) is a key your script reads with `stats.get(key, 0)`.
+
+Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes only it); add
+`--evolve-at=T` (and `--tomes=<its tome>`) to see the evolved form.
 
 ## Add a summon class
 
@@ -53,6 +60,9 @@ Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes onl
    - `"role": "support"` stands on the inner ring and does whatever `attack()` does.
 2. One row in `WeaponData.ROWS` with `"kind": "summon"` and `base` keys `ghosts`, `damage`,
    `interval`, `range` (+ `travel` for melee). The ring and ARMY_CAP are handled by `GhostHost`.
+   Optional keys the base reads: `pierce` (ranged shots), `cleave` / `cleave_radius` (melee hits,
+   `SummonClass.cleave()`), `speed_scale` (any weapon: damage share per m/s of speed).
+3. Its evolution row, as for a spell.
 
 The view draws every ghost with the row's `sprite` in the soul-teal ghost shader, flying toward
 `target` while `strike_progress()` is ≥ 0.
