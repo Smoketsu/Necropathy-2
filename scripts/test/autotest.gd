@@ -11,6 +11,7 @@ extends RefCounted
 const R := preload("res://scripts/data/run_data.gd")
 const S := preload("res://scripts/data/stat_data.gd")
 const E := preload("res://scripts/data/enemy_data.gd")
+const RD := preload("res://scripts/data/relic_data.gd")
 
 ## Length of the autotest run, s of game time (the whole depth clock).
 const RUN_SECONDS: float = R.DEPTH_TIME  # GDD §8
@@ -64,7 +65,46 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	print("speed: top=%.2f m/s avg=%.2f m/s" % [sim.top_speed, sim.avg_speed()])
 	print("hops: chained=%d best_chain=%d grave_steps=%d ramps_slid=%d bot_farm=%.0f s" % [sim.motor.hops_total, sim.motor.chain_best, sim.grave_steps(), bot.ramps_done, bot.farm_ticks * MovementData.TICK])
 	print("grave_step_slide: carries=%d peak=%.2f m/s last_after_2s=%.2f m/s" % [sim.motor.carries, sim.carry_top, sim.carry_2s])
+	_map_lines(sim, bot)
 	print("health: stuck_units=%d nan_ticks=%d" % [sim.stuck_max, sim.nan_ticks])
 	print("summary end")
 	print("perf: %.3f ms/tick (wall time, not part of the summary)" % [float(usec) / 1000.0 / float(maxi(1, sim.ticks))])
 	return 0 if sim.nan_ticks == 0 and sim.stuck_max == 0 else 1
+
+
+## The map, points-of-interest and relic summary lines (MapGen, the map objects, Relics).
+static func _map_lines(sim: Sim, bot: Bot) -> void:
+	var lines: int = 0
+	var tallest: float = 0.0
+	var longest: float = 0.0
+	for r: Dictionary in sim.ground.ramps:
+		if r["kind"] == "line":
+			lines += 1
+		tallest = maxf(tallest, float(r["height"]))
+		longest = maxf(longest, float(r["length"]))
+	var shape: float = 0.0  # a checksum of the ground: different seeds give different maps
+	for zi in 11:
+		for xi in 11:
+			shape += sim.ground.height(-140.0 + 28.0 * float(xi), -140.0 + 28.0 * float(zi))
+	print("map: ramps=%d lines=%d tallest=%.1f m longest=%.1f m shape=%.3f objects=%d" % [sim.ground.ramps.size() - lines, lines, tallest, longest, shape, sim.objects.size()])
+	var n := PackedInt32Array([0, 0, 0, 0, 0, 0])  # fonts claimed / placed, coffins opened / placed, mounds taken / placed
+	var gate: String = "none"
+	for o: MapObject in sim.objects:
+		if o is SoulFont:
+			n[0] += 1 if (o as SoulFont).claimed else 0
+			n[1] += 1
+		elif o is Coffin:
+			n[2] += 0 if o.alive else 1
+			n[3] += 1
+		elif o is GraveMound:
+			n[4] += 1 if (o as GraveMound).taken else 0
+			n[5] += 1
+		elif o is BossGate:
+			var g := o as BossGate
+			gate = "opened@%.1f s" % g.opened_at if g.opened_at >= 0.0 else "shut (%.0f m from start)" % Vector2(g.pos.x, g.pos.z).length()
+	print("objects: fonts=%d/%d coffins=%d/%d next_coffin=%d gold mounds=%d/%d gate=%s boss_requested=%s bot_poi=%.0f s" % [n[0], n[1], n[2], n[3], Coffin.price(sim), n[4], n[5], gate, sim.boss_requested, bot.poi_ticks * MovementData.TICK])
+	var rl := PackedStringArray()
+	for i in RD.ROWS.size():
+		if sim.relics.counts[i] > 0:
+			rl.append("%s x%d" % [RD.ROWS[i]["id"], sim.relics.counts[i]])
+	print("relics: total=%d banner_novas=%d banner_dmg=%.0f healed=%.1f held: %s" % [sim.relics.total, sim.relics.novas, float(sim.damage_by.get("relic_black_banner", 0.0)), sim.relics.healed, ", ".join(rl) if not rl.is_empty() else "none"])

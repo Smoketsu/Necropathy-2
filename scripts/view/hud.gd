@@ -1,8 +1,8 @@
 ## Hud: the in-run HUD (GDD §10), built in code and refreshed from the Sim every
 ## frame: the XP bar and level across the top, HP, the depth clock (crimson once the
 ## Reckoning starts), gold and kills, the weapon and tome slots with their levels,
-## the speedometer, hop chain and Grave Step, a map-object prompt and a controls
-## line. It only reads the Sim. A new HUD element is its own Control script added
+## the speedometer, hop chain and Grave Step, a map-object prompt, a controls
+## line and MapHud (the Boss Gate marker and the relics). It only reads the Sim. A new HUD element is its own Control script added
 ## in _ready() with one add_child() line and refreshed in update().
 class_name Hud
 extends Control
@@ -38,6 +38,8 @@ var move_label: Label
 var prompt_label: Label
 ## Controls line.
 var help_label: Label
+## The Boss Gate marker, the relic row and the new-relic line.
+var map_hud: MapHud
 
 
 func _ready() -> void:
@@ -84,6 +86,8 @@ func _ready() -> void:
 	help_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	help_label.offset_top = -26
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	map_hud = MapHud.new()
+	add_child(map_hud)
 	help_label.text = "WASD move · mouse look (click to capture, Esc frees) · Space hop · C / Ctrl slide · Shift Grave Step · E interact"
 
 
@@ -117,6 +121,7 @@ func update(sim: Sim) -> void:
 			if prompt != "":
 				break
 	prompt_label.text = prompt
+	map_hud.update(sim)
 
 
 func _label(size: int, color: Color, pos: Vector2, parent: Control = self) -> Label:

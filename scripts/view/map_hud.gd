@@ -1,0 +1,112 @@
+## MapHud: the HUD's map part (GDD §8, §10): a marker over the Boss Gate with its
+## distance (pinned to the screen edge when the gate is off screen or behind the
+## camera), the relics held as a row of icons with their copy counts under the gold
+## line, and a short "new relic" line under the clock. It only reads the Sim (and the
+## view's camera, to place the marker).
+class_name MapHud
+extends Control
+
+const U := preload("res://scripts/data/ui_data.gd")
+const RD := preload("res://scripts/data/relic_data.gd")
+
+## The Boss Gate marker.
+var gate_label: Label
+## The relic row (rebuilt when the relics change).
+var relic_row: HBoxContainer
+## The "new relic" line.
+var toast_label: Label
+## Relics.total when the row was last built (-1 = never).
+var relics_seen: int = -1
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gate_label = _label(U.SIZE_SMALL, U.CRIMSON)
+	relic_row = HBoxContainer.new()
+	relic_row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	relic_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	relic_row.offset_right = -U.MARGIN
+	relic_row.offset_top = U.XP_BAR_HEIGHT + 44
+	relic_row.alignment = BoxContainer.ALIGNMENT_END
+	relic_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(relic_row)
+	toast_label = _label(U.SIZE_BODY, U.GOLD)
+	toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.offset_top = U.XP_BAR_HEIGHT + 52
+
+
+## Refreshes the marker, the relic row and the toast from the sim.
+func update(sim: Sim) -> void:
+	_gate(sim)
+	if sim.relics.total != relics_seen:
+		relics_seen = sim.relics.total
+		_build_row(sim)
+	var r: Relics = sim.relics
+	if r.last >= 0 and sim.t - r.last_t < U.RELIC_TOAST_TIME:
+		var row: Dictionary = RD.ROWS[r.last]
+		toast_label.text = "Relic: %s  (%s)" % [row["name"], row["desc"]]
+	else:
+		toast_label.text = ""
+
+
+func _gate(sim: Sim) -> void:
+	var gate: BossGate = null
+	for o: MapObject in sim.objects:
+		if o is BossGate:
+			gate = o
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if gate == null or cam == null or gate.opened_at >= 0.0:
+		gate_label.visible = false
+		return
+	gate_label.visible = true
+	var p: Vector3 = gate.pos + Vector3(0.0, U.GATE_MARKER_HEIGHT, 0.0)
+	var d: float = Vector2(p.x - sim.motor.pos.x, p.z - sim.motor.pos.z).length()
+	gate_label.text = "BOSS GATE  %d m" % int(d)
+	var size: Vector2 = get_viewport_rect().size
+	var s: Vector2
+	if cam.is_position_behind(p):
+		s = cam.unproject_position(p)
+		s = Vector2(size.x - s.x, size.y)  # behind: mirror it and pin it to the bottom edge
+	else:
+		s = cam.unproject_position(p)
+	var inset := Vector2(U.GATE_MARKER_INSET, U.GATE_MARKER_INSET)
+	s = s.clamp(inset, size - inset)
+	gate_label.position = s - gate_label.size * 0.5
+
+
+func _build_row(sim: Sim) -> void:
+	for c: Node in relic_row.get_children():
+		c.queue_free()
+	for i in RD.ROWS.size():
+		var n: int = sim.relics.counts[i]
+		if n == 0:
+			continue
+		var icon := TextureRect.new()
+		icon.texture = load(RD.ROWS[i]["icon"])
+		icon.custom_minimum_size = Vector2(U.RELIC_ICON_SIZE, U.RELIC_ICON_SIZE)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		relic_row.add_child(icon)
+		if n > 1:
+			var l := Label.new()
+			l.text = "x%d" % n
+			l.add_theme_font_size_override("font_size", U.SIZE_SMALL)
+			l.add_theme_color_override("font_outline_color", Color.BLACK)
+			l.add_theme_constant_override("outline_size", 5)
+			l.position = Vector2(U.RELIC_ICON_SIZE - 14, U.RELIC_ICON_SIZE - 18)
+			icon.add_child(l)
+
+
+func _label(size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 6)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l

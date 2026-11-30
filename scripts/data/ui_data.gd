@@ -37,3 +37,14 @@ const SLOT_SIZE: float = 52.0  # TUNING (not in GDD)
 const CARD_SIZE: Vector2 = Vector2(300, 360)  # TUNING (not in GDD)
 ## Margin from the screen edges, px.
 const MARGIN: float = 16.0  # TUNING (not in GDD)
+
+# --- Map HUD (Boss Gate marker, relics) -----------------------------------------------
+
+## Side of one relic icon in the HUD's relic row, px.
+const RELIC_ICON_SIZE: float = 30.0  # TUNING (not in GDD)
+## Seconds the "new relic" line stays on screen, s (sim time).
+const RELIC_TOAST_TIME: float = 4.0  # TUNING (not in GDD)
+## Height above the Boss Gate's feet the gate marker points at, m.
+const GATE_MARKER_HEIGHT: float = 4.5  # TUNING (not in GDD)
+## The gate marker stays this far inside the screen edges, px.
+const GATE_MARKER_INSET: float = 60.0  # TUNING (not in GDD)
