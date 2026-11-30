@@ -40,18 +40,6 @@ const SLIDE_FRICTION: float = 1.5  # TUNING (GDD §3 said 0.6 1/s)
 const SLIDE_SLOPE_GAIN: float = 1.0  # GDD §3
 ## Below this horizontal speed a slide cannot start and a running slide ends, m/s.
 const SLIDE_MIN_SPEED: float = 4.0  # GDD §3
-## Ground steeper than this grade (rise per metre of run, unitless; 1.3 = about 52°) is a sheer wall:
-## no move goes up it (run, slide, flight into it, Grave Step) and there is no jumping from it;
-## down and along it are free. Ramp backs (MapData.RAMP_BACK / LINE_BACK, at least 1.75) and ramp
-## sides are steeper than this.
-const WALL_GRADE: float = 1.3  # TUNING (not in GDD) owner request Nov 30, 2026: climbing ramp backs launched across the map
-## Grade at which uphill speed starts to be capped (unitless; 0.95 = about 44°); the cap tightens
-## smoothly from here to zero at WALL_GRADE. Above every slide slope (the steepest, with the hills
-## under it, is about 0.93), so climbing a slide is never slowed.
-const WALL_GRADE_SOFT: float = 0.95  # TUNING (not in GDD)
-## Uphill speed allowed halfway (by the smoothstep) between WALL_GRADE_SOFT and WALL_GRADE, m/s;
-## sets how gently a run eases to a stop on steepening ground.
-const WALL_CLIMB_SPEED: float = 7.0  # TUNING (not in GDD), RUN_SPEED
 ## Steering strength while sliding, m/s² (turns the slide without adding speed).
 const SLIDE_STEER: float = 6.0  # TUNING (not in GDD)
 

@@ -20,7 +20,7 @@ const FIRST_RAMP_DISTANCE: Vector2 = Vector2(35.0, 60.0)  # TUNING (not in GDD)
 ## Length of an ordinary ramp's downslope, m (min, max).
 const RAMP_LENGTH: Vector2 = Vector2(50.0, 85.0)  # TUNING (not in GDD), the M0 range
 ## Length of an ordinary ramp's climb behind its top, m (min, max).
-const RAMP_BACK: Vector2 = Vector2(8.0, 12.0)  # TUNING (not in GDD), was 16-25: short enough that every back is a sheer wall (grade >= 1.75 > MovementData.WALL_GRADE)
+const RAMP_BACK: Vector2 = Vector2(16.0, 25.0)  # TUNING (not in GDD), the M0 range
 ## Full width of an ordinary ramp, m (min, max).
 const RAMP_WIDTH: Vector2 = Vector2(20.0, 30.0)  # TUNING (not in GDD), the M0 range
 
@@ -32,7 +32,7 @@ const LINE_HEIGHT: Vector2 = Vector2(52.0, 64.0)  # TUNING (not in GDD)
 ## Length of a line's downslope, m (min, max); steepest grade = 1.5 × height / length (~0.45-0.65, 24-33°), mean ~0.35 (19°).
 const LINE_LENGTH: Vector2 = Vector2(145.0, 175.0)  # TUNING (not in GDD)
 ## Length of a line's climb behind its top, m (min, max).
-const LINE_BACK: Vector2 = Vector2(30.0, 40.0)  # TUNING (not in GDD), was 60-80: every back a sheer wall (grade >= 1.95)
+const LINE_BACK: Vector2 = Vector2(60.0, 80.0)  # TUNING (not in GDD)
 ## Full width of a line, m (min, max).
 const LINE_WIDTH: Vector2 = Vector2(30.0, 38.0)  # TUNING (not in GDD)
 

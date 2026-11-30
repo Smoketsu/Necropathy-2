@@ -32,7 +32,6 @@ static func run() -> int:
 	_grave_step()
 	_grave_step_slide()
 	_rise_soft_cap()
-	_sheer_wall()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -103,34 +102,6 @@ static func _slide_down_ramp_gains() -> void:
 		m.step(inp)
 	_check(m.sliding and m.on_ground and m.speed() > start + 3.0,
 		"slide down a 17° ramp ends faster (%.2f -> %.2f m/s in 2 s)" % [start, m.speed()])
-
-
-## Highest point reached in 3 s on a plane of the given grade, starting at `speed` m/s straight
-## uphill with the given keys held and one Grave Step pressed on the first tick, m.
-static func _climb(grade: float, speed: float, jump: bool, slide: bool) -> float:
-	var m := NecroMotor.new(Ground.plane(Vector2(0.0, -grade)), Vector3.ZERO)  # -z is uphill
-	m.vel = Vector3(0.0, 0.0, -speed)
-	var inp := _forward()
-	inp.jump_held = jump
-	inp.slide_held = slide
-	inp.step_pressed = true
-	var top: float = 0.0
-	for i in 180:
-		m.step(inp)
-		inp.step_pressed = false
-		top = maxf(top, m.pos.y)
-	return top
-
-
-static func _sheer_wall() -> void:
-	var wall: float = M.WALL_GRADE + 0.2  # a sheer wall
-	var hill: float = M.WALL_GRADE_SOFT - 0.1  # a steep slope that is still ground
-	var run: float = _climb(wall, M.RUN_SPEED, false, false)
-	var slide: float = _climb(wall, 40.0, false, true)
-	var hop: float = _climb(wall, M.RUN_SPEED, true, false)
-	var walked: float = _climb(hill, M.RUN_SPEED, false, false)
-	_check(run < 0.01 and slide < 0.01 and hop < 0.01 and walked > 3.0,
-		"a sheer wall cannot be climbed (run %.2f, 40 m/s slide %.2f, hops %.2f m), a steep slope can (%.2f m)" % [run, slide, hop, walked])
 
 
 static func _slide_flat_loses() -> void:
