@@ -4,7 +4,10 @@
 ## the necromancer dies or the depth is cleared. Prints one summary line per system;
 ## the lines between "summary begin" and "summary end" must be identical for the
 ## same seed and options; the "perf" line after them is wall time and varies.
-## Returns the exit code: 0 = completed with no NaN and no stuck unit, 1 = otherwise.
+## Before the run, EvolutionCheck asserts the evolution rule; `--evolve-at=T` evolves
+## every eligible weapon at T s (until coffins exist).
+## Returns the exit code: 0 = completed with no NaN, no stuck unit and a passing
+## evolution check, 1 = otherwise.
 class_name Autotest
 extends RefCounted
 
@@ -17,7 +20,10 @@ const RUN_SECONDS: float = R.DEPTH_TIME  # GDD §8
 
 
 ## `weapons` / `tomes`: the only new weapons / tomes the bot takes (also always offered while a slot is free).
-static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tomes: PackedStringArray) -> int:
+## `evolve_at`: at this many seconds of play every eligible weapon evolves (stands in for coffins; < 0 = never).
+static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tomes: PackedStringArray, evolve_at: float = -1.0) -> int:
+	var evo_ok: bool = EvolutionCheck.run()
+	var evolved_at: Dictionary = {}  # weapon id -> s of play it evolved at (read back in slot order)
 	var sim := Sim.new(seed_value)
 	var bot := Bot.new()
 	bot.allowed_weapons = weapons
@@ -31,17 +37,26 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 			sim.pick(bot.choose(sim))
 		elif sim.state == Sim.State.PLAYING:
 			sim.step(bot.think(sim))
+			if evolve_at >= 0.0 and sim.t >= evolve_at:
+				for wid: String in sim.arsenal.eligible_evolutions():
+					if sim.arsenal.evolve(wid):
+						evolved_at[wid] = sim.t
 		else:
 			break
 	var usec: int = Time.get_ticks_usec() - t0
-	print("summary begin seed=%d seconds=%.0f ticks=%d weapons=%s tomes=%s" % [seed_value, seconds, sim.ticks, ",".join(weapons), ",".join(tomes)])
+	print("summary begin seed=%d seconds=%.0f ticks=%d weapons=%s tomes=%s evolve_at=%.0f" % [seed_value, seconds, sim.ticks, ",".join(weapons), ",".join(tomes), evolve_at])
 	var result: String = ["survived", "survived", "dead", "cleared"][sim.state]
 	print("run: result=%s time=%.1f s clock_left=%.1f s reckoning=%s" % [result, sim.t, sim.clock(), sim.reckoning.active])
 	print("level: level=%d first_level_up=%.1f s xp=%.1f/%.1f offers=%d picks_by_rarity=%s" % [sim.level, sim.first_level_at, sim.xp, sim.xp_needed(), sim.level_ups.offers, sim.level_ups.picked_rarity])
 	var wl := PackedStringArray()
 	for w: Weapon in sim.arsenal.weapons:
-		wl.append("%s Lv%d dmg=%.0f kills=%d" % [w.id, w.level, float(sim.damage_by.get(w.id, 0.0)), int(sim.kills_by.get(w.id, 0))])
+		wl.append("%s Lv%d dmg=%.0f kills=%d%s" % [w.id, w.level, float(sim.damage_by.get(w.id, 0.0)), int(sim.kills_by.get(w.id, 0)), (" evo=" + String(w.row["evolution"])) if w.evolved else ""])
 	print("weapons: %s" % " | ".join(wl))
+	var el := PackedStringArray()
+	for w: Weapon in sim.arsenal.weapons:
+		if w.evolved:
+			el.append("%s->%s@%.1f s" % [w.id, w.row["evolution"], float(evolved_at.get(w.id, -1.0))])
+	print("evolutions: %s eligible_left=%s check=%s" % [" | ".join(el) if not el.is_empty() else "none", ",".join(sim.arsenal.eligible_evolutions()), "PASS" if evo_ok else "FAIL"])
 	var tl := PackedStringArray()
 	for i in sim.arsenal.tomes.size():
 		tl.append("%s Lv%d" % [sim.arsenal.tomes[i], sim.arsenal.tome_levels[i]])
@@ -67,4 +82,4 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	print("health: stuck_units=%d nan_ticks=%d" % [sim.stuck_max, sim.nan_ticks])
 	print("summary end")
 	print("perf: %.3f ms/tick (wall time, not part of the summary)" % [float(usec) / 1000.0 / float(maxi(1, sim.ticks))])
-	return 0 if sim.nan_ticks == 0 and sim.stuck_max == 0 else 1
+	return 0 if sim.nan_ticks == 0 and sim.stuck_max == 0 and evo_ok else 1

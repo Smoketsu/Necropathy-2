@@ -19,6 +19,8 @@ var level: int = 1
 var stats: Dictionary = {}
 ## Index of this weapon in Arsenal.weapons (its slot, 0..WEAPON_SLOTS-1).
 var slot: int = 0
+## True once the weapon has evolved (its row then carries the evolution's name, icon and sprites).
+var evolved: bool = false
 
 
 ## Fills the weapon from its row; called once by Arsenal right after new().
@@ -41,14 +43,34 @@ func level_up(rarity_mult: float) -> void:
 			stats[k] = float(stats.get(k, 0.0)) + float(g) * rarity_mult
 
 
+## Turns the weapon into its evolved form (an EvolutionData row): the row's view fields
+## are replaced, `gains` are added once (never × rarity) and `mult` multiplies after them.
+## Arsenal.evolve() checks the recipe; this only applies it.
+func evolve(evo: Dictionary) -> void:
+	row = row.duplicate()
+	for k: String in ["name", "desc", "icon", "sprite", "shot_sprite"]:
+		if evo.has(k):
+			row[k] = evo[k]
+	var gains: Dictionary = evo["gains"]
+	for k: String in gains:  # sums only, so the key order does not matter
+		var g: Variant = gains[k]
+		stats[k] = (int(stats.get(k, 0)) + int(g)) if typeof(g) == TYPE_INT else (float(stats.get(k, 0.0)) + float(g))
+	var mult: Dictionary = evo["mult"]
+	for k: String in mult:
+		stats[k] = float(stats[k]) * float(mult[k])
+	evolved = true
+
+
 ## Advances the weapon one tick (override).
 func step(_sim: Sim, _dt: float) -> void:
 	pass
 
 
-## Damage of one hit right now: the weapon's damage × the Damage stat, HP.
+## Damage of one hit right now: the weapon's damage × the Damage stat, HP; a weapon with
+## `speed_scale` (Bone Spear, Bone Hounds) also gains that share per m/s of the necromancer's speed.
 func hit_damage(sim: Sim) -> float:
-	return float(stats["damage"]) * sim.stats.value(S.Stat.DAMAGE)
+	var fast: float = 1.0 + float(stats.get("speed_scale", 0.0)) * sim.motor.speed()
+	return float(stats["damage"]) * sim.stats.value(S.Stat.DAMAGE) * fast
 
 
 ## Time between attacks right now: the weapon's interval ÷ the Attack Speed stat, s.

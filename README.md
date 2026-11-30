@@ -22,7 +22,7 @@ godot --headless --import                          # parse / import check: must 
 godot                                              # play (opens scenes/main.tscn)
 godot -- --bot                                     # watch the autotest bot play in the 3D view
 godot --headless -- --selfcheck                    # movement asserts; exit code 1 on any failure
-godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b]
+godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T]
 ```
 
 A run is one 10:00 depth. Death ends it with a results panel (time, level, kills, gold); Restart
@@ -78,6 +78,7 @@ scripts/data/                       every tunable number, no logic
   stat_data.gd                      the twelve run stats: ids, base values, names
   weapon_data.gd                    the weapon registry: one row per spell / summon class
   tome_data.gd                      the tomes: one row each
+  evolution_data.gd                 the evolved form of each weapon: one row each (Lv 8 + paired tome Lv 5)
   enemy_data.gd                     the enemy kinds: one row each
   spawn_data.gd                     the depth's spawn timeline, HP / damage growth, the placeholder Reckoning
   host_data.gd                      GDD §4 ghost host: cap, ring shape
@@ -87,9 +88,10 @@ scripts/data/                       every tunable number, no logic
 scripts/sim/                        the simulation (headless)
   sim.gd                            one run: state, clock, damage_enemy() / damage_player() single paths, XP, tallies
   run_stats.gd                      the one stat path: add() in, value() out
-  arsenal.gd                        weapons and tomes held; the one weapon dispatch
+  arsenal.gd                        weapons and tomes held; the one weapon dispatch; eligible_evolutions() / evolve()
   weapons/weapon.gd, spell.gd, summon_class.gd   weapon bases (levels, rarity gains; cast; ghost strikes / shots)
-  weapons/shadow_bolt.gd, skeleton_warrior.gd    the two M1 weapons so far
+  weapons/shadow_bolt.gd, bone_spear.gd, shadow_blast.gd   the spells (homing bolt, piercing line, blast)
+  weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (melee, ranged, pack)
   ghost_host.gd                     the Bone Ring for every class: posts, per-ghost state, ARMY_CAP
   shots.gd                          every projectile on the necromancer's side (homing, pierce, burst)
   enemy_swarm.gd                    enemies as arrays: kinds, seek, separation, recycling
@@ -105,6 +107,7 @@ scripts/sim/                        the simulation (headless)
   bot.gd                            farms crystals, hops to and slides the ramps, picks cards
 scripts/test/autotest.gd            full-depth headless run, summary lines, exit code
 scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
+scripts/test/evolution_check.gd     asserts the evolution rule (run by the autotest before its run)
 scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer
@@ -144,13 +147,17 @@ walked under 1 m in 3 s, or the necromancer itself moving under 1 m of path in 3
 early if the necromancer dies.
 
 `--weapons=a,b` / `--tomes=a,b`: those are always on an offer while a slot is free, and the bot
-takes no other new weapon or tome (for testing new content).
+takes no other new weapon or tome (for testing new content). `--evolve-at=T`: from T s of play,
+every weapon that becomes eligible evolves at once (stands in for coffins until they exist). Before
+the run the evolution check asserts the rule on a fresh Sim; a failure makes the exit code 1.
 
 ```
-summary begin seed=… seconds=600 ticks=… weapons=… tomes=…
+evolution_check: PASS|FAIL (eligible before=…)    (before the summary)
+summary begin seed=… seconds=600 ticks=… weapons=… tomes=… evolve_at=…
 run: result=survived|dead|cleared time=… clock_left=… reckoning=…
 level: level=… first_level_up=… xp=…/… offers=… picks_by_rarity=[common, rare, epic, legendary]
-weapons: <id> Lv… dmg=… kills=… | …              damage dealt and kills per weapon
+weapons: <id> Lv… dmg=… kills=… [evo=<id>] | …   damage dealt and kills per weapon
+evolutions: <weapon>-><evolution>@… s | … eligible_left=… check=PASS|FAIL
 tomes: <id> Lv… | …
 stats: <stat>=… …                                 every run stat that is not at its base
 host: ghosts=… attacks=… ring_radius=…
@@ -179,7 +186,11 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 ## Known limitations (M1 foundation)
 
 - No map generation, points of interest, elites, miniboss or boss yet (other M1 work); the
-  Reckoning is a placeholder flood; no evolutions (M2).
+  Reckoning is a placeholder flood; evolutions exist but nothing offers them yet (coffins;
+  `--evolve-at=` in the autotest).
+- With four weapon slots the bot spreads its level-ups over four weapons and dies earlier than
+  with two (seed 7: 5:26 with four, the full 10:00 with Shadow Bolt and Warriors only); the M1
+  numbers were tuned for two.
 - The bot farms crystals more than it rides the ramps once the map is littered with them, so its
   movement numbers are lower than in M0; it survives the 10:00 in about half the seeds.
 - Headless runs of the 3D view (`--bot` without a window) print a dummy-renderer

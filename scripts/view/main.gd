@@ -1,5 +1,5 @@
 ## Main: the entry point. With `-- --autotest [--seed=N] [--seconds=S] [--weapons=a,b]
-## [--tomes=a,b]` or `-- --selfcheck` it runs that headless and quits with its exit
+## [--tomes=a,b] [--evolve-at=T]` or `-- --selfcheck` it runs that headless and quits with its exit
 ## code. With `-- --bot` (or `?bot` on the Web) the bot plays in the 3D view, picking
 ## its own cards. Otherwise it builds the 3D view of the run: the terrain mesh from
 ## Ground, the hashed clutter, the orbit camera with its speed effects (FOV,
@@ -66,6 +66,7 @@ func _ready() -> void:
 	var seconds: float = Autotest.RUN_SECONDS
 	var weapons := PackedStringArray()
 	var tomes := PackedStringArray()
+	var evolve_at: float = -1.0
 	for a: String in args:
 		if a.begins_with("--seed="):
 			seed_value = int(a.get_slice("=", 1))
@@ -75,11 +76,13 @@ func _ready() -> void:
 			weapons = a.get_slice("=", 1).split(",", false)
 		elif a.begins_with("--tomes="):
 			tomes = a.get_slice("=", 1).split(",", false)
+		elif a.begins_with("--evolve-at="):
+			evolve_at = float(a.get_slice("=", 1))
 	if args.has("--selfcheck"):
 		get_tree().quit(SelfCheck.run())
 		return
 	if args.has("--autotest"):
-		get_tree().quit(Autotest.run(seed_value, seconds, weapons, tomes))
+		get_tree().quit(Autotest.run(seed_value, seconds, weapons, tomes, evolve_at))
 		return
 	InputSetup.ensure()
 	if restart_seed >= 0:

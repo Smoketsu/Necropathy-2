@@ -31,7 +31,17 @@
 ##   hit_radius  distance from an enemy's body centre at which a shot hits, m;
 ##   range       target range from the necromancer, m (summons: × the Strike Range stat);
 ##   ghosts      ghosts in the host (int, + the Ghost Count stat);
-##   travel      s a striking ghost takes to reach its target (the hit lands at the end).
+##   travel      s a striking ghost takes to reach its target (the hit lands at the end);
+##   pierce      further enemies a shot passes through (int);
+##   spread      Bone Spear: angle between two spears of one cast, rad;
+##   cone        Bone Spear: half-angle ahead of the travel direction in which an enemy starts a cast, rad;
+##   speed_scale extra damage share per m/s of the necromancer's horizontal speed (0.03 = +3% per m/s);
+##   radius      Shadow Blast: blast radius, m (× the Area stat);
+##   slow        Shadow Blast: share of walk speed taken from the enemies it hits, 0..1;
+##   slow_time   Shadow Blast: s the slow lasts (× the Duration stat);
+##   pack_bonus  Bone Hounds: extra damage share per other hound striking the same prey;
+##   pack_cap    Bone Hounds: most other hounds that count for pack_bonus (int).
+## Evolutions add more keys (EvolutionData).
 class_name WeaponData
 extends RefCounted
 
@@ -50,6 +60,15 @@ const LABELS: Dictionary = {
 	"range": ["range", " m"],
 	"ghosts": ["ghosts", ""],
 	"travel": ["strike time", " s"],
+	"pierce": ["pierce", ""],
+	"spread": ["spread", " rad"],
+	"cone": ["aim cone", " rad"],
+	"speed_scale": ["damage per m/s", ""],
+	"radius": ["radius", " m"],
+	"slow": ["slow", ""],
+	"slow_time": ["slow time", " s"],
+	"pack_bonus": ["pack bonus", ""],
+	"pack_cap": ["pack size", ""],
 }
 
 ## Every weapon, in card order.
@@ -95,6 +114,93 @@ const ROWS: Array[Dictionary] = [
 			{"ghosts": 2},  # Lv 6  # TUNING (not in GDD)
 			{"damage": 6.0},  # Lv 7  # TUNING (not in GDD)
 			{"ghosts": 2, "damage": 6.0},  # Lv 8  # TUNING (not in GDD)
+		],
+	},
+	{
+		"id": "bone_spear",
+		"name": "Bone Spear",
+		"desc": "Spears fly straight ahead through everything; faster means harder.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/bone_spear.gd",
+		"icon": "res://assets/icons/bone_spear.png",
+		"sprite": "res://assets/sprites/bone_spear.png",
+		"tome": "move_speed",  # TUNING (not in GDD): N1 paired it with a speed passive (Shade Stride)
+		"evolution": "ossuary_lance",  # GDD §5
+		"base": {"damage": 26.0, "interval": 1.2, "count": 1, "speed": 30.0, "life": 1.2, "hit_radius": 0.6, "pierce": 3, "spread": 0.12, "cone": 1.0, "speed_scale": 0.03},  # TUNING (not in GDD); speed_scale: GDD §5 "damage scales with your speed"
+		"levels": [
+			{"damage": 6.0},  # Lv 2  # TUNING (not in GDD)
+			{"count": 1},  # Lv 3  # TUNING (not in GDD)
+			{"pierce": 2},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 8.0},  # Lv 5  # TUNING (not in GDD)
+			{"interval": -0.2},  # Lv 6  # TUNING (not in GDD)
+			{"count": 1},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 10.0, "pierce": 2},  # Lv 8  # TUNING (not in GDD)
+		],
+	},
+	{
+		"id": "shadow_blast",
+		"name": "Shadow Blast",
+		"desc": "A burst around you wounds and slows every enemy near.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/shadow_blast.gd",
+		"icon": "res://assets/icons/shadow_blast.png",
+		"sprite": "res://assets/sprites/shadow_bolt.png",
+		"tome": "area",  # TUNING (not in GDD): N1 paired it with an area passive (Abyssal Focus)
+		"evolution": "abyssal_detonation",  # GDD §5
+		"base": {"damage": 30.0, "interval": 2.5, "radius": 4.5, "slow": 0.3, "slow_time": 1.2},  # TUNING (not in GDD), N1 22 dmg / 80 px / 4 s / 30% for 1 s
+		"levels": [
+			{"damage": 8.0},  # Lv 2  # TUNING (not in GDD)
+			{"radius": 0.8},  # Lv 3  # TUNING (not in GDD)
+			{"interval": -0.3},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 10.0},  # Lv 5  # TUNING (not in GDD)
+			{"slow": 0.1},  # Lv 6  # TUNING (not in GDD)
+			{"radius": 0.8},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 14.0, "interval": -0.3},  # Lv 8  # TUNING (not in GDD)
+		],
+	},
+	{
+		"id": "skeleton_archer",
+		"name": "Skeleton Archer",
+		"desc": "Ghosts inside the ring loose arrows at the nearest enemy.",
+		"kind": "summon",
+		"role": "ranged",
+		"script": "res://scripts/sim/weapons/skeleton_archer.gd",
+		"icon": "res://assets/icons/archer.png",
+		"sprite": "res://assets/sprites/archer.png",
+		"shot_sprite": "res://assets/sprites/arrow.png",
+		"tome": "damage",  # TUNING (not in GDD): N1 paired the Gravebow with a precision passive
+		"evolution": "gravebow",  # GDD §5
+		"base": {"ghosts": 3, "damage": 16.0, "interval": 1.3, "range": 18.0, "speed": 26.0, "life": 1.0, "hit_radius": 0.6, "turn": 3.0},  # GDD §4 range (RANGED_RANGE); the rest TUNING (not in GDD)
+		"levels": [
+			{"ghosts": 1},  # Lv 2  # TUNING (not in GDD)
+			{"damage": 4.0},  # Lv 3  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 4  # TUNING (not in GDD)
+			{"pierce": 1},  # Lv 5  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 6  # TUNING (not in GDD)
+			{"damage": 6.0},  # Lv 7  # TUNING (not in GDD)
+			{"ghosts": 1, "interval": -0.2},  # Lv 8  # TUNING (not in GDD)
+		],
+	},
+	{
+		"id": "bone_hounds",
+		"name": "Bone Hounds",
+		"desc": "A pack of ghost hounds bites one prey, harder together and at speed.",
+		"kind": "summon",
+		"role": "melee",
+		"script": "res://scripts/sim/weapons/bone_hounds.gd",
+		"icon": "res://assets/icons/bone_hound.png",
+		"sprite": "res://assets/sprites/bone_hound.png",
+		"tome": "ghost_count",  # TUNING (not in GDD): the many-ghosts class pairs with the Legion
+		"evolution": "hellhound",  # GDD §5
+		"base": {"ghosts": 6, "damage": 7.0, "interval": 0.9, "range": 8.0, "travel": 0.1, "pack_bonus": 0.12, "pack_cap": 4, "speed_scale": 0.02},  # GDD §4 range; the rest TUNING (not in GDD), GDD §5 "bite harder together; scale with speed"
+		"levels": [
+			{"ghosts": 2},  # Lv 2  # TUNING (not in GDD)
+			{"damage": 2.0},  # Lv 3  # TUNING (not in GDD)
+			{"ghosts": 2},  # Lv 4  # TUNING (not in GDD)
+			{"interval": -0.1},  # Lv 5  # TUNING (not in GDD)
+			{"ghosts": 2},  # Lv 6  # TUNING (not in GDD)
+			{"damage": 3.0},  # Lv 7  # TUNING (not in GDD)
+			{"ghosts": 2, "pack_cap": 2},  # Lv 8  # TUNING (not in GDD)
 		],
 	},
 ]
