@@ -7,8 +7,10 @@ Guidance for Claude Code (and any agent) working in this repo. Read this first, 
 
 **Necropathy 2** is a 3D third-person horde survivor with momentum movement, the sequel-in-spirit
 to Necropathy ("N1", the 2D game). Godot **4.3**, **GDScript**, GL Compatibility renderer,
-billboard pixel sprites in a 3D world, desktop and desktop Web. The repository holds milestone
-**M0, the movement toy** (GDD §14).
+billboard pixel sprites in a 3D world, desktop and desktop Web. M0 (the movement toy) is accepted;
+the repository holds the **M1 foundation** (GDD §14, §15.0): the run, pickups, level-up cards, the
+weapon framework, tomes through one stat path, enemy kinds and the HUD. Add M1 content as described
+in `docs/m1/EXTENDING.md` (new files plus a data row, no shared-file rewrites).
 
 ## Sources of truth
 
@@ -29,7 +31,10 @@ billboard pixel sprites in a 3D world, desktop and desktop Web. The repository h
 3. **Static typing** in all GDScript. Alias data classes with `preload(...)`, not the class name
    (a class-name constant fails on a fresh import).
 4. **Single paths.** `Sim.damage_enemy()` is the one path for damage to enemies and for kills;
-   `Ground.height()` / `normal()` is the one answer to "where is the ground".
+   `Sim.damage_player()` for damage to the necromancer; `RunStats.add()` for every stat modifier;
+   `Arsenal.step()` is the one weapon dispatch; `Ground.height()` / `normal()` is the one answer to
+   "where is the ground". Movement (`movement_data.gd`, `necro_motor.gd`) is owner-accepted: do not
+   change how it feels.
 5. **Determinism.** The simulation is deterministic per seed: one seeded `RandomNumberGenerator`
    in `Sim`, no wall-clock time, no unseeded RNG, no instance IDs, no dictionary-order dependence
    in gameplay. Pooled slots carry a `gen` counter; check it on stored references.
@@ -45,7 +50,8 @@ billboard pixel sprites in a 3D world, desktop and desktop Web. The repository h
 ```bash
 godot --headless --import                                  # must print no SCRIPT ERROR / ERROR: / WARNING:
 godot --headless -- --selfcheck                            # movement asserts, exit 1 on failure
-godot --headless --fixed-fps 60 -- --autotest --seed=N     # 180 s bot run, ~20 s wall time
+godot --headless --fixed-fps 60 -- --autotest --seed=N     # the full 10:00 depth, ~60-70 s wall time
+#   options: --seconds=S (shorter run), --weapons=a,b / --tomes=a,b (always offered; the bot takes only these)
 ```
 
 **"Done" means:** the import is clean; the self-check passes; the autotest exits 0 with

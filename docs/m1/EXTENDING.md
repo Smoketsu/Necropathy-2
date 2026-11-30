@@ -1,0 +1,127 @@
+# Extending the M1 core
+
+How to add content to the M1 foundation without touching shared code. Each recipe is **new files
+plus a small additive registration** (a data row, one line). Conventions from `CLAUDE.md` apply to
+every file: a header comment, every variable and constant commented with units, tunables only in
+`scripts/data/*.gd` tagged `# GDD §N` or `# TUNING (not in GDD)`, static typing, data classes
+aliased with `preload(...)`, determinism per seed.
+
+## How a tick flows
+
+`Sim.step()` (scripts/sim/sim.gd), only while `state == PLAYING`:
+
+1. `stats` changed? → `_apply_stats()` pushes Max HP and run speed.
+2. `motor.step()` (movement; never edit for content).
+3. `spawner.step()` (timeline) → `reckoning` at 0:00 → `swarm.step()` (move, separate) →
+   every kind's `EnemyBehavior.step()`.
+4. `arsenal.step()`: lays out the ghost ring, then `Weapon.step()` for every held weapon.
+5. `shots.step()`, `pickups.step()`, map objects (`MapObject.step()`, Interact), contact damage.
+6. Death → `DEAD`. An owed or queued card offer → `CARDS` (paused until `Sim.pick(i)`).
+
+The single paths: **`Sim.damage_enemy(i, amount, source)`** for every hit and kill (drops and
+per-weapon tallies happen there; `Sim.damage_area()` wraps it), **`Sim.damage_player(amount)`** for
+damage to the necromancer, **`RunStats.add()`** for every stat modifier, **`Sim.collect()`** for XP
+and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
+
+## Add a spell
+
+1. `scripts/sim/weapons/<id>.gd`: `class_name <Name>Spell extends Spell`, override
+   `cast(sim) -> bool` (return false if there was nothing to hit; it retries next tick). Read your
+   numbers from `stats["key"]`; use `hit_damage(sim)` (× Damage stat) and `origin(sim)`. Fire
+   projectiles with `sim.shots.fire(id, sim.shots.sprite_id(row["sprite"]), ...)` (homing, pierce
+   and burst are built in), or hit directly with `sim.damage_enemy(i, dmg, id)` /
+   `sim.damage_area(c, r, dmg, id)`. Scale radii by `sim.stats.value(S.Stat.AREA)` and lifetimes by
+   `DURATION` if your shape has them.
+2. One row in `WeaponData.ROWS` (`scripts/data/weapon_data.gd`): id, name, desc, `"kind": "spell"`,
+   script, icon (`assets/icons/`, 32×32), sprite, tome, evolution, `base` numbers and 7 `levels`
+   gain dictionaries (float gains scale with rarity, int gains do not). New number keys get a
+   `LABELS` entry for card text.
+3. Anything the view must draw beyond shots: see "Add a HUD element" / ask for a view hook; shots
+   are drawn automatically by sprite.
+
+Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes only it).
+
+## Add a summon class
+
+1. `scripts/sim/weapons/<id>.gd`: `class_name <Name> extends SummonClass`.
+   - Role `"melee"` (strike from the ring) or `"ranged"` (shots from an inner post) work with no
+     code: set `"role"` and, for ranged, `shot_sprite` plus `speed`, `life`, `hit_radius`, `turn`.
+   - Another shape (stomp, dive, heal): override `attack(sim, k) -> bool` for ghost `k` (your ghosts
+     are `range(first, first + count)` in `sim.host`), and `land(sim, k)` if the ghost flies out
+     (set `sim.host.strike_t[k] = 0.0` and `target` / `target_gen`; the base flies it for
+     `stats["travel"]` s and calls `land`). Use `reach(sim)` (× Strike Range) for targeting.
+   - `"role": "support"` stands on the inner ring and does whatever `attack()` does.
+2. One row in `WeaponData.ROWS` with `"kind": "summon"` and `base` keys `ghosts`, `damage`,
+   `interval`, `range` (+ `travel` for melee). The ring and ARMY_CAP are handled by `GhostHost`.
+
+The view draws every ghost with the row's `sprite` in the soul-teal ghost shader, flying toward
+`target` while `strike_progress()` is ≥ 0.
+
+## Add a tome
+
+One row in `TomeData.ROWS`: id, name, `stat` (a `StatData.Stat`), `flat` and / or `pct` per level,
+icon. Card text is generated. Nothing else.
+
+## Add a run stat or a modifier source
+
+- A source (Soul Font boost, relic, merchant item): call
+  `sim.stats.add(StatData.Stat.X, flat, pct, mult)` once per gain. Values compose as
+  `(BASE + Σflat) × (1 + Σpct) × Πmult`. Max HP and run speed update on the next tick by themselves.
+- A card choice (a Soul Font's "pick 1 of 3"): build cards
+  `{"type": "stat", "id": ..., "stat": S.Stat.X, "flat": f, "pct": p, "rarity": 0, "mult": 1.0,
+  "name": ..., "tag": ..., "desc": ..., "icon": ...}` and `sim.level_ups.queue(cards)`; the game
+  pauses on the card screen after the current tick. New card types are a `match` branch in
+  `LevelUps.pick()` (the only shared edit).
+- A new stat: append to `StatData.Stat`, `BASE`, `NAMES`, bump `COUNT`, and read it where it acts.
+
+## Add an enemy kind
+
+1. Sprite in `assets/sprites/` (feet at the bottom edge).
+2. One row in `EnemyData.KINDS` (append; the index is the kind id).
+3. Its spawns: rows in `SpawnData.STREAMS` and / or `SpawnData.WAVES`.
+4. Extra behaviour (ranged shots, charges, elite modifiers, the miniboss): a script
+   `extends EnemyBehavior` named in the row's `"behaviour"`. It gets `step(sim, dt)` once a tick
+   (loop over `sim.swarm` slots with `swarm.kind[i] == kind`), `on_spawn(sim, i)` and
+   `on_death(sim, i)`. Change movement through the swarm arrays (`speed[i]`, positions); hurt the
+   player with `sim.damage_player()`. Enemy projectiles need their own pool (not `Shots`, which is
+   the necromancer's side).
+
+Test: `-- --autotest --seconds=120` and read the `enemies:` line (killed/spawned per kind).
+
+## Add a map object (point of interest)
+
+1. `scripts/sim/<name>.gd`: `extends MapObject`; set `pos`, `radius`, `sprite`. Override
+   `step(sim, dt)` for walk-in objects (charge while `distance_to_player(sim) <= radius`),
+   `interact(sim)` for press-E objects, `prompt(sim)` for the HUD hint. Set `alive = false` when
+   used up.
+2. Put instances in `sim.objects` (append) from your placement code (map generation). The view
+   draws them as billboards by `sprite`; the HUD shows `prompt()` in range.
+3. Boss Gate: when the boss dies call `sim.clear_depth()` (ends the run as a clear). The Reckoning
+   at 0:00 is `scripts/sim/reckoning.gd` (a placeholder flood); replace the bodies of `start()` /
+   `step()`.
+
+## Add a HUD element
+
+A new `Control` script in `scripts/view/` with an `update(sim)` method; in `Hud._ready()` one
+`add_child()` line and in `Hud.update()` one call. Sizes and colours go in
+`scripts/data/ui_data.gd` (Jersey 10 at 19 / 28 / 38 / 57 px; gold / crimson / soul-teal / violet).
+The view only reads the Sim.
+
+## Do not edit (for content)
+
+- `scripts/sim/necro_motor.gd`, `scripts/data/movement_data.gd` (owner-accepted movement), and
+  `scripts/test/selfcheck.gd`.
+- The single paths in `sim.gd` (`damage_enemy`, `damage_player`, `collect`) and `RunStats`: call
+  them, do not fork them.
+- `Arsenal`, `GhostHost`, `Shots`, `Spawner`, `WorldSprites`: they find content through the data
+  rows. If one of them truly needs a hook, add it as a small, separate commit.
+
+## Autotest
+
+```
+godot --headless --fixed-fps 60 -- --autotest --seed=N [--seconds=S] [--weapons=a,b] [--tomes=a,b]
+```
+
+Runs the full 10:00 depth (or S seconds) with the bot. `--weapons` / `--tomes`: those are always on
+an offer while a slot is free, and the bot takes no other new weapon / tome. Add a summary line
+for every new system (between `summary begin` and `summary end`, deterministic).

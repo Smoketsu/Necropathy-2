@@ -1,12 +1,16 @@
 # Necropathy 2
 
 A 3D third-person horde survivor in Godot 4.3 (GDScript, GL Compatibility). The design is in
-[`docs/GDD.md`](docs/GDD.md). This repository currently holds **M0, the movement toy** (GDD §14):
-a grey-box world with ramps, the necromancer's momentum simulation, a ring of 10 Warrior ghosts,
-Shadow Bolt, fodder enemies and a bot. It answers two questions: are bunny-hopping and ramp slides
-fun, and does a ghost host that only strikes near you feel like an army?
+[`docs/GDD.md`](docs/GDD.md). **M0, the movement toy**, was accepted by the owner (Nov 30, 2026).
+This repository now holds the **M1 foundation** (GDD §14): one 10:00 depth on the grey-box map
+with the run loop (clock, death, results, restart), soul crystals and gold, levels and the
+level-up card screen with rarities, the weapon framework (Shadow Bolt and the Skeleton Warrior on
+it), twelve tomes through one run-stat path, three Covenant enemy kinds on a spawn timeline, the
+HUD and the bot. The rest of M1 (more weapons, map generation and points of interest, Sir Alaric,
+UI polish) plugs into it: see [`docs/m1/EXTENDING.md`](docs/m1/EXTENDING.md).
 
-![The bot mid-run in the Web build](docs/m0/web_bot_run.png)
+![The HUD in the Web build](docs/m1/hud.png)
+![The level-up card screen](docs/m1/level_up.png)
 
 ## Running
 
@@ -18,10 +22,12 @@ godot --headless --import                          # parse / import check: must 
 godot                                              # play (opens scenes/main.tscn)
 godot -- --bot                                     # watch the autotest bot play in the 3D view
 godot --headless -- --selfcheck                    # movement asserts; exit code 1 on any failure
-godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=180]
+godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b]
 ```
 
-Death resets the run (M0 has no menus).
+A run is one 10:00 depth. Death ends it with a results panel (time, level, kills, gold); Restart
+(or R) starts a new run on the next seed. At 0:00 the Reckoning floods the map (a placeholder until
+the boss work). No menus beyond that.
 
 ## Controls
 
@@ -33,6 +39,8 @@ Death resets the run (M0 has no menus).
 | Slide (gains speed downhill) | Ctrl or C | B |
 | Grave Step (dash, i-frames) | Shift | RB |
 | Dash-slide: keep Grave Step's speed | Hold slide as the dash ends (or press it within 0.1 s) | Hold B |
+| Interact (points of interest, later in M1) | E | X |
+| Pick a level-up card | Click it, or 1 / 2 / 3 (the mouse is freed while the cards show) | |
 
 Air strafing: in the air, hold A or D while turning the camera the same way; each hop can add up
 to 1 m/s. In a browser, Ctrl+W closes the tab, so slide with **C** there.
@@ -66,46 +74,93 @@ project.godot, export_presets.cfg   project settings (GL Compatibility, 60 Hz ti
 scenes/main.tscn                    one node running scripts/view/main.gd
 scripts/data/                       every tunable number, no logic
   movement_data.gd                  GDD §3 movement variables
-  host_data.gd                      GDD §4 ghost host and the Warrior
-  combat_data.gd                    Shadow Bolt, fodder, spawning, stuck check
+  run_data.gd                       depth clock, XP curve, slots, cards and rarity, pickups
+  stat_data.gd                      the twelve run stats: ids, base values, names
+  weapon_data.gd                    the weapon registry: one row per spell / summon class
+  tome_data.gd                      the tomes: one row each
+  enemy_data.gd                     the enemy kinds: one row each
+  spawn_data.gd                     the depth's spawn timeline, HP / damage growth, the placeholder Reckoning
+  host_data.gd                      GDD §4 ghost host: cap, ring shape
+  combat_data.gd                    enemy pool and contact, spawn ring, shot pool, stuck check
   world_data.gd                     hills and the six ramps
-  view_data.gd                      camera, sprite scale, colours, fog
+  view_data.gd, ui_data.gd          camera, sprite scale, colours, fog; HUD fonts, sizes, colours
 scripts/sim/                        the simulation (headless)
+  sim.gd                            one run: state, clock, damage_enemy() / damage_player() single paths, XP, tallies
+  run_stats.gd                      the one stat path: add() in, value() out
+  arsenal.gd                        weapons and tomes held; the one weapon dispatch
+  weapons/weapon.gd, spell.gd, summon_class.gd   weapon bases (levels, rarity gains; cast; ghost strikes / shots)
+  weapons/shadow_bolt.gd, skeleton_warrior.gd    the two M1 weapons so far
+  ghost_host.gd                     the Bone Ring for every class: posts, per-ghost state, ARMY_CAP
+  shots.gd                          every projectile on the necromancer's side (homing, pierce, burst)
+  enemy_swarm.gd                    enemies as arrays: kinds, seek, separation, recycling
+  spawner.gd, enemy_behavior.gd     the spawn timeline and scaling; the hook for per-kind behaviour
+  reckoning.gd                      what happens at 0:00 (placeholder)
+  pickups.gd                        soul crystals and gold: lie, fly in, collect
+  level_ups.gd                      card offers: draw, rarity, apply, queue
+  map_object.gd                     the base of points of interest (none placed yet)
   ground.gd                         height(x, z) / normal(x, z): the world as a pure function
   necro_motor.gd                    the necromancer's momentum simulation
-  player_input.gd                   one tick of intent (from the view or the bot)
-  enemy_swarm.gd                    fodder as arrays: spawn ring, seek, separation, recycling
   spatial_hash.gd                   grid on the ground plane, rebuilt every tick
-  ghost_host.gd                     ring posts and strike timers; ghosts have no position of their own
-  shadow_bolt.gd                    the homing auto-cast bolt
-  sim.gd                            owns all of it; damage_enemy() is the one damage path; run stats
-  bot.gd                            visits the ramps: hop-chains up (dash-sliding when far), slides down, jumps off
-scripts/test/autotest.gd            fixed-length headless run, summary lines, exit code
+  player_input.gd                   one tick of intent (from the view or the bot)
+  bot.gd                            farms crystals, hops to and slides the ramps, picks cards
+scripts/test/autotest.gd            full-depth headless run, summary lines, exit code
 scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
-scripts/view/main.gd                terrain mesh, orbit camera and its speed effects, MultiMesh billboards, HUD
+scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
+scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use
+scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer
+scripts/view/card_screen.gd         the level-up cards
+scripts/view/results_panel.gd       the end-of-run panel
 scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per sprite), decoration only
 scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
-shaders/                            upright billboard, additive soul-teal ghost and terrain (checker + fine detail) shaders
-assets/sprites/                     N1 sprites: necromancer, Warrior, Covenant recruit, Shadow Bolt; clutter/ grass, bones, graves
+shaders/                            upright billboard, additive soul-teal ghost and terrain shaders
+assets/sprites/, assets/icons/      N1 sprites (necromancer, Warrior, recruit, footman, purifier, bolt, crystal) and icons
+assets/fonts/                       Jersey 10 (OFL, licence beside it)
 ```
+
+### The run (M1)
+
+- **Clock:** 10:00 (`DEPTH_TIME`). At 0:00 the Reckoning starts (`reckoning.gd`, a placeholder
+  flood). `Sim.clear_depth()` ends the run as a clear (the boss work calls it).
+- **XP:** each kill drops a soul crystal (and sometimes gold); inside the Pickup Radius (3 m) they
+  fly to the necromancer. Level `L` → `L+1` needs `4 + 3(L-1) + 0.15(L-1)²` XP.
+- **Cards:** 3 per level-up, from a new weapon (slot free), a new tome (slot free) and +1 level of
+  anything held; a new tome and every +1 roll a rarity (70 / 22 / 7 / 1 %, Luck raises the rare
+  ones) that multiplies the gain ×1 / 1.5 / 2 / 3. The sim pauses; level-ups queue.
+- **Weapons:** 4 slots, levels 1-8; the run starts with Shadow Bolt, the Skeleton Warrior is a card.
+  Ghost classes share the Bone Ring (melee on it, ranged and support inside and above), up to 40.
+- **Tomes:** 4 slots, 5 levels, all twelve GDD §6 lines. Every modifier goes through `RunStats`:
+  `(base + flat) × (1 + pct) × mult`. Move Speed multiplies `RUN_SPEED` only.
+- **Enemies:** Covenant Recruit, Crimson Footman (slow, tough), Purifier (fast, fragile) on a
+  timeline of streams and waves; HP grows 15% and contact damage 8% per minute.
 
 ## The autotest
 
-`--autotest` runs the bot for 180 s of game time (no view, as fast as the machine allows) and
-prints a summary between `summary begin` and `summary end`. The same seed prints the same summary;
-the `perf` line after it is wall time and varies. Exit code 0 means no NaN position and no stuck
-unit (an enemy far from the necromancer that walked under 1 m in 3 s, or the necromancer itself
-standing still).
+`--autotest` runs the bot through the full 10:00 depth (no view, as fast as the machine allows,
+~60-70 s wall time) or `--seconds=S`, and prints a summary between `summary begin` and `summary
+end`. The same seed and options print the same summary; the `perf` line after it is wall time and
+varies. Exit code 0 means no NaN position and no stuck unit (an enemy far from the necromancer that
+walked under 1 m in 3 s, or the necromancer itself moving under 1 m of path in 3 s). The run ends
+early if the necromancer dies.
+
+`--weapons=a,b` / `--tomes=a,b`: those are always on an offer while a slot is free, and the bot
+takes no other new weapon or tome (for testing new content).
 
 ```
-summary begin seed=1 seconds=180 ticks=10800
-speed: top=… avg=…                       horizontal m/s (Grave Step's fixed dash speed excluded; a dash-slide's carried speed counts)
-hops: chained=… best_chain=… grave_steps=… ramps_slid=…
-grave_step_slide: carries=… peak=… last_after_2s=…   dash-slides, top speed in the 3 s after one, speed 2 s after the latest
-kills: ghosts=… shadow_bolt=… total=… ghost_strikes=… bolts_cast=…
-player: damage_taken=… deaths=… hp_end=… pos=(…)
-enemies: peak_alive=… alive_end=…
+summary begin seed=… seconds=600 ticks=… weapons=… tomes=…
+run: result=survived|dead|cleared time=… clock_left=… reckoning=…
+level: level=… first_level_up=… xp=…/… offers=… picks_by_rarity=[common, rare, epic, legendary]
+weapons: <id> Lv… dmg=… kills=… | …              damage dealt and kills per weapon
+tomes: <id> Lv… | …
+stats: <stat>=… …                                 every run stat that is not at its base
+host: ghosts=… attacks=… ring_radius=…
+shots: fired=…
+pickups: crystals=… xp=… gold=… gold_held=… lying=…
+enemies: spawned=… killed=… peak_alive=… alive_end=… killed/spawned: <kind> k/s, …
+player: hp_end=…/max damage_taken=… deaths=… pos=(…)
+speed: top=… avg=…                               horizontal m/s (Grave Step's fixed dash speed excluded)
+hops: chained=… best_chain=… grave_steps=… ramps_slid=… bot_farm=…
+grave_step_slide: carries=… peak=… last_after_2s=…
 health: stuck_units=… nan_ticks=…
 summary end
 ```
@@ -118,14 +173,21 @@ godot --headless --export-release "Web" build/web/index.html   # needs the 4.3 w
 cd build/web && python3 -m http.server 8765                      # then open http://localhost:8765/?bot
 ```
 
-`?bot` in the URL lets the bot play. `build/` is git-ignored; nothing is published.
+`?bot` in the URL lets the bot play (it picks its own cards). `build/` is git-ignored; the playable
+build is published by copying the exported `index.*` files to the `gh-pages` branch.
 
-## Known limitations (M0)
+## Known limitations (M1 foundation)
 
+- No map generation, points of interest, elites, miniboss or boss yet (other M1 work); the
+  Reckoning is a placeholder flood; no evolutions (M2).
+- The bot farms crystals more than it rides the ramps once the map is littered with them, so its
+  movement numbers are lower than in M0; it survives the 10:00 in about half the seeds.
+- Headless runs of the 3D view (`--bot` without a window) print a dummy-renderer
+  `mesh_get_surface_count` error; the autotest and the real renderer do not.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The ramps (14-20 m high) top a dash-slide out near 42 m/s; the 55-60 m/s lines the GDD's speed
   curve allows need taller or chained ramps.
 - Running ignores slope steepness, so the steep backs of the ramps can be run straight up.
-- No level-ups, XP, menus, audio, saves or map generation (out of scope for M0).
+- No menus, audio or saves.
 - The clutter is built once for the whole 300 m map at startup (~8,000 quads); a bigger map would
   want it built per chunk around the player.
