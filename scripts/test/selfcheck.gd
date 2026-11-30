@@ -9,6 +9,8 @@
 ##   6. Overspeed decays toward SOFT_SPEED_CAP and stays above it.
 ##   7. Air strafing into a camera turn gains speed, at most AIR_STRAFE_GAIN per hop.
 ##   8. Grave Step covers GRAVE_STEP_DISTANCE and gives i-frames.
+##   9. A Grave Step ending into a slide (held, or pressed within the grace window) keeps
+##      the dash's speed, which then only decays; without slide the old speed comes back.
 class_name SelfCheck
 extends RefCounted
 
@@ -27,6 +29,7 @@ static func run() -> int:
 	_overspeed_decays()
 	_air_strafe_gains()
 	_grave_step()
+	_grave_step_slide()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -152,3 +155,34 @@ static func _grave_step() -> void:
 	var dist: float = Vector2(m.pos.x, m.pos.z).length()
 	_check(inv and dist > M.GRAVE_STEP_DISTANCE - 0.01 and dist < M.GRAVE_STEP_DISTANCE + 0.5,
 		"Grave Step covers %.2f m (GRAVE_STEP_DISTANCE %.1f) with i-frames" % [dist, M.GRAVE_STEP_DISTANCE])
+
+
+static func _grave_step_slide() -> void:
+	var carried: float = M.GRAVE_STEP_SLIDE_CARRY * M.GRAVE_STEP_DISTANCE / M.GRAVE_STEP_TIME
+	var dash_ticks: int = int(ceil(M.GRAVE_STEP_TIME / M.TICK - 1e-4))
+	var grace_ticks: int = int(M.GRAVE_STEP_SLIDE_GRACE / M.TICK) - 1
+	var ends: PackedFloat32Array = PackedFloat32Array()
+	var ok: bool = true
+	# Variant 0: slide held through the dash; 1: slide pressed late in the grace window; 2: no slide.
+	for variant in 3:
+		var m := _flat_motor(M.RUN_SPEED)
+		var inp := _forward()
+		inp.step_pressed = true
+		inp.slide_held = variant == 0
+		for i in dash_ticks:
+			m.step(inp)
+			inp.step_pressed = false
+		for i in grace_ticks:
+			m.step(inp)
+		inp.slide_held = variant != 2
+		m.step(inp)
+		ends.append(m.speed())
+		var prev: float = m.speed()
+		for i in 120:
+			m.step(inp)
+			ok = ok and (variant == 2 or m.speed() < prev)
+			prev = m.speed()
+		if variant < 2:
+			ok = ok and m.sliding and m.carries == 1 and ends[variant] > carried * 0.9 and ends[variant] <= carried + 1e-3 and prev < carried * 0.5
+	ok = ok and absf(ends[2] - M.RUN_SPEED) < 0.5
+	_check(ok, "Grave Step into a slide keeps the dash speed, then decays (held %.2f, late %.2f, no slide %.2f m/s; carry %.1f m/s)" % [ends[0], ends[1], ends[2], carried])

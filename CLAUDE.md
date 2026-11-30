@@ -55,7 +55,11 @@ The machine usually has 4 cores: run at most 4 Godot processes at once.
 ## Design pillars to preserve (GDD §1, §15.0)
 
 - **Speed comes out of the physics** (owner decision): bunny-hops and ramp slides emerge from
-  `NecroMotor`, never from scripted boosts.
+  `NecroMotor`, never from scripted boosts. A Grave Step ending into a slide keeps the dash's own
+  velocity (owner decision Nov 30, 2026); that is conservation, not a boost.
+- **Speed effects are view-only** (FOV, camera, streaks, ground detail, clutter in `scripts/view/`,
+  numbers in `view_data.gd`): they must never change a seed's autotest summary. No shader may read
+  the screen (it crashed phone browsers in N1).
 - **Ghosts track with the player**: a ghost is a post offset and a timer, not a body. Ghosts cannot
   be hurt and block nothing; range is measured from the necromancer. The follow lag is view-only.
 - **Enemies always advance** on the player.

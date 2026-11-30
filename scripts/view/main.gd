@@ -1,8 +1,10 @@
 ## Main: the entry point. With `-- --autotest [--seed=N] [--seconds=S]` or
 ## `-- --selfcheck` it runs that headless and quits with its exit code. With
 ## `-- --bot` (or `?bot` on the Web) the bot plays in the 3D view. Otherwise
-## it builds the 3D view of the M0 toy: the terrain mesh from Ground, the orbit
-## camera, the billboards (MultiMesh per sprite sheet) and the HUD, and steps the
+## it builds the 3D view of the M0 toy: the terrain mesh from Ground, the hashed
+## clutter, the orbit camera with its speed effects (FOV, pull-back, lag, roll,
+## landing dip, edge streaks), the billboards (MultiMesh per sprite sheet) and the
+## HUD, and steps the
 ## Sim at the fixed 60 Hz physics tick. The view only reads the Sim and hands it
 ## one PlayerInput per tick (GDD §13: simulation separate from view).
 extends Node3D
@@ -25,6 +27,22 @@ var ring_pos: Vector3 = Vector3.ZERO
 var ring_facing: Vector2 = Vector2(0.0, -1.0)
 ## Last mirror sign of the necromancer sprite (+1 or -1).
 var player_flip: float = 1.0
+## Camera look-at point, trailing the real one by CAM_FOLLOW_LAG (view only), m.
+var cam_pivot: Vector3 = Vector3.ZERO
+## Smoothed speed-effect strength, 0..1 (from horizontal speed between SPEED_FX_START and SPEED_FX_FULL).
+var speed_fx: float = 0.0
+## Smoothed streak strength, 0..1.
+var streak_fx: float = 0.0
+## Smoothed Grave Step kick, 0..1 (1 while dashing).
+var step_fx: float = 0.0
+## Current camera roll, rad.
+var roll: float = 0.0
+## Current landing dip of the camera, m (decays to 0).
+var dip: float = 0.0
+## The necromancer was in the air on the previous frame (for the landing dip).
+var was_airborne: bool = false
+## Vertical speed seen on the previous frame, m/s (the fall speed at landing).
+var prev_vy: float = 0.0
 
 ## The orbit camera.
 var cam: Camera3D
@@ -38,6 +56,8 @@ var mm_enemies: MultiMesh
 var mm_bolts: MultiMesh
 ## The HUD text.
 var hud: Label
+## The edge speed streaks.
+var streaks: SpeedStreaks
 
 
 func _ready() -> void:
@@ -61,6 +81,7 @@ func _ready() -> void:
 	if args.has("--bot") or web_bot:
 		bot = Bot.new()
 	ring_pos = sim.motor.pos
+	cam_pivot = sim.motor.pos
 	_build_world()
 	_build_sprites()
 	_build_hud()
@@ -103,14 +124,8 @@ func _process(delta: float) -> void:
 	if sim == null:
 		return
 	var m: NecroMotor = sim.motor
-	# Camera: orbit behind the necromancer, kept above the ground.
-	var pivot: Vector3 = m.pos + Vector3(0.0, V.CAM_PIVOT_HEIGHT, 0.0)
-	var back := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch))
-	var cp: Vector3 = pivot + back * V.CAM_DISTANCE
-	cp.y = maxf(cp.y, sim.ground.height(cp.x, cp.z) + V.CAM_GROUND_CLEARANCE)
-	cam.global_position = cp
-	cam.look_at(pivot, Vector3.UP)
 	var cam_right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	_camera(m, cam_right, delta)
 
 	# Necromancer, mirrored by its screen-space motion.
 	var side: float = m.vel.dot(cam_right)
@@ -155,7 +170,49 @@ func _process(delta: float) -> void:
 	hud.text = "%.1f m/s   HP %d   Kills %d (ghosts %d, bolt %d)   Hop chain %d   Grave Step %s   Deaths %d\n%s" % [
 		m.speed(), int(ceil(sim.hp)), sim.kills_ghost + sim.kills_bolt, sim.kills_ghost, sim.kills_bolt, m.chain,
 		"ready" if m.step_cooldown <= 0.0 else "%.1fs" % m.step_cooldown, sim.deaths,
-		"WASD move · mouse look (click to capture, Esc frees) · Space jump, hold to bunny-hop\nCtrl or C slide (gains speed downhill) · Shift Grave Step · in the air, strafe while turning to gain speed"]
+		"WASD move · mouse look (click to capture, Esc frees) · Space jump, hold to bunny-hop · in the air, strafe while turning to gain speed\nCtrl or C slide (gains speed downhill) · Shift Grave Step; hold slide as it ends to keep its speed, then jump to carry it into a hop chain"]
+
+
+## Orbit camera behind the necromancer with the speed effects (all view only):
+## FOV widening and pull-back with speed, a follow lag, a Grave Step kick, a roll
+## when moving across the view, a dip on hard landings, and the edge streaks.
+func _camera(m: NecroMotor, cam_right: Vector3, delta: float) -> void:
+	var spd: float = m.speed()
+	var k_fx: float = 1.0 - exp(-delta / V.SPEED_FX_SMOOTH)
+	speed_fx = lerpf(speed_fx, clampf((spd - V.SPEED_FX_START) / (V.SPEED_FX_FULL - V.SPEED_FX_START), 0.0, 1.0), k_fx)
+	streak_fx = lerpf(streak_fx, clampf((spd - V.STREAK_START) / (V.SPEED_FX_FULL - V.STREAK_START), 0.0, 1.0), k_fx)
+	step_fx = lerpf(step_fx, 1.0 if m.step_left > 0.0 else 0.0, 1.0 - exp(-delta / (V.SPEED_FX_SMOOTH * 0.5)))
+
+	# Landing dip: only hard falls (a ramp jump), never ordinary hops.
+	if was_airborne and m.on_ground:
+		dip = maxf(dip, clampf((-prev_vy - V.LAND_DIP_MIN_FALL) * V.LAND_DIP_PER_MPS, 0.0, V.LAND_DIP_MAX))
+	was_airborne = not m.on_ground
+	prev_vy = m.vel.y
+	dip *= exp(-delta / V.LAND_DIP_RECOVER)
+
+	var target: Vector3 = m.pos + Vector3(0.0, V.CAM_PIVOT_HEIGHT - dip, 0.0)
+	cam_pivot = cam_pivot.lerp(target, 1.0 - exp(-delta / V.CAM_FOLLOW_LAG))
+	if cam_pivot.distance_to(target) > 30.0:
+		cam_pivot = target  # a run reset teleports
+	var back := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch))
+	var cp: Vector3 = cam_pivot + back * (V.CAM_DISTANCE + V.CAM_PULLBACK * speed_fx)
+	cp.y = maxf(cp.y, sim.ground.height(cp.x, cp.z) + V.CAM_GROUND_CLEARANCE)
+	cam.global_position = cp
+	cam.look_at(cam_pivot, Vector3.UP)
+	var side: float = clampf(m.vel.dot(cam_right) / V.CAM_ROLL_REF, -1.0, 1.0)
+	roll = lerpf(roll, -side * V.CAM_ROLL_MAX, 1.0 - exp(-delta / V.CAM_ROLL_SMOOTH))
+	cam.rotate_object_local(Vector3(0.0, 0.0, 1.0), roll)
+	cam.fov = lerpf(V.CAM_FOV, V.CAM_FOV_FAST, speed_fx) + V.CAM_FOV_STEP_KICK * step_fx
+
+	# Streaks fly out from where the motion is heading on screen (screen centre if behind).
+	var size: Vector2 = get_viewport().get_visible_rect().size
+	var aim: Vector3 = m.pos + Vector3(m.vel.x, 0.0, m.vel.z).normalized() * V.STREAK_AIM_DISTANCE + Vector3(0.0, V.CAM_PIVOT_HEIGHT, 0.0)
+	var focus: Vector2 = size * 0.5
+	if spd > 0.5 and not cam.is_position_behind(aim):
+		focus = focus.lerp(cam.unproject_position(aim).clamp(Vector2.ZERO, size), 0.6)
+	streaks.focus = streaks.focus.lerp(focus, k_fx) if streaks.strength > 0.01 else focus
+	streaks.strength = maxf(streak_fx, step_fx)
+	streaks.advance(delta)
 
 
 func _place(mmesh: MultiMesh, i: int, p: Vector3, flip: float) -> void:
@@ -191,7 +248,6 @@ func _build_world() -> void:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
-	var uvs := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var g: Ground = sim.ground
 	for zi in n + 1:
@@ -204,7 +260,6 @@ func _build_world() -> void:
 			for r: Dictionary in WorldData.RAMPS:
 				ramp_h += Ground._ramp(r, x, z)
 			colors.append(V.GROUND_COLOR.lerp(V.RAMP_COLOR, clampf(ramp_h / 2.0, 0.0, 1.0)))
-			uvs.append(Vector2(x, z) / V.CHECKER_SIZE)
 	for zi in n:
 		for xi in n:
 			var a: int = zi * (n + 1) + xi
@@ -214,23 +269,22 @@ func _build_world() -> void:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var img := Image.create(2, 2, false, Image.FORMAT_RGB8)
-	img.set_pixel(0, 0, Color(1, 1, 1))
-	img.set_pixel(1, 1, Color(1, 1, 1))
-	img.set_pixel(1, 0, Color(0.86, 0.86, 0.86))
-	img.set_pixel(0, 1, Color(0.86, 0.86, 0.86))
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = ImageTexture.create_from_image(img)
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/terrain.gdshader")
+	mat.set_shader_parameter("checker_size", V.CHECKER_SIZE)
+	mat.set_shader_parameter("checker_dark", V.CHECKER_DARK)
+	mat.set_shader_parameter("fine_size", V.FINE_SIZE)
+	mat.set_shader_parameter("fine_contrast", V.FINE_CONTRAST)
+	mat.set_shader_parameter("fine_fade_near", V.FINE_FADE_NEAR)
+	mat.set_shader_parameter("fine_fade_far", V.FINE_FADE_FAR)
 	var terrain := MeshInstance3D.new()
 	terrain.mesh = mesh
 	terrain.material_override = mat
 	add_child(terrain)
+	Clutter.build(self, g, load("res://shaders/billboard.gdshader"))
 
 
 func _build_sprites() -> void:
@@ -275,3 +329,6 @@ func _build_hud() -> void:
 	hud.add_theme_color_override("font_outline_color", Color.BLACK)
 	hud.add_theme_constant_override("outline_size", 6)
 	layer.add_child(hud)
+	streaks = SpeedStreaks.new()
+	layer.add_child(streaks)
+	layer.move_child(streaks, 0)  # under the HUD text

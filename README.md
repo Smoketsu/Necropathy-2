@@ -32,9 +32,27 @@ Death resets the run (M0 has no menus).
 | Jump; hold to bunny-hop | Space | A |
 | Slide (gains speed downhill) | Ctrl or C | B |
 | Grave Step (dash, i-frames) | Shift | RB |
+| Dash-slide: keep Grave Step's speed | Hold slide as the dash ends (or press it within 0.1 s) | Hold B |
 
 Air strafing: in the air, hold A or D while turning the camera the same way; each hop can add up
 to 1 m/s. In a browser, Ctrl+W closes the tab, so slide with **C** there.
+
+**Dash-slide** (GDD §3): a Grave Step that ends into a slide keeps the dash's 40 m/s as the slide's
+start; the soft cap bleeds it to ~22 m/s after 1 s and ~16.6 after 2 s, and a jump carries it into
+a hop chain that holds ~16 m/s. Without slide the dash ends at your earlier speed.
+
+## Sense of speed (view only)
+
+Driven by the necromancer's horizontal speed, numbers in `view_data.gd`, none of it touches the
+simulation: the field of view widens (70° → 86°, +8° during a Grave Step), the camera falls back
+1.2 m and trails a little, rolls up to ~3° when moving across the view and dips on hard landings;
+wind streaks fly out from the motion's vanishing point above 11 m/s (additive 2D lines, no
+screen-reading shader); the ground gets a fine 0.5 m hashed pattern near the camera; and ~8,000
+billboard grass tufts, bones, gravestones and dead trees (N1 sprites) are scattered by a pure hash
+of their 2 m cell, decoration only. Before (12 m/s) and after (28 m/s, just after a dash-slide):
+
+![Before](docs/m0/speed_before.png)
+![After](docs/m0/speed_after.png)
 
 ## How it works
 
@@ -59,13 +77,15 @@ scripts/sim/                        the simulation (headless)
   ghost_host.gd                     ring posts and strike timers; ghosts have no position of their own
   shadow_bolt.gd                    the homing auto-cast bolt
   sim.gd                            owns all of it; damage_enemy() is the one damage path; run stats
-  bot.gd                            visits the ramps: hop-chains up, slides down, jumps off
+  bot.gd                            visits the ramps: hop-chains up (dash-sliding when far), slides down, jumps off
 scripts/test/autotest.gd            fixed-length headless run, summary lines, exit code
 scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
-scripts/view/main.gd                terrain mesh, orbit camera, MultiMesh billboards, HUD
+scripts/view/main.gd                terrain mesh, orbit camera and its speed effects, MultiMesh billboards, HUD
+scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per sprite), decoration only
+scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
-shaders/                            upright billboard and additive soul-teal ghost shaders
-assets/sprites/                     N1 sprites: necromancer, Warrior, Covenant recruit, Shadow Bolt
+shaders/                            upright billboard, additive soul-teal ghost and terrain (checker + fine detail) shaders
+assets/sprites/                     N1 sprites: necromancer, Warrior, Covenant recruit, Shadow Bolt; clutter/ grass, bones, graves
 ```
 
 ## The autotest
@@ -78,8 +98,9 @@ standing still).
 
 ```
 summary begin seed=1 seconds=180 ticks=10800
-speed: top=… avg=…                       horizontal m/s (Grave Step's fixed dash speed excluded)
+speed: top=… avg=…                       horizontal m/s (Grave Step's fixed dash speed excluded; a dash-slide's carried speed counts)
 hops: chained=… best_chain=… grave_steps=… ramps_slid=…
+grave_step_slide: carries=… peak=… last_after_2s=…   dash-slides, top speed in the 3 s after one, speed 2 s after the latest
 kills: ghosts=… shadow_bolt=… total=… ghost_strikes=… bolts_cast=…
 player: damage_taken=… deaths=… hp_end=… pos=(…)
 enemies: peak_alive=… alive_end=…
@@ -102,3 +123,5 @@ cd build/web && python3 -m http.server 8765                      # then open htt
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - Running ignores slope steepness, so the steep backs of the ramps can be run straight up.
 - No level-ups, XP, menus, audio, saves or map generation (out of scope for M0).
+- The clutter is built once for the whole 300 m map at startup (~8,000 quads); a bigger map would
+  want it built per chunk around the player.

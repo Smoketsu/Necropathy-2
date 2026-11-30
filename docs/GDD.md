@@ -125,6 +125,12 @@ machine and stays deterministic (section 13).
   (`AIR_STRAFE_GAIN`), so a clean hop chain slowly accelerates past running speed.
 - **Slide** has low friction. On a downslope it adds speed; on flat ground it slowly loses it. A
   slide into a jump carries the slide speed into the air.
+- **Grave Step into a slide** (owner decision, section 15.0): holding slide as the dash ends, or
+  pressing it within `GRAVE_STEP_SLIDE_GRACE` after, keeps the dash's velocity
+  (`GRAVE_STEP_SLIDE_CARRY` of it) as the slide's starting speed; slide friction, the slope pull
+  and the soft cap's decay take over from there, and a jump carries it into a hop chain. Without
+  slide the dash ends at the old speed. On flat ground: 40 m/s at the dash's end, ~22 after 1 s,
+  ~16.6 after 2 s, then the slide's slow loss; hopping from it holds ~16 (the soft cap).
 - **Speed is capped softly**, not hard: above the soft cap, extra speed decays over time instead
   of being clipped, so slope tricks pay off for a few seconds.
 - **No fall damage.** Height is always good for the player.
@@ -151,6 +157,8 @@ machine and stays deterministic (section 13).
 | `GRAVE_STEP_DISTANCE` | 6 | m | Length of the Grave Step dash. |
 | `GRAVE_STEP_IFRAMES` | 0.2 | s | Invulnerable time during the dash (N1 value). |
 | `GRAVE_STEP_COOLDOWN` | 5 | s | Time between dashes (N1 value). |
+| `GRAVE_STEP_SLIDE_CARRY` | 1.0 | × dash speed | Share of the dash's 40 m/s a slide keeps when the dash ends into it (section 15.0). |
+| `GRAVE_STEP_SLIDE_GRACE` | 0.1 | s | Slide pressed this long after the dash still takes its speed. |
 | `PICKUP_RADIUS` | 3.0 | m | Distance at which crystals and gold fly to the player, before tomes. |
 | `PLAYER_MAX_HP` | 100 | HP | Starting health of the default character. |
 
@@ -492,6 +500,7 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 | Nov 29, 2026 | **Ghosts cannot be hurt.** Only the necromancer has health; the Mender heals the necromancer and the Warder folds into it. | Owner answer. |
 | Nov 29, 2026 | **The shape list in section 5 is approved** (the 30 kept weapons, the groupings, the four shapes left out). | Owner answer. |
 | Nov 29, 2026 | **Summons are ghosts that track with the player**, not physical bodies, so they keep up no matter what (section 4). | Owner answer. |
+| Nov 30, 2026 | **Grave Step momentum carries into a slide**: a dash that ends with slide held (or pressed within 0.1 s) keeps its velocity (`GRAVE_STEP_SLIDE_CARRY` = 1.0, full) as the slide's start; the existing friction, slope pull and soft-cap decay bleed it off, so it is a speed technique, not an exploit (one dash-slide on flat: 40 → 16.6 m/s in 2 s; used every 5 s cooldown with hops: peaks ~31 m/s at 0.5 s, ~16 between). Plus view-only speed effects (FOV, pull-back, streaks, near-ground detail, clutter). | Owner request ("the momentum from grave step should be conserved when trying to slide. I need a greater sense of speed here"). |
 | Nov 29, 2026 | **Slide friction is a constant deceleration** (1.5 m/s²), not a share of speed (0.6 1/s): a proportional drag capped a 17° slide near 9 m/s, barely above `RUN_SPEED`; now slopes build speed up to the soft cap and a flat slide from 10 m/s lasts about 4 s. | M0 prototype tuning. |
 
 ### 15.1 Open Questions for the owner

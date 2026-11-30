@@ -21,6 +21,7 @@ static func run(seed_value: int, seconds: float) -> int:
 	print("summary begin seed=%d seconds=%.0f ticks=%d" % [seed_value, seconds, sim.ticks])
 	print("speed: top=%.2f m/s avg=%.2f m/s" % [sim.top_speed, sim.avg_speed()])
 	print("hops: chained=%d best_chain=%d grave_steps=%d ramps_slid=%d" % [sim.hops_chained(), sim.chain_best, sim.grave_steps(), bot.ramps_done])
+	print("grave_step_slide: carries=%d peak=%.2f m/s last_after_2s=%.2f m/s" % [sim.grave_step_slides(), sim.carry_top, sim.carry_2s])
 	print("kills: ghosts=%d shadow_bolt=%d total=%d ghost_strikes=%d bolts_cast=%d" % [sim.kills_ghost, sim.kills_bolt, sim.kills_ghost + sim.kills_bolt, sim.ghost_strikes, sim.bolts_cast])
 	print("player: damage_taken=%.1f deaths=%d hp_end=%.1f pos=(%.2f, %.2f, %.2f)" % [sim.damage_taken, sim.deaths, sim.hp, sim.motor.pos.x, sim.motor.pos.y, sim.motor.pos.z])
 	print("enemies: peak_alive=%d alive_end=%d" % [sim.peak_alive, sim.swarm.count])

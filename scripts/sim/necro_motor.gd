@@ -13,7 +13,11 @@
 ##   - Landing: the velocity's into-ground part is removed, so landing on a downslope
 ##     turns the fall into forward speed. No fall damage.
 ##   - Soft cap: horizontal speed above SOFT_SPEED_CAP decays by OVERSPEED_DECAY.
-##   - Grave Step: a short fixed-speed dash with i-frames, on a cooldown.
+##   - Grave Step: a short fixed-speed dash with i-frames, on a cooldown. When it ends
+##     the earlier speed comes back, unless slide is held at that moment or pressed
+##     within GRAVE_STEP_SLIDE_GRACE after it: then the dash's own velocity (times
+##     GRAVE_STEP_SLIDE_CARRY) is kept as the slide's start, and from there only the
+##     usual slide friction, slope pull and soft-cap decay act on it.
 class_name NecroMotor
 extends RefCounted
 
@@ -45,6 +49,10 @@ var step_left: float = 0.0
 var step_dir: Vector2 = Vector2.ZERO
 ## Horizontal speed before the current Grave Step, m/s (restored after it).
 var step_speed: float = 0.0
+## Seconds after a Grave Step in which pressing slide still keeps the dash's speed (0 = none).
+var carry_left: float = 0.0
+## Grave Steps whose speed was carried into a slide this run.
+var carries: int = 0
 ## Seconds of invulnerability left (Grave Step).
 var iframes: float = 0.0
 ## Unit facing on the ground plane (x, z): the last direction of real motion.
@@ -101,8 +109,13 @@ func step(inp: PlayerInput, dt: float = M.TICK) -> void:
 	if inp.step_pressed and step_cooldown <= 0.0 and step_left <= 0.0:
 		_start_step(wish_dir)
 	if step_left > 0.0:
-		_dash(dt)
+		_dash(inp, dt)
 		return
+	if carry_left > 0.0:
+		if inp.slide_held:
+			_carry()
+		else:
+			carry_left = maxf(0.0, carry_left - dt)
 
 	if on_ground:
 		if want_jump:
@@ -243,9 +256,10 @@ func _start_step(wish_dir: Vector2) -> void:
 	steps_used += 1
 
 
-## One tick of the Grave Step: fixed speed along step_dir, no gravity; the old
-## horizontal speed comes back along the dash direction when it ends.
-func _dash(dt: float) -> void:
+## One tick of the Grave Step: fixed speed along step_dir, no gravity. When it ends,
+## a held slide keeps the dash's speed (_carry); otherwise the old horizontal speed
+## comes back along the dash direction and the slide grace window opens.
+func _dash(inp: PlayerInput, dt: float) -> void:
 	var t: float = minf(dt, step_left)
 	step_left -= t
 	var v: Vector2 = step_dir * (M.GRAVE_STEP_DISTANCE / M.GRAVE_STEP_TIME)
@@ -256,10 +270,24 @@ func _dash(dt: float) -> void:
 	if on_ground or pos.y < gy:
 		pos.y = gy
 	vel = Vector3(v.x, 0.0, v.y)
-	if step_left <= 0.0:
-		var keep: Vector2 = step_dir * step_speed
-		vel = Vector3(keep.x, 0.0, keep.y)
 	facing = step_dir
+	if step_left <= 0.0:
+		if inp.slide_held:
+			_carry()
+		else:
+			var keep: Vector2 = step_dir * step_speed
+			vel = Vector3(keep.x, 0.0, keep.y)
+			carry_left = M.GRAVE_STEP_SLIDE_GRACE
+
+
+## Keeps the dash's speed (its share GRAVE_STEP_SLIDE_CARRY, never less than the speed
+## before the dash) along the dash direction as the start of a slide.
+func _carry() -> void:
+	var s: float = maxf(step_speed, M.GRAVE_STEP_SLIDE_CARRY * M.GRAVE_STEP_DISTANCE / M.GRAVE_STEP_TIME)
+	vel.x = step_dir.x * s
+	vel.z = step_dir.y * s
+	carry_left = 0.0
+	carries += 1
 
 
 func _clamp_to_world() -> void:

@@ -65,6 +65,14 @@ var hops_done: int = 0
 var chain_best: int = 0
 ## Grave Steps over all previous lives (add motor.steps_used for the total).
 var steps_done: int = 0
+## Grave Step slides (dash speed carried into a slide) over all previous lives (add motor.carries).
+var carries_done: int = 0
+## Fastest horizontal speed seen in the 3 s after a Grave Step slide began, m/s (the carry peak).
+var carry_top: float = 0.0
+## Horizontal speed 2 s after the latest Grave Step slide, m/s (how much the decay left; -1 = none yet).
+var carry_2s: float = -1.0
+## Seconds since the latest Grave Step slide began (counts up; large = none recent).
+var carry_age: float = 1e9
 
 
 func _init(seed_value: int) -> void:
@@ -79,6 +87,7 @@ func _new_life() -> void:
 	if motor != null:
 		hops_done += motor.hops_total
 		steps_done += motor.steps_used
+		carries_done += motor.carries
 	motor = NecroMotor.new(ground, Vector3(WorldData.START.x, 0.0, WorldData.START.y))
 	player_check = motor.pos
 	hp = MovementData.PLAYER_MAX_HP
@@ -95,7 +104,10 @@ func step(inp: PlayerInput) -> void:
 	var dt: float = MovementData.TICK
 	ticks += 1
 	t += dt
+	var carries_before: int = motor.carries
 	motor.step(inp, dt)
+	if motor.carries != carries_before:
+		carry_age = 0.0
 	swarm.step(motor.pos, t, dt, ground, rng)
 	host.step(self, dt)
 	bolts.step(self, dt)
@@ -105,6 +117,11 @@ func step(inp: PlayerInput) -> void:
 	if motor.step_left <= 0.0:
 		top_speed = maxf(top_speed, s)
 	speed_sum += s
+	if carry_age < 3.0:
+		carry_top = maxf(carry_top, s)
+		if carry_age < 2.0 and carry_age + dt >= 2.0:
+			carry_2s = s
+	carry_age += dt
 	peak_alive = maxi(peak_alive, swarm.count)
 	chain_best = maxi(chain_best, motor.chain_best)
 	if not (motor.pos.is_finite() and motor.vel.is_finite()):
@@ -139,6 +156,11 @@ func hops_chained() -> int:
 ## Grave Steps this run so far, including the current life.
 func grave_steps() -> int:
 	return steps_done + motor.steps_used
+
+
+## Grave Step slides this run so far, including the current life.
+func grave_step_slides() -> int:
+	return carries_done + motor.carries
 
 
 ## Average horizontal speed so far, m/s.

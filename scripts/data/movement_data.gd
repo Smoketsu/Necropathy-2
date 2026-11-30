@@ -56,6 +56,12 @@ const GRAVE_STEP_TIME: float = 0.15  # TUNING (not in GDD), N1's DASH_DURATION
 const GRAVE_STEP_IFRAMES: float = 0.2  # GDD §3
 ## Time between dashes, s.
 const GRAVE_STEP_COOLDOWN: float = 5.0  # GDD §3
+## Share of the dash's speed (40 m/s) a slide keeps when the Grave Step ends into it, × (0..1;
+## 0 = the dash ends as if there were no slide, 1 = full conservation). Owner decision Nov 30, 2026.
+const GRAVE_STEP_SLIDE_CARRY: float = 1.0  # GDD §3
+## Slide pressed this long after a Grave Step ends still takes the dash's speed, s
+## (held through the dash's end always does; 0.1 s = 6 ticks).
+const GRAVE_STEP_SLIDE_GRACE: float = 0.1  # GDD §3
 
 ## Starting health of the necromancer, HP.
 const PLAYER_MAX_HP: float = 100.0  # GDD §3

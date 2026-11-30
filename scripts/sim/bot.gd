@@ -1,7 +1,10 @@
 ## Bot: the autotest's player. It visits the ramps in turn: hop-chains to a ramp's
 ## top (holding jump, air-strafing with the camera on its velocity so every turn
 ## earns speed, weaving a little to earn more), slides down the slope, jumps off
-## the bottom with the slide's speed, and Grave Steps when an enemy gets close.
+## the bottom with the slide's speed, and Grave Steps when an enemy gets close or
+## the ramp is far: on the way to a ramp every dash is a dash-slide (slide held
+## through the dash's end, a short slide, then back to the hop chain), the Grave
+## Step speed technique of GDD §3.
 ## It reads the Sim and writes a PlayerInput; it never touches the simulation.
 class_name Bot
 extends RefCounted
@@ -18,6 +21,10 @@ const SLIDE_END: float = 0.9  # TUNING (not in GDD), bot behaviour only
 const PHASE_LIMIT: float = 30.0  # TUNING (not in GDD), bot behaviour only
 ## An enemy this close (m, body centre to body centre) makes the bot Grave Step.
 const STEP_THREAT: float = 1.6  # TUNING (not in GDD), bot behaviour only
+## On the way to a ramp, the bot dash-slides whenever Grave Step is ready and the ramp's top is farther than this, m.
+const DASH_SLIDE_MIN_DIST: float = 40.0  # TUNING (not in GDD), bot behaviour only
+## Seconds the bot keeps sliding after a dash-slide's dash before it hops again.
+const DASH_SLIDE_HOLD: float = 0.3  # TUNING (not in GDD), bot behaviour only
 
 ## Index into WorldData.RAMPS of the ramp being visited.
 var ramp: int = 0
@@ -29,6 +36,8 @@ var phase_time: float = 0.0
 var inp: PlayerInput = PlayerInput.new()
 ## Ramps fully slid this run.
 var ramps_done: int = 0
+## Seconds left of the current dash-slide (dash plus DASH_SLIDE_HOLD; 0 = none).
+var dash_slide_left: float = 0.0
 
 
 ## Fills and returns the input for this tick.
@@ -78,6 +87,16 @@ func think(sim: Sim) -> PlayerInput:
 		inp.move = Vector2(-signf(err), 0.0) if absf(err) > AIM_DEADZONE else Vector2(0.0, 1.0)
 
 	var centre: Vector3 = m.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0)
-	if m.step_cooldown <= 0.0 and sim.swarm.nearest(centre, STEP_THREAT) >= 0:
+	var threat: bool = sim.swarm.nearest(centre, STEP_THREAT) >= 0
+	if m.step_cooldown <= 0.0 and (threat or (not sliding and to_goal.length() > DASH_SLIDE_MIN_DIST)):
 		inp.step_pressed = true
+		if not sliding:
+			dash_slide_left = MovementData.GRAVE_STEP_TIME + DASH_SLIDE_HOLD
+	if dash_slide_left > 0.0:
+		# Dash-slide: aim the dash at the goal, hold slide through its end, then slide a moment.
+		dash_slide_left -= MovementData.TICK
+		inp.yaw = goal_yaw
+		inp.move = Vector2(0.0, 1.0)
+		inp.slide_held = true
+		inp.jump_held = false
 	return inp

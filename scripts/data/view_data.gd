@@ -36,3 +36,86 @@ const CHECKER_SIZE: float = 4.0  # TUNING (not in GDD)
 const SKY_COLOR: Color = Color(0.20, 0.22, 0.30)  # TUNING (not in GDD)
 ## Fog density (exponential), 1/m; hides the terrain edge and the far swarm.
 const FOG_DENSITY: float = 0.012  # TUNING (not in GDD)
+
+# --- Sense of speed (all view only; nothing here reaches the simulation) ------------
+
+## Horizontal speed at which the speed effects begin, m/s (just above RUN_SPEED, so running stays calm).
+const SPEED_FX_START: float = 7.5  # TUNING (not in GDD)
+## Horizontal speed at which the speed effects are full, m/s (the slide / dash-slide range).
+const SPEED_FX_FULL: float = 24.0  # TUNING (not in GDD)
+## Smoothing time of the speed effects (FOV, pull-back, streaks), s.
+const SPEED_FX_SMOOTH: float = 0.15  # TUNING (not in GDD)
+## Camera field of view at full speed effect, degrees (vertical; CAM_FOV at rest).
+const CAM_FOV_FAST: float = 86.0  # TUNING (not in GDD)
+## Extra field of view during a Grave Step, degrees (on top of the speed widening).
+const CAM_FOV_STEP_KICK: float = 8.0  # TUNING (not in GDD)
+## Extra camera distance at full speed effect, m (the camera falls back a little).
+const CAM_PULLBACK: float = 1.2  # TUNING (not in GDD)
+## Time constant of the camera's follow lag, s (at 20 m/s it trails ~1 m; 0 = rigid).
+const CAM_FOLLOW_LAG: float = 0.05  # TUNING (not in GDD)
+## Most camera roll from moving sideways across the view, rad (~3°).
+const CAM_ROLL_MAX: float = 0.055  # TUNING (not in GDD)
+## Sideways speed (across the camera) that gives the full roll, m/s.
+const CAM_ROLL_REF: float = 12.0  # TUNING (not in GDD)
+## Smoothing time of the roll, s.
+const CAM_ROLL_SMOOTH: float = 0.2  # TUNING (not in GDD)
+## Landing dip: only falls faster than this dip the camera, m/s (a flat hop lands at ~8.5, so hop chains do not bob).
+const LAND_DIP_MIN_FALL: float = 10.0  # TUNING (not in GDD)
+## Landing dip per m/s of fall speed above LAND_DIP_MIN_FALL, m.
+const LAND_DIP_PER_MPS: float = 0.05  # TUNING (not in GDD)
+## Deepest landing dip, m.
+const LAND_DIP_MAX: float = 0.45  # TUNING (not in GDD)
+## Time constant of the dip's recovery, s.
+const LAND_DIP_RECOVER: float = 0.12  # TUNING (not in GDD)
+
+## Speed streaks (additive lines at the screen edges, no screen-reading shader).
+## Number of streak lines.
+const STREAK_COUNT: int = 56  # TUNING (not in GDD)
+## Horizontal speed at which streaks start to show, m/s (above the run, below the soft cap).
+const STREAK_START: float = 11.0  # TUNING (not in GDD)
+## Where streaks start, share of the half screen diagonal from the vanishing point (0..1; keeps the centre clear).
+const STREAK_INNER: float = 0.5  # TUNING (not in GDD)
+## Where streaks leave the screen, share of the half diagonal (past 1 = off screen).
+const STREAK_OUTER: float = 1.15  # TUNING (not in GDD)
+## Longest streak at full strength, share of the half diagonal.
+const STREAK_LENGTH: float = 0.3  # TUNING (not in GDD)
+## Streak passes per second at full strength (each streak's own rate varies ±40%).
+const STREAK_RATE: float = 2.2  # TUNING (not in GDD)
+## Streak line width, px.
+const STREAK_WIDTH: float = 3.0  # TUNING (not in GDD)
+## Streak colour (pale soul-teal); alpha is the brightest at full strength.
+const STREAK_COLOR: Color = Color(0.75, 1.0, 0.95, 0.45)  # TUNING (not in GDD)
+## How far ahead along the motion the streaks' vanishing point is taken, m.
+const STREAK_AIM_DISTANCE: float = 60.0  # TUNING (not in GDD)
+
+## Fine ground detail near the camera (a hashed 0.5 m pattern that whips past at speed).
+## Side of one fine ground cell, m.
+const FINE_SIZE: float = 0.5  # TUNING (not in GDD)
+## Darkest a fine cell gets, share of the ground colour (0 = no detail).
+const FINE_CONTRAST: float = 0.16  # TUNING (not in GDD)
+## Distance from the camera at which the fine detail starts to fade, m.
+const FINE_FADE_NEAR: float = 14.0  # TUNING (not in GDD)
+## Distance from the camera past which the fine detail is gone (stops shimmer), m.
+const FINE_FADE_FAR: float = 34.0  # TUNING (not in GDD)
+## Brightness of the darker coarse checker squares, × (1 = no checker).
+const CHECKER_DARK: float = 0.86  # TUNING (not in GDD)
+
+## Ground clutter: upright billboards placed by a pure hash of their grid cell
+## (decoration only: no collision, no simulation state).
+## Side of one clutter cell, m (at most one item per cell).
+const CLUTTER_CELL: float = 2.0  # TUNING (not in GDD)
+## Clutter kinds: [sprite path, chance per cell 0..1, scale ×]. Chances add up to the
+## share of filled cells (~0.39); scale is on top of PIXEL_SIZE.
+const CLUTTER_KINDS: Array = [
+	["res://assets/sprites/clutter/grass_1.png", 0.11, 1.6],  # TUNING (not in GDD)
+	["res://assets/sprites/clutter/grass_2.png", 0.08, 1.6],  # TUNING (not in GDD)
+	["res://assets/sprites/clutter/grass_3.png", 0.08, 1.6],  # TUNING (not in GDD)
+	["res://assets/sprites/clutter/skull.png", 0.025, 1.2],  # TUNING (not in GDD)
+	["res://assets/sprites/clutter/bones.png", 0.03, 1.2],  # TUNING (not in GDD)
+	["res://assets/sprites/clutter/gravestone_s.png", 0.025, 1.0],  # TUNING (not in GDD)
+	["res://assets/sprites/clutter/grave_cross_s.png", 0.012, 1.0],  # TUNING (not in GDD)
+	["res://assets/sprites/clutter/standing_stone_s.png", 0.01, 1.0],  # TUNING (not in GDD)
+	["res://assets/sprites/clutter/dead_tree.png", 0.006, 1.3],  # TUNING (not in GDD)
+]
+## Clutter stays this far from the necromancer's start, m (keeps the first screen readable).
+const CLUTTER_CLEAR_START: float = 4.0  # TUNING (not in GDD)
