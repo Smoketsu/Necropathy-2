@@ -206,7 +206,11 @@ func _air_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, yaw_rate: f
 			var gain: float = minf(strafe_budget, M.AIR_STRAFE_PER_RAD * absf(yaw_rate) * absf(inp.move.x) * dt)
 			strafe_budget -= gain
 			h = h.normalized() * (h.length() + gain)
-	vel = Vector3(h.x, vel.y - M.GRAVITY * dt, h.y)
+	var vy: float = vel.y - M.GRAVITY * dt
+	# Vertical soft cap: only rising speed above RISE_SOFT_CAP decays (a fast crest launch).
+	if vy > M.RISE_SOFT_CAP:
+		vy = M.RISE_SOFT_CAP + (vy - M.RISE_SOFT_CAP) * maxf(0.0, 1.0 - M.RISE_OVERSPEED_DECAY * dt)
+	vel = Vector3(h.x, vy, h.y)
 	pos += vel * dt
 	_clamp_to_world()
 

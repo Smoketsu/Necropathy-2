@@ -158,6 +158,8 @@ machine and stays deterministic (section 13).
 | `SLIDE_SLOPE_GAIN` | 1.0 | × gravity along slope | How much of the downhill pull a slide turns into speed. |
 | `SLIDE_MIN_SPEED` | 4.0 | m/s | Below this a slide ends and the necromancer stands up. |
 | `SPEED_DRAG` | 0.0015 | 1/m | Speed-squared drag in the air and while sliding: horizontal speed v loses `SPEED_DRAG` × v² per second (replaces the soft cap, section 15.0). |
+| `RISE_SOFT_CAP` | 12 | m/s | Upward speed above which the vertical soft cap acts. Horizontal speed and falling are never capped. |
+| `RISE_OVERSPEED_DECAY` | 8 | 1/s | Rate at which rising speed above `RISE_SOFT_CAP` bleeds off; a 40 m/s crest launch tops out near 9.5 m, not 40 m. |
 | `GRAVE_STEP_DISTANCE` | 6 | m | Length of the Grave Step dash. |
 | `GRAVE_STEP_IFRAMES` | 0.2 | s | Invulnerable time during the dash (N1 value). |
 | `GRAVE_STEP_COOLDOWN` | 5 | s | Time between dashes (N1 value). |
@@ -508,6 +510,7 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 | Nov 29, 2026 | **Slide friction is a constant deceleration** (1.5 m/s²), not a share of speed (0.6 1/s): a proportional drag capped a 17° slide near 9 m/s, barely above `RUN_SPEED`; now slopes build speed up to the soft cap and a flat slide from 10 m/s lasts about 4 s. | M0 prototype tuning. |
 | Nov 30, 2026 | **Overspeed decay lowered** from 1.5 to 0.75 1/s: speed above the soft cap (a Grave Step slide, a ramp) lasts twice as long. The value 0.75 is a first pick. | Owner request. |
 | Nov 30, 2026 | **Soft speed cap removed.** `SOFT_SPEED_CAP` and `OVERSPEED_DECAY` are gone: there is no speed ceiling and nothing pulls the player back toward a set number. A speed-squared drag (`SPEED_DRAG` 0.0015 1/m, in the air and while sliding) makes speed harder to gain the faster you are, so the limit is a curve out of the physics: a perfect strafed hop chain settles near 28 m/s, Grave Step slides on every cooldown hold ~35-40, and 60 m/s bleeds to 40 in ~5.6 s. | Owner decision. |
+| Nov 30, 2026 | **A soft cap on rising speed only.** Launching off a crest at speed threw the necromancer far too high. Upward speed above 12 m/s now decays quickly; horizontal speed stays uncapped. Values are first picks. | Owner request. |
 
 ### 15.1 Open Questions for the owner
 

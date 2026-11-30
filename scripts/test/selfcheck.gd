@@ -31,6 +31,7 @@ static func run() -> int:
 	_air_strafe_gains()
 	_grave_step()
 	_grave_step_slide()
+	_rise_soft_cap()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -176,6 +177,29 @@ static func _speed_drag() -> void:
 			at_4min = m.speed()
 	_check(m.speed() < balance * 1.05 and m.speed() > balance * 0.9 and absf(m.speed() - at_4min) < 0.5,
 		"a perfect strafing hop chain is bounded (%.2f m/s after 5 min, %.2f after 4; balance %.2f m/s)" % [m.speed(), at_4min, balance])
+
+
+## Height gained (m) by a motor thrown straight up at `vy` m/s from high in the air.
+static func _rise(vy: float) -> float:
+	var m := _flat_motor(0.0)
+	m.pos.y = 500.0  # high in the air: the ground never interferes
+	m.on_ground = false
+	m.jumped = true
+	m.vel.y = vy
+	var inp := PlayerInput.new()
+	while m.vel.y > 0.0:
+		m.step(inp)
+	return m.pos.y - 500.0
+
+
+static func _rise_soft_cap() -> void:
+	var launch: float = 40.0  # m/s upward, a dash-speed crest launch
+	var high: float = _rise(launch)
+	var jump: float = _rise(M.JUMP_SPEED)
+	var free_jump: float = M.JUMP_SPEED * M.JUMP_SPEED / (2.0 * M.GRAVITY)  # apex with gravity alone, m
+	var free_launch: float = launch * launch / (2.0 * M.GRAVITY)
+	_check(absf(jump - free_jump) < 0.3 and high < 0.25 * free_launch and high > jump,
+		"vertical soft cap: a %.0f m/s launch rises %.1f m (uncapped %.0f m), a jump still %.2f m" % [launch, high, free_launch, jump])
 
 
 static func _air_strafe_gains() -> void:

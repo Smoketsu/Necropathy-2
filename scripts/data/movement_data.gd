@@ -49,6 +49,12 @@ const SLIDE_STEER: float = 6.0  # TUNING (not in GDD)
 ## 16-20 m/s (a fully strafed hop there still nets +0.7 to +0.5 m/s), and a hop chain settles
 ## where one hop's loss equals AIR_STRAFE_GAIN: v = sqrt(AIR_STRAFE_GAIN / (SPEED_DRAG * hop air time)),
 ## ~28 m/s. Fast speeds bleed away over seconds (1/v grows by SPEED_DRAG per second: 60 -> 40 m/s in ~5.6 s).
+## Upward speed above which the vertical soft cap acts, m/s (a jump is JUMP_SPEED, well below it).
+## Only rising speed is capped: falling and all horizontal speed are untouched.
+const RISE_SOFT_CAP: float = 12.0  # TUNING (not in GDD) owner request Nov 30, 2026: crest launches were too high
+## Rate at which rising speed above RISE_SOFT_CAP bleeds off, 1/s (fraction of the excess per second).
+## 8 means the excess halves about every 0.09 s: a 40 m/s launch tops out near 9.5 m instead of 40 m.
+const RISE_OVERSPEED_DECAY: float = 8.0  # TUNING (not in GDD)
 const SPEED_DRAG: float = 0.0015  # GDD §3 (replaces SOFT_SPEED_CAP / OVERSPEED_DECAY, owner decision Nov 30, 2026)
 
 ## Length of the Grave Step dash, m.
