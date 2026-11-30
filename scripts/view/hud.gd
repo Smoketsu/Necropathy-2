@@ -1,0 +1,184 @@
+## Hud: the in-run HUD (GDD §10), built in code and refreshed from the Sim every
+## frame: the XP bar and level across the top, HP, the depth clock (crimson once the
+## Reckoning starts), gold and kills, the weapon and tome slots with their levels,
+## the speedometer, hop chain and Grave Step, a map-object prompt and a controls
+## line. It only reads the Sim. A new HUD element is its own Control script added
+## in _ready() with one add_child() line and refreshed in update().
+class_name Hud
+extends Control
+
+const U := preload("res://scripts/data/ui_data.gd")
+const R := preload("res://scripts/data/run_data.gd")
+
+## The XP bar across the top.
+var xp_bar: ProgressBar
+## The level number over the XP bar's left end.
+var level_label: Label
+## The HP bar.
+var hp_bar: ProgressBar
+## The HP numbers on the bar.
+var hp_label: Label
+## The depth clock.
+var clock_label: Label
+## Gold and kills.
+var gold_label: Label
+## Weapon slot icons (WEAPON_SLOTS).
+var weapon_icons: Array[TextureRect] = []
+## Weapon slot level labels.
+var weapon_levels: Array[Label] = []
+## Tome slot icons (TOME_SLOTS).
+var tome_icons: Array[TextureRect] = []
+## Tome slot level labels.
+var tome_levels: Array[Label] = []
+## The speedometer.
+var speed_label: Label
+## Hop chain and Grave Step.
+var move_label: Label
+## Map-object prompt (empty when nothing is in range).
+var prompt_label: Label
+## Controls line.
+var help_label: Label
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	xp_bar = _bar(U.SOUL, Vector2(0, 0), Vector2(0, U.XP_BAR_HEIGHT))
+	xp_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	xp_bar.offset_bottom = U.XP_BAR_HEIGHT
+	level_label = _label(U.SIZE_BODY, Color.WHITE, Vector2(U.MARGIN, U.XP_BAR_HEIGHT))
+	hp_bar = _bar(U.CRIMSON, Vector2(U.MARGIN, U.XP_BAR_HEIGHT + 40), U.HP_BAR_SIZE)
+	hp_label = _label(U.SIZE_SMALL, Color.WHITE, Vector2(8, 0), hp_bar)
+	clock_label = _label(U.SIZE_HEADER, Color.WHITE, Vector2.ZERO)
+	clock_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	clock_label.offset_top = U.XP_BAR_HEIGHT + 2
+	clock_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gold_label = _label(U.SIZE_BODY, U.GOLD, Vector2.ZERO)
+	gold_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	gold_label.offset_left = -300
+	gold_label.offset_right = -U.MARGIN
+	gold_label.offset_top = U.XP_BAR_HEIGHT + 4
+	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_slots(weapon_icons, weapon_levels, R.WEAPON_SLOTS, 2.0)
+	_slots(tome_icons, tome_levels, R.TOME_SLOTS, 1.0)
+	speed_label = _label(U.SIZE_HERO, Color.WHITE, Vector2.ZERO)
+	speed_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	speed_label.offset_left = -400
+	speed_label.offset_right = -U.MARGIN
+	speed_label.offset_top = -110
+	speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	move_label = _label(U.SIZE_SMALL, Color.WHITE, Vector2.ZERO)
+	move_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	move_label.offset_left = -400
+	move_label.offset_right = -U.MARGIN
+	move_label.offset_top = -48
+	move_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	prompt_label = _label(U.SIZE_BODY, U.GOLD, Vector2.ZERO)
+	prompt_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	prompt_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	prompt_label.offset_top = 80
+	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help_label = _label(U.SIZE_SMALL, Color(1, 1, 1, 0.6), Vector2.ZERO)
+	help_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	help_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	help_label.offset_top = -26
+	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help_label.text = "WASD move · mouse look (click to capture, Esc frees) · Space hop · C / Ctrl slide · Shift Grave Step · E interact"
+
+
+## Refreshes every element from the sim.
+func update(sim: Sim) -> void:
+	xp_bar.max_value = sim.xp_needed()
+	xp_bar.value = sim.xp
+	level_label.text = "Lv %d" % sim.level
+	hp_bar.max_value = sim.max_hp
+	hp_bar.value = maxf(sim.hp, 0.0)
+	hp_label.text = "%d / %d" % [int(ceil(maxf(sim.hp, 0.0))), int(sim.max_hp)]
+	var left: float = sim.clock()
+	clock_label.text = "RECKONING" if sim.reckoning.active else "%d:%02d" % [int(left) / 60, int(left) % 60]
+	clock_label.modulate = U.CRIMSON if sim.reckoning.active or left < 60.0 else Color.WHITE
+	gold_label.text = "%d gold   %d kills" % [sim.gold, sim.kills]
+	for i in R.WEAPON_SLOTS:
+		var has: bool = i < sim.arsenal.weapons.size()
+		weapon_icons[i].texture = load(sim.arsenal.weapons[i].row["icon"]) if has else null
+		weapon_levels[i].text = str(sim.arsenal.weapons[i].level) if has else ""
+	for i in R.TOME_SLOTS:
+		var has2: bool = i < sim.arsenal.tomes.size()
+		tome_icons[i].texture = load(Arsenal.tome_row(sim.arsenal.tomes[i])["icon"]) if has2 else null
+		tome_levels[i].text = str(sim.arsenal.tome_levels[i]) if has2 else ""
+	var m: NecroMotor = sim.motor
+	speed_label.text = "%.1f m/s" % m.speed()
+	move_label.text = "Hop chain %d   Grave Step %s" % [m.chain, "ready" if m.step_cooldown <= 0.0 else "%.1fs" % m.step_cooldown]
+	var prompt: String = ""
+	for o: MapObject in sim.objects:
+		if o.alive and o.distance_to_player(sim) <= o.radius:
+			prompt = o.prompt(sim)
+			if prompt != "":
+				break
+	prompt_label.text = prompt
+
+
+func _label(size: int, color: Color, pos: Vector2, parent: Control = self) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 6)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+
+func _bar(color: Color, pos: Vector2, size_px: Vector2) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.position = pos
+	b.size = size_px
+	b.show_percentage = false
+	var back := StyleBoxFlat.new()
+	back.bg_color = U.BAR_BACK
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	b.add_theme_stylebox_override("background", back)
+	b.add_theme_stylebox_override("fill", fill)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(b)
+	return b
+
+
+## One row of slots at the bottom left; row 1 is the lowest.
+func _slots(icons: Array[TextureRect], levels: Array[Label], n: int, row: float) -> void:
+	for i in n:
+		var back := Panel.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = U.BAR_BACK
+		sb.border_color = U.VIOLET.lightened(0.3)
+		sb.set_border_width_all(2)
+		back.add_theme_stylebox_override("panel", sb)
+		back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		back.offset_left = U.MARGIN + i * (U.SLOT_SIZE + 6.0)
+		back.offset_right = back.offset_left + U.SLOT_SIZE
+		back.offset_top = -U.MARGIN - row * (U.SLOT_SIZE + 6.0) + 6.0
+		back.offset_bottom = back.offset_top + U.SLOT_SIZE
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(back)
+		var icon := TextureRect.new()
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icon.offset_left = 4
+		icon.offset_top = 4
+		icon.offset_right = -4
+		icon.offset_bottom = -4
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.add_child(icon)
+		icons.append(icon)
+		var lv := Label.new()
+		lv.add_theme_font_size_override("font_size", U.SIZE_SMALL)
+		lv.add_theme_color_override("font_outline_color", Color.BLACK)
+		lv.add_theme_constant_override("outline_size", 5)
+		lv.position = Vector2(U.SLOT_SIZE - 16, U.SLOT_SIZE - 22)
+		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.add_child(lv)
+		levels.append(lv)

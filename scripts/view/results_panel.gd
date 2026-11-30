@@ -1,0 +1,66 @@
+## ResultsPanel: the plain end-of-run panel (M1): shown once the necromancer dies or
+## the depth is cleared, with the time survived, level, kills and gold, and a
+## Restart button (or R) that emits `restart`. It only reads the Sim.
+class_name ResultsPanel
+extends Control
+
+const U := preload("res://scripts/data/ui_data.gd")
+
+## The player asked for a new run.
+signal restart
+
+## The headline ("Defeat" or "Depth cleared").
+var title: Label
+## The numbers.
+var body: Label
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.6)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = U.VIOLET
+	sb.set_content_margin_all(32)
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	panel.add_child(v)
+	title = Label.new()
+	title.add_theme_font_size_override("font_size", U.SIZE_HERO)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	body = Label.new()
+	body.add_theme_font_size_override("font_size", U.SIZE_BODY)
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(body)
+	var b := Button.new()
+	b.text = "Restart"
+	b.add_theme_font_size_override("font_size", U.SIZE_HEADER)
+	b.pressed.connect(func() -> void: restart.emit())
+	v.add_child(b)
+	visible = false
+
+
+## Shows the results once the run is over.
+func update(sim: Sim) -> void:
+	var over: bool = sim.state == Sim.State.DEAD or sim.state == Sim.State.CLEARED
+	if over and not visible:
+		var won: bool = sim.state == Sim.State.CLEARED
+		title.text = "Depth cleared" if won else "Defeat"
+		title.add_theme_color_override("font_color", U.GOLD if won else U.CRIMSON)
+		body.text = "Time  %d:%02d\nLevel  %d\nKills  %d\nGold  %d" % [int(sim.t) / 60, int(sim.t) % 60, sim.level, sim.kills, sim.gold]
+	visible = over
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if visible and event is InputEventKey and event.is_pressed() and (event as InputEventKey).physical_keycode == KEY_R:
+		get_viewport().set_input_as_handled()
+		restart.emit()

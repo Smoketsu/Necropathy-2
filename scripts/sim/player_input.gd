@@ -16,3 +16,5 @@ var jump_pressed: bool = false
 var slide_held: bool = false
 ## Grave Step went down this tick.
 var step_pressed: bool = false
+## Interact went down this tick (uses the nearest map object in range).
+var interact_pressed: bool = false

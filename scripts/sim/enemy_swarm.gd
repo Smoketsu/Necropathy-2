@@ -1,11 +1,12 @@
-## EnemySwarm: the fodder enemies as plain arrays (no nodes, no engine physics).
-## Spawns them around the necromancer on a ramping timer, walks them straight at it
-## over the terrain (feet on Ground.height), separates overlaps through SpatialHash
-## and recycles the ones left far behind. A slot's `gen` rises every time it is
-## reused, so a stored (index, gen) pair can tell a dead or reused target (GDD §13).
-## Damage and kills go through Sim.damage_enemy(), never through here.
-## shortcut: straight-line seek instead of the GDD §13 flow field; M0 has no
-## obstacles, so add the flow field when walls or props arrive.
+## EnemySwarm: every enemy as plain arrays (no nodes, no engine physics). Holds each
+## slot's kind and its numbers at spawn (HP, speed, contact damage, radius), walks
+## them straight at the necromancer over the terrain (feet on Ground.height),
+## separates overlaps through SpatialHash and recycles the ones left far behind. A
+## slot's `gen` rises every time it is reused, so a stored (index, gen) pair can tell
+## a dead or reused target (GDD §13). Spawning is Spawner's job (through spawn());
+## damage and kills go through Sim.damage_enemy(), never through here.
+## shortcut: straight-line seek instead of the GDD §13 flow field; the grey-box map
+## has no obstacles, so add the flow field when walls or props arrive.
 class_name EnemySwarm
 extends RefCounted
 
@@ -19,6 +20,18 @@ var zs: PackedFloat32Array = PackedFloat32Array()
 var ys: PackedFloat32Array = PackedFloat32Array()
 ## Health of each slot, HP.
 var hp: PackedFloat32Array = PackedFloat32Array()
+## Health of each slot at spawn, HP (for health bars and "strongest" targeting).
+var hp_max: PackedFloat32Array = PackedFloat32Array()
+## Kind of each slot (index into EnemyData.KINDS).
+var kind: PackedInt32Array = PackedInt32Array()
+## Walking speed of each slot, m/s (a behaviour may change it).
+var speed: PackedFloat32Array = PackedFloat32Array()
+## Contact damage of each slot to the necromancer, HP/s.
+var dps: PackedFloat32Array = PackedFloat32Array()
+## Body radius of each slot on the ground plane, m.
+var radius: PackedFloat32Array = PackedFloat32Array()
+## Height of each slot's body centre above its feet, m.
+var ctr: PackedFloat32Array = PackedFloat32Array()
 ## 1 while the slot holds a living enemy, else 0.
 var alive: PackedByteArray = PackedByteArray()
 ## Reuse counter of each slot (rises on every spawn into it).
@@ -30,8 +43,8 @@ var travel: PackedFloat32Array = PackedFloat32Array()
 var free: PackedInt32Array = PackedInt32Array()
 ## Living enemies right now.
 var count: int = 0
-## Fractional enemies owed by the spawn timer.
-var spawn_acc: float = 0.0
+## Largest body radius ever spawned, m (bounds the separation query).
+var max_radius: float = C.ENEMY_RADIUS
 ## The grid over the ground plane, rebuilt every tick.
 var grid: SpatialHash
 ## Scratch list for grid queries.
@@ -43,17 +56,18 @@ func _init() -> void:
 	zs.resize(C.ALIVE_CAP)
 	ys.resize(C.ALIVE_CAP)
 	hp.resize(C.ALIVE_CAP)
+	hp_max.resize(C.ALIVE_CAP)
+	kind.resize(C.ALIVE_CAP)
+	speed.resize(C.ALIVE_CAP)
+	dps.resize(C.ALIVE_CAP)
+	radius.resize(C.ALIVE_CAP)
+	ctr.resize(C.ALIVE_CAP)
 	travel.resize(C.ALIVE_CAP)
 	alive.resize(C.ALIVE_CAP)
 	gen.resize(C.ALIVE_CAP)
 	for i in C.ALIVE_CAP:
 		free.append(C.ALIVE_CAP - 1 - i)
 	grid = SpatialHash.new(C.ALIVE_CAP)
-
-
-## Spawn rate at run time t, enemies per second.
-static func spawn_rate(t: float) -> float:
-	return lerpf(C.SPAWN_RATE_START, C.SPAWN_RATE_END, clampf(t / C.SPAWN_RAMP_TIME, 0.0, 1.0))
 
 
 ## A random point on the spawn ring around (px, pz), kept inside the world.
@@ -64,54 +78,61 @@ static func ring_point(px: float, pz: float, rng: RandomNumberGenerator) -> Vect
 	return Vector2(clampf(px + cos(a) * r, -lim, lim), clampf(pz + sin(a) * r, -lim, lim))
 
 
-## Spawns, moves, separates and recycles for one tick around the necromancer at p.
-func step(p: Vector3, t: float, dt: float, ground: Ground, rng: RandomNumberGenerator) -> void:
-	spawn_acc += spawn_rate(t) * dt
-	while spawn_acc >= 1.0:
-		spawn_acc -= 1.0
-		if free.is_empty():
-			spawn_acc = 0.0
-			break
-		var i: int = free[free.size() - 1]
-		free.resize(free.size() - 1)
-		var q := ring_point(p.x, p.z, rng)
-		xs[i] = q.x
-		zs[i] = q.y
-		travel[i] = INF
-		hp[i] = C.ENEMY_HP
-		alive[i] = 1
-		gen[i] += 1
-		count += 1
+## Puts a new enemy of kind k at (x, z) with the given numbers; returns its slot, or -1 if the pool is full.
+func spawn(k: int, x: float, z: float, health: float, contact_dps: float, walk_speed: float,
+		body_radius: float, centre_height: float, ground: Ground) -> int:
+	if free.is_empty():
+		return -1
+	var i: int = free[free.size() - 1]
+	free.resize(free.size() - 1)
+	xs[i] = x
+	zs[i] = z
+	ys[i] = ground.height(x, z)
+	travel[i] = INF
+	hp[i] = health
+	hp_max[i] = health
+	kind[i] = k
+	dps[i] = contact_dps
+	speed[i] = walk_speed
+	radius[i] = body_radius
+	ctr[i] = centre_height
+	max_radius = maxf(max_radius, body_radius)
+	alive[i] = 1
+	gen[i] += 1
+	count += 1
+	return i
 
+
+## Moves, separates and recycles every enemy for one tick around the necromancer at p.
+func step(p: Vector3, dt: float, ground: Ground, rng: RandomNumberGenerator) -> void:
 	var before_x: PackedFloat32Array = xs.duplicate()
 	var before_z: PackedFloat32Array = zs.duplicate()
-	var stride: float = C.ENEMY_SPEED * dt
-	var stop: float = C.CONTACT_RANGE * 0.7
 	for i in C.ALIVE_CAP:
 		if alive[i] == 0:
 			continue
 		var dx: float = p.x - xs[i]
 		var dz: float = p.z - zs[i]
 		var d: float = sqrt(dx * dx + dz * dz)
+		var stop: float = (C.CONTACT_RANGE + radius[i] - C.ENEMY_RADIUS) * 0.7
 		if d > C.DESPAWN_DISTANCE:
 			var q := ring_point(p.x, p.z, rng)
 			xs[i] = q.x
 			zs[i] = q.y
 			travel[i] = INF
 		elif d > stop:
-			var s: float = minf(stride, d - stop) / d
+			var s: float = minf(speed[i] * dt, d - stop) / d
 			xs[i] += dx * s
 			zs[i] += dz * s
 
 	grid.build(xs, zs, alive)
-	var min_d: float = C.ENEMY_RADIUS * 2.0
 	for i in C.ALIVE_CAP:
 		if alive[i] == 0:
 			continue
-		grid.query(xs[i], zs[i], min_d, near)
+		grid.query(xs[i], zs[i], radius[i] + max_radius, near)
 		for j: int in near:
 			if j <= i:
 				continue
+			var min_d: float = radius[i] + radius[j]
 			var dx: float = xs[j] - xs[i]
 			var dz: float = zs[j] - zs[i]
 			var d2: float = dx * dx + dz * dz
@@ -149,7 +170,7 @@ func nearest(c: Vector3, r: float, skip: PackedInt32Array = PackedInt32Array()) 
 	for i: int in near:
 		if alive[i] == 0 or skip.has(i):
 			continue
-		var dy: float = ys[i] + C.ENEMY_CENTRE - c.y
+		var dy: float = ys[i] + ctr[i] - c.y
 		var dx: float = xs[i] - c.x
 		var dz: float = zs[i] - c.z
 		var d2: float = dx * dx + dy * dy + dz * dz
@@ -161,4 +182,4 @@ func nearest(c: Vector3, r: float, skip: PackedInt32Array = PackedInt32Array()) 
 
 ## Body centre of slot i, m.
 func centre(i: int) -> Vector3:
-	return Vector3(xs[i], ys[i] + C.ENEMY_CENTRE, zs[i])
+	return Vector3(xs[i], ys[i] + ctr[i], zs[i])

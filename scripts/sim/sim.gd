@@ -1,72 +1,111 @@
-## Sim: the whole M0 simulation on plain data, stepped at a fixed 60 Hz (GDD §13).
-## Owns the ground, the necromancer's motor, the enemy swarm, the ghost host and
-## Shadow Bolt, plus the run stats the autotest prints. damage_enemy() is the one
-## path for every hit and kill; damage to the necromancer happens only in
-## _contact(). The view and the bot only read it and hand it a PlayerInput.
-## Deterministic per seed: one seeded RandomNumberGenerator, no clock, no instance IDs.
+## Sim: one run of one depth on plain data, stepped at a fixed 60 Hz (GDD §2, §8, §13).
+## It owns the ground, the necromancer's motor and health, the run stats (RunStats,
+## the one stat path), what the run holds (Arsenal: weapons and tomes), the ghost
+## host, the shots, the enemies and their spawner, the pickups, the map objects, the
+## level-up cards, the depth clock and the Reckoning, plus the numbers the autotest
+## prints. damage_enemy() is the one path for every hit on an enemy and every kill
+## (drops and per-weapon tallies happen there); damage_player() is the one path for
+## damage to the necromancer. The view and the bot only read it and hand it a
+## PlayerInput, or pick a card with pick(). Deterministic per seed: one seeded
+## RandomNumberGenerator, no clock, no instance IDs, no dictionary-order dependence.
 class_name Sim
 extends RefCounted
 
-## Damage source id: a Warrior ghost strike.
-const SRC_GHOST: int = 0
-## Damage source id: a Shadow Bolt.
-const SRC_BOLT: int = 1
+const R := preload("res://scripts/data/run_data.gd")
+const S := preload("res://scripts/data/stat_data.gd")
+const E := preload("res://scripts/data/enemy_data.gd")
+const C := preload("res://scripts/data/combat_data.gd")
 
+## Run state.
+enum State {
+	PLAYING,  ## the simulation steps
+	CARDS,    ## a card offer is on screen; step() does nothing until pick()
+	DEAD,     ## the necromancer died; the run is over (defeat)
+	CLEARED,  ## the depth's boss is dead (clear_depth()); the run is over (victory for M1)
+}
+
+## Current run state.
+var state: State = State.PLAYING
 ## The world surface.
 var ground: Ground = Ground.new()
-## The necromancer's momentum simulation (replaced on a run reset).
+## The necromancer's momentum simulation.
 var motor: NecroMotor
-## The fodder enemies.
-var swarm: EnemySwarm
-## The Warrior ghosts.
-var host: GhostHost
-## The Shadow Bolt spell.
-var bolts: ShadowBolt
+## The run stats: every modifier goes in here, every reader reads here.
+var stats: RunStats = RunStats.new()
+## The weapons and tomes held, and the one weapon dispatch.
+var arsenal: Arsenal = Arsenal.new()
+## The ghosts of every summon class.
+var host: GhostHost = GhostHost.new()
+## Every projectile on the necromancer's side.
+var shots: Shots = Shots.new()
+## The enemies.
+var swarm: EnemySwarm = EnemySwarm.new()
+## Puts enemies on the map (the depth's timeline) and owns the kinds' behaviours.
+var spawner: Spawner = Spawner.new()
+## What happens at 0:00 (a placeholder flood until the boss work).
+var reckoning: Reckoning = Reckoning.new()
+## Soul crystals and gold on the map.
+var pickups: Pickups = Pickups.new()
+## Level-up and other card offers.
+var level_ups: LevelUps = LevelUps.new()
+## Points of interest on the map (empty on the grey-box map; the map work fills it).
+var objects: Array[MapObject] = []
 ## The only random source in gameplay, seeded once.
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## Seconds since the current life began (resets on death; drives the spawn ramp).
+## Current depth, 1..DEPTHS_PER_RUN (M1 plays depth 1 only).
+var depth: int = 1
+## Seconds of play elapsed on this depth (stops while cards are shown or the run is over).
 var t: float = 0.0
-## Ticks stepped since the sim was made (never resets).
+## Ticks stepped (only while playing).
 var ticks: int = 0
-## The necromancer's health, HP (0..PLAYER_MAX_HP).
-var hp: float = MovementData.PLAYER_MAX_HP
+## The necromancer's health, HP (0..max_hp).
+var hp: float = 0.0
+## The necromancer's maximum health right now, HP (the Max HP stat).
+var max_hp: float = 0.0
+## Current level (starts at 1).
+var level: int = 1
+## XP toward the next level.
+var xp: float = 0.0
+## Gold held.
+var gold: int = 0
+## RunStats.version last pushed into max_hp and the motor (-1 = never).
+var stats_seen: int = -1
 ## Seconds until the next stuck check.
-var stuck_timer: float = CombatData.STUCK_CHECK_INTERVAL
-## The necromancer's position at the last stuck check, m.
-var player_check: Vector3 = Vector3.ZERO
+var stuck_timer: float = C.STUCK_CHECK_INTERVAL
+## Path length the necromancer moved since the last stuck check, m (a path, not a displacement:
+## farming a crystal field in loops is moving).
+var player_travel: float = 0.0
+## Scratch list for area damage (kept apart from the swarm's own scratch list).
+var area_hits: PackedInt32Array = PackedInt32Array()
 
-# --- Run stats (kept across deaths) -------------------------------------------------
+# --- Run tallies (the autotest and the results panel read these) ----------------------
 
+## Enemies killed this run.
+var kills: int = 0
+## Damage dealt per source id (weapon id), HP (only HP actually removed counts).
+var damage_by: Dictionary = {}
+## Kills per source id (weapon id).
+var kills_by: Dictionary = {}
+## Soul crystals collected.
+var crystals: int = 0
+## XP collected (after XP Gain).
+var xp_total: float = 0.0
+## Gold collected from pickups.
+var gold_picked: int = 0
+## Run time of the first level-up, s (-1 = none yet).
+var first_level_at: float = -1.0
 ## Fastest horizontal speed seen outside a Grave Step (the dash's fixed 40 m/s is not momentum), m/s.
 var top_speed: float = 0.0
 ## Sum of horizontal speed over all ticks, m/s·ticks (average = speed_sum / ticks).
 var speed_sum: float = 0.0
-## Kills by Warrior ghosts.
-var kills_ghost: int = 0
-## Kills by Shadow Bolt.
-var kills_bolt: int = 0
 ## Damage the necromancer took, HP.
 var damage_taken: float = 0.0
 ## Most enemies alive at once.
 var peak_alive: int = 0
-## Deaths (each one resets the run in M0).
-var deaths: int = 0
-## Ghost strikes started.
-var ghost_strikes: int = 0
-## Shadow Bolts cast.
-var bolts_cast: int = 0
 ## Most units found stuck at one stuck check.
 var stuck_max: int = 0
 ## Ticks on which any position was NaN or infinite.
 var nan_ticks: int = 0
-## Hops chained (re-jumps on landing) over all lives.
-var hops_done: int = 0
-## Longest hop chain over all lives.
-var chain_best: int = 0
-## Grave Steps over all previous lives (add motor.steps_used for the total).
-var steps_done: int = 0
-## Grave Step slides (dash speed carried into a slide) over all previous lives (add motor.carries).
-var carries_done: int = 0
 ## Fastest horizontal speed seen in the 3 s after a Grave Step slide began, m/s (the carry peak).
 var carry_top: float = 0.0
 ## Horizontal speed 2 s after the latest Grave Step slide, m/s (how much the decay left; -1 = none yet).
@@ -77,40 +116,51 @@ var carry_age: float = 1e9
 
 func _init(seed_value: int) -> void:
 	rng.seed = seed_value
-	swarm = EnemySwarm.new()
-	host = GhostHost.new(HostData.WARRIOR_COUNT)
-	bolts = ShadowBolt.new()
-	_new_life()
-
-
-func _new_life() -> void:
-	if motor != null:
-		hops_done += motor.hops_total
-		steps_done += motor.steps_used
-		carries_done += motor.carries
 	motor = NecroMotor.new(ground, Vector3(WorldData.START.x, 0.0, WorldData.START.y))
-	player_check = motor.pos
-	hp = MovementData.PLAYER_MAX_HP
-	t = 0.0
-	for i in CombatData.ALIVE_CAP:
-		if swarm.alive[i] == 1:
-			swarm.kill(i)
-	swarm.spawn_acc = 0.0
-	bolts.clear()
+	for id: String in R.START_WEAPONS:
+		arsenal.add_weapon(id)
+	_apply_stats()
+	hp = max_hp
 
 
-## Advances the whole simulation one fixed tick.
+## Seconds left on the depth clock (0 once the Reckoning has begun).
+func clock() -> float:
+	return maxf(0.0, R.DEPTH_TIME - t)
+
+
+## XP needed to go from the current level to the next.
+func xp_needed() -> float:
+	var n: float = float(level - 1)
+	return R.XP_FIRST + R.XP_STEP * n + R.XP_STEP_SQUARED * n * n
+
+
+## Advances the whole simulation one fixed tick (does nothing unless PLAYING).
 func step(inp: PlayerInput) -> void:
+	if state != State.PLAYING:
+		return
 	var dt: float = MovementData.TICK
 	ticks += 1
 	t += dt
+	if stats.version != stats_seen:
+		_apply_stats()
 	var carries_before: int = motor.carries
+	var before: Vector3 = motor.pos
 	motor.step(inp, dt)
+	player_travel += before.distance_to(motor.pos)
 	if motor.carries != carries_before:
 		carry_age = 0.0
-	swarm.step(motor.pos, t, dt, ground, rng)
-	host.step(self, dt)
-	bolts.step(self, dt)
+	spawner.step(self, dt)
+	if not reckoning.active and t >= R.DEPTH_TIME:
+		reckoning.start(self)
+	reckoning.step(self, dt)
+	swarm.step(motor.pos, dt, ground, rng)
+	for b: EnemyBehavior in spawner.behaviours:
+		if b != null:
+			b.step(self, dt)
+	arsenal.step(self, dt)
+	shots.step(self, dt)
+	pickups.step(self, dt)
+	_objects(inp, dt)
 	_contact(dt)
 
 	var s: float = motor.speed()
@@ -123,44 +173,102 @@ func step(inp: PlayerInput) -> void:
 			carry_2s = s
 	carry_age += dt
 	peak_alive = maxi(peak_alive, swarm.count)
-	chain_best = maxi(chain_best, motor.chain_best)
 	if not (motor.pos.is_finite() and motor.vel.is_finite()):
 		nan_ticks += 1
 	stuck_timer -= dt
 	if stuck_timer <= 0.0:
-		stuck_timer += CombatData.STUCK_CHECK_INTERVAL
+		stuck_timer += C.STUCK_CHECK_INTERVAL
 		_stuck_check()
 	if hp <= 0.0:
-		deaths += 1
-		_new_life()
+		state = State.DEAD
+		return
+	level_ups.next(self)
+	if not level_ups.cards.is_empty():
+		state = State.CARDS
 
 
-## The one path for damage to an enemy; kills are counted by source.
-func damage_enemy(i: int, amount: float, source: int) -> void:
+## Picks card i of the offer on screen; play resumes when no other offer is owed.
+func pick(i: int) -> void:
+	if state != State.CARDS:
+		return
+	level_ups.pick(self, i)
+	_apply_stats()
+	level_ups.next(self)
+	state = State.PLAYING if level_ups.cards.is_empty() else State.CARDS
+
+
+## The depth's boss is dead: the run is over as a clear (the boss work calls this).
+func clear_depth() -> void:
+	state = State.CLEARED
+
+
+## The one path for damage to an enemy; a kill drops its crystal (and maybe gold) and is
+## tallied for `source` (the weapon id).
+func damage_enemy(i: int, amount: float, source: String) -> void:
 	if swarm.alive[i] == 0:
 		return
+	damage_by[source] = float(damage_by.get(source, 0.0)) + minf(amount, swarm.hp[i])
 	swarm.hp[i] -= amount
-	if swarm.hp[i] <= 0.0:
-		swarm.kill(i)
-		if source == SRC_GHOST:
-			kills_ghost += 1
-		else:
-			kills_bolt += 1
+	if swarm.hp[i] > 0.0:
+		return
+	kills += 1
+	kills_by[source] = int(kills_by.get(source, 0)) + 1
+	var k: int = swarm.kind[i]
+	spawner.killed[k] += 1
+	if spawner.behaviours[k] != null:
+		spawner.behaviours[k].on_death(self, i)
+	var row: Dictionary = E.KINDS[k]
+	var feet := Vector3(swarm.xs[i], swarm.ys[i], swarm.zs[i])
+	pickups.drop(Pickups.CRYSTAL, feet, float(row["xp"]))
+	if rng.randf() < float(row["gold_chance"]) * (1.0 + stats.value(S.Stat.CURSE)):
+		pickups.drop(Pickups.GOLD, feet + Vector3(0.3, 0.0, 0.0), float(row["gold"]))
+	swarm.kill(i)
 
 
-## Hops chained this run so far, including the current life.
-func hops_chained() -> int:
-	return hops_done + motor.hops_total
+## Damages every enemy whose body centre is within r of point c (through damage_enemy()).
+func damage_area(c: Vector3, r: float, amount: float, source: String) -> void:
+	swarm.grid.query(c.x, c.z, r, area_hits)
+	var r2: float = r * r
+	for i: int in area_hits.duplicate():
+		if swarm.alive[i] == 1 and swarm.centre(i).distance_squared_to(c) <= r2:
+			damage_enemy(i, amount, source)
 
 
-## Grave Steps this run so far, including the current life.
+## The one path for damage to the necromancer (nothing while Grave Step's i-frames last).
+func damage_player(amount: float) -> void:
+	if motor.invulnerable():
+		return
+	hp -= amount
+	damage_taken += amount
+
+
+## Heals the necromancer, up to max_hp.
+func heal(amount: float) -> void:
+	hp = minf(max_hp, hp + amount)
+
+
+## A pickup reached the necromancer: XP (× XP Gain, levelling up as it crosses
+## thresholds) or gold.
+func collect(kind: int, value: float) -> void:
+	if kind == Pickups.GOLD:
+		gold += int(value)
+		gold_picked += int(value)
+		return
+	var v: float = value * stats.value(S.Stat.XP_GAIN)
+	crystals += 1
+	xp_total += v
+	xp += v
+	while xp >= xp_needed():
+		xp -= xp_needed()
+		level += 1
+		level_ups.pending += 1
+		if first_level_at < 0.0:
+			first_level_at = t
+
+
+## Grave Steps this run.
 func grave_steps() -> int:
-	return steps_done + motor.steps_used
-
-
-## Grave Step slides this run so far, including the current life.
-func grave_step_slides() -> int:
-	return carries_done + motor.carries
+	return motor.steps_used
 
 
 ## Average horizontal speed so far, m/s.
@@ -168,38 +276,62 @@ func avg_speed() -> float:
 	return speed_sum / float(maxi(1, ticks))
 
 
-func _contact(dt: float) -> void:
-	if motor.invulnerable():
-		return
-	var p: Vector3 = motor.pos
-	swarm.grid.query(p.x, p.z, CombatData.CONTACT_RANGE, swarm.near)
-	var r2: float = CombatData.CONTACT_RANGE * CombatData.CONTACT_RANGE
-	for i: int in swarm.near:
-		if swarm.alive[i] == 0 or p.y - swarm.ys[i] > CombatData.CONTACT_HEIGHT:
+## Pushes the stats that live outside RunStats: max HP (a rise also heals by the rise)
+## and the motor's run speed.
+func _apply_stats() -> void:
+	var new_max: float = stats.value(S.Stat.MAX_HP)
+	if new_max > max_hp:
+		hp += new_max - max_hp
+	max_hp = new_max
+	hp = minf(hp, max_hp)
+	motor.run_speed_mult = stats.value(S.Stat.MOVE_SPEED)
+	stats_seen = stats.version
+
+
+func _objects(inp: PlayerInput, dt: float) -> void:
+	var best: MapObject = null
+	var best_d: float = INF
+	for o: MapObject in objects:
+		if not o.alive:
 			continue
+		o.step(self, dt)
+		if inp.interact_pressed and o.alive:
+			var d: float = o.distance_to_player(self)
+			if d <= o.radius and d < best_d:
+				best_d = d
+				best = o
+	if best != null:
+		best.interact(self)
+
+
+func _contact(dt: float) -> void:
+	var p: Vector3 = motor.pos
+	swarm.grid.query(p.x, p.z, C.CONTACT_RANGE + swarm.max_radius, area_hits)
+	for i: int in area_hits:
+		if swarm.alive[i] == 0 or p.y - swarm.ys[i] > C.CONTACT_HEIGHT:
+			continue
+		var reach: float = C.CONTACT_RANGE + swarm.radius[i] - C.ENEMY_RADIUS
 		var dx: float = swarm.xs[i] - p.x
 		var dz: float = swarm.zs[i] - p.z
-		if dx * dx + dz * dz <= r2:
-			var dmg: float = CombatData.CONTACT_DPS * dt
-			hp -= dmg
-			damage_taken += dmg
+		if dx * dx + dz * dz <= reach * reach:
+			damage_player(swarm.dps[i] * dt)
 
 
 func _stuck_check() -> void:
 	var stuck: int = 0
 	var p: Vector3 = motor.pos
-	if p.distance_to(player_check) < CombatData.STUCK_MIN_MOVE:
+	if player_travel < C.STUCK_MIN_MOVE:
 		stuck += 1  # the necromancer itself (the bot never stands still)
-	player_check = p
-	for i in CombatData.ALIVE_CAP:
+	player_travel = 0.0
+	for i in C.ALIVE_CAP:
 		if swarm.alive[i] == 0:
 			continue
 		var x: float = swarm.xs[i]
 		var z: float = swarm.zs[i]
 		if is_nan(x) or is_nan(z) or is_inf(x) or is_inf(z):
 			nan_ticks += 1
-		var far: bool = Vector2(x - p.x, z - p.z).length() > CombatData.STUCK_FAR
-		if far and swarm.travel[i] < CombatData.STUCK_MIN_MOVE:
+		var far: bool = Vector2(x - p.x, z - p.z).length() > C.STUCK_FAR
+		if far and swarm.travel[i] < C.STUCK_MIN_MOVE:
 			stuck += 1
 		swarm.travel[i] = 0.0
 	stuck_max = maxi(stuck_max, stuck)

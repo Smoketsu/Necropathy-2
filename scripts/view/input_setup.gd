@@ -1,6 +1,6 @@
 ## InputSetup: adds the game's input actions at startup (GDD §3 controls table):
 ## WASD / left stick move, mouse / right stick camera, Space / A jump, Ctrl / B
-## slide, Shift / RB Grave Step, Esc releases the mouse. Kept as one readable list
+## slide, Shift / RB Grave Step, E / X interact, Esc releases the mouse. Kept as one readable list
 ## here instead of serialized events in project.godot.
 class_name InputSetup
 extends RefCounted
@@ -21,6 +21,7 @@ static func ensure() -> void:
 	_add("jump", [KEY_SPACE], [JOY_BUTTON_A], [])
 	_add("slide", [KEY_CTRL, KEY_C], [JOY_BUTTON_B], [])
 	_add("grave_step", [KEY_SHIFT], [JOY_BUTTON_RIGHT_SHOULDER], [])
+	_add("interact", [KEY_E], [JOY_BUTTON_X], [])
 	_add("release_mouse", [KEY_ESCAPE], [], [])
 
 

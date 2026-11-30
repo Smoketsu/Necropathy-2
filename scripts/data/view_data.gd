@@ -123,3 +123,14 @@ const CLUTTER_KINDS: Array = [
 ]
 ## Clutter stays this far from the necromancer's start, m (keeps the first screen readable).
 const CLUTTER_CLEAR_START: float = 4.0  # TUNING (not in GDD)
+
+# --- Billboards of the run (M1) -------------------------------------------------
+
+## Sprite path of a soul crystal.
+const CRYSTAL_SPRITE: String = "res://assets/sprites/pickups/xp_crystal_s.png"  # TUNING (not in GDD)
+## Sprite path of a gold drop.
+const GOLD_SPRITE: String = "res://assets/sprites/pickups/gold.png"  # TUNING (not in GDD)
+## Size of a pickup's billboard against the pixel scale, ×.
+const PICKUP_SCALE: float = 1.6  # TUNING (not in GDD)
+## Most map objects of one sprite drawn at once.
+const OBJECT_CAP: int = 256  # TUNING (not in GDD)

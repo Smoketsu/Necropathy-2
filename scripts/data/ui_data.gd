@@ -1,0 +1,39 @@
+## UiData: the HUD, card screen and results panel's look (GDD §10: Jersey 10 at N1's
+## fixed sizes, colour with meaning). Nothing here touches the simulation. Data only, no logic.
+class_name UiData
+extends RefCounted
+
+## The UI font (N1's Jersey 10, OFL; licence beside it).
+const FONT: String = "res://assets/fonts/Jersey10-Regular.ttf"  # GDD §10
+## Type sizes, px: small hints, body text, headers, hero numbers (N1's tiers 19 / 28 / 38 / 57).
+const SIZE_SMALL: int = 19  # GDD §10
+## See SIZE_SMALL.
+const SIZE_BODY: int = 28  # GDD §10
+## See SIZE_SMALL.
+const SIZE_HEADER: int = 38  # GDD §10
+## See SIZE_SMALL.
+const SIZE_HERO: int = 57  # GDD §10
+
+## Gold: evolution, coffin, victory, selection, gold held.
+const GOLD: Color = Color(0.95, 0.78, 0.30)  # GDD §10
+## Crimson: danger, damage, defeat, the Reckoning.
+const CRIMSON: Color = Color(0.86, 0.18, 0.22)  # GDD §10
+## Soul-teal: XP, new, affordable.
+const SOUL: Color = Color(0.35, 1.0, 0.85)  # GDD §10
+## Violet: the base of panels.
+const VIOLET: Color = Color(0.16, 0.11, 0.24, 0.92)  # GDD §10
+## Bar and slot background.
+const BAR_BACK: Color = Color(0.05, 0.04, 0.08, 0.8)  # TUNING (not in GDD)
+## Rarity colours, common to legendary.
+const RARITY_COLORS: Array[Color] = [Color(0.85, 0.85, 0.85), Color(0.35, 1.0, 0.85), Color(0.75, 0.45, 1.0), Color(0.95, 0.78, 0.30)]  # TUNING (not in GDD)
+
+## HP bar size, px.
+const HP_BAR_SIZE: Vector2 = Vector2(320, 26)  # TUNING (not in GDD)
+## XP bar height, px (it spans the screen's width).
+const XP_BAR_HEIGHT: float = 12.0  # TUNING (not in GDD)
+## Side of one weapon or tome slot, px.
+const SLOT_SIZE: float = 52.0  # TUNING (not in GDD)
+## Size of one level-up card, px.
+const CARD_SIZE: Vector2 = Vector2(300, 360)  # TUNING (not in GDD)
+## Margin from the screen edges, px.
+const MARGIN: float = 16.0  # TUNING (not in GDD)

@@ -1,17 +1,28 @@
-## GhostHost: the ring of Warrior ghosts (GDD §4). A ghost has no world position of
-## its own: only a post on the Bone Ring around the necromancer and a strike timer.
-## When its timer runs out, a ghost claims the nearest enemy within STRIKE_RANGE of
-## the necromancer (not already claimed by another ghost), flies to it for
-## STRIKE_TRAVEL_TIME, the hit lands, and it snaps back to its post. Ghosts cannot
-## be hurt and block nothing. The follow lag is drawing only (the view does it).
+## GhostHost: the Bone Ring of ghosts (GDD §4), shared by every summon class. A ghost
+## has no world position of its own: only a post relative to the necromancer (angle,
+## radius, height) and its attack state. Melee classes stand on the ring; ranged and
+## support classes stand inside it and slightly above. Classes are interleaved
+## around each ring so no class bunches up on one side. Each class owns a contiguous
+## run of ghost indices [first, first + count) and steps them itself (SummonClass);
+## the host only lays the posts out, holds the per-ghost state, and keeps the list of
+## enemies already claimed by a striking ghost this tick. The ring is re-laid out
+## whenever a class's wanted ghost count changes (a level-up, the Ghost Count stat),
+## capped at ARMY_CAP in slot order. Ghosts cannot be hurt and block nothing; the
+## follow lag is drawing only (the view does it).
 class_name GhostHost
 extends RefCounted
 
 const H := preload("res://scripts/data/host_data.gd")
 
-## Post angle of each ghost on the ring, rad, relative to the necromancer's facing.
+## Arsenal slot of the class each ghost belongs to.
+var owner: PackedInt32Array = PackedInt32Array()
+## Post angle of each ghost, rad, relative to the necromancer's facing.
 var post_angle: PackedFloat32Array = PackedFloat32Array()
-## Seconds until each ghost may strike again.
+## Post distance of each ghost from the necromancer, m.
+var post_radius: PackedFloat32Array = PackedFloat32Array()
+## Post height of each ghost above the necromancer's feet, m.
+var post_height: PackedFloat32Array = PackedFloat32Array()
+## Seconds until each ghost may attack again.
 var timer: PackedFloat32Array = PackedFloat32Array()
 ## Seconds into the current strike of each ghost (-1 = on its post).
 var strike_t: PackedFloat32Array = PackedFloat32Array()
@@ -19,61 +30,102 @@ var strike_t: PackedFloat32Array = PackedFloat32Array()
 var target: PackedInt32Array = PackedInt32Array()
 ## The target slot's EnemySwarm.gen when it was claimed (a changed gen = it died).
 var target_gen: PackedInt32Array = PackedInt32Array()
-## Ring radius for this host's size, m.
-var radius: float = 0.0
-## Scratch list of claimed enemy slots.
+## Ghosts per Arsenal slot as last laid out (0 for spells and empty slots).
+var counts: PackedInt32Array = PackedInt32Array()
+## Outer ring radius for the current host size, m.
+var radius: float = H.RING_RADIUS_MIN
+## Enemy slots claimed by a striking ghost this tick (so two ghosts do not chase one enemy).
 var claimed: PackedInt32Array = PackedInt32Array()
-
-
-func _init(n: int) -> void:
-	radius = lerpf(H.RING_RADIUS_MIN, H.RING_RADIUS_MAX, float(n) / float(H.ARMY_CAP))
-	for k in n:
-		post_angle.append(TAU * float(k) / float(n))
-		timer.append(H.WARRIOR_INTERVAL * float(k) / float(n))  # staggered so strikes ripple
-		strike_t.append(-1.0)
-		target.append(-1)
-		target_gen.append(0)
+## Strikes and shots started by all ghosts this run.
+var attacks: int = 0
 
 
 ## Number of ghosts.
 func size() -> int:
-	return post_angle.size()
+	return owner.size()
+
+
+## Re-lays the ring if any class's wanted ghost count changed. Called once a tick by Arsenal.
+func sync(sim: Sim) -> void:
+	var weapons: Array[Weapon] = sim.arsenal.weapons
+	var want := PackedInt32Array()
+	var left: int = H.ARMY_CAP
+	for w: Weapon in weapons:
+		var n: int = 0
+		if w is SummonClass:
+			n = mini(left, (w as SummonClass).wanted_ghosts(sim))
+		left -= n
+		want.append(n)
+	if want != counts:
+		_layout(sim, want)
+
+
+## Fills `claimed` with the targets of ghosts already mid-strike. Called once a tick before the classes step.
+func begin_tick() -> void:
+	claimed.clear()
+	for k in size():
+		if strike_t[k] >= 0.0:
+			claimed.append(target[k])
 
 
 ## World position of ghost k's post for a necromancer at feet p facing f (unit, x z).
 func post_pos(k: int, p: Vector3, f: Vector2) -> Vector3:
 	var a: float = atan2(f.y, f.x) + post_angle[k]
-	return p + Vector3(cos(a) * radius, H.POST_HEIGHT, sin(a) * radius)
+	var r: float = post_radius[k]
+	return p + Vector3(cos(a) * r, post_height[k], sin(a) * r)
 
 
-## Advances every ghost one tick; hits go through sim.damage_enemy().
-func step(sim: Sim, dt: float) -> void:
-	var swarm: EnemySwarm = sim.swarm
-	var centre: Vector3 = sim.motor.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0)
-	claimed.clear()
-	for k in size():
-		if strike_t[k] >= 0.0:
-			claimed.append(target[k])
-	for k in size():
-		if strike_t[k] >= 0.0:
-			strike_t[k] += dt
-			if strike_t[k] >= H.STRIKE_TRAVEL_TIME:
-				var e: int = target[k]
-				if swarm.alive[e] == 1 and swarm.gen[e] == target_gen[k]:
-					sim.damage_enemy(e, H.WARRIOR_DAMAGE, Sim.SRC_GHOST)
-				strike_t[k] = -1.0  # snap back to the post
-				target[k] = -1
-			continue
-		timer[k] -= dt
-		if timer[k] > 0.0:
-			continue
-		var e2: int = swarm.nearest(centre, H.STRIKE_RANGE, claimed)
-		if e2 < 0:
-			timer[k] = 0.0
-			continue
-		claimed.append(e2)
-		target[k] = e2
-		target_gen[k] = swarm.gen[e2]
-		strike_t[k] = 0.0
-		timer[k] += H.WARRIOR_INTERVAL
-		sim.ghost_strikes += 1
+func _layout(sim: Sim, want: PackedInt32Array) -> void:
+	counts = want
+	var total: int = 0
+	for n: int in want:
+		total += n
+	owner.resize(total)
+	post_angle.resize(total)
+	post_radius.resize(total)
+	post_height.resize(total)
+	timer.resize(total)
+	strike_t.resize(total)
+	target.resize(total)
+	target_gen.resize(total)
+	radius = lerpf(H.RING_RADIUS_MIN, H.RING_RADIUS_MAX, float(total) / float(H.ARMY_CAP))
+	# Contiguous index runs per class, in slot order.
+	var first := PackedInt32Array()
+	var k: int = 0
+	for s in want.size():
+		first.append(k)
+		var w: Weapon = sim.arsenal.weapons[s]
+		if w is SummonClass:
+			var sc := w as SummonClass
+			sc.first = k
+			sc.count = want[s]
+			var iv: float = sc.attack_interval(sim)
+			for j in want[s]:
+				owner[k + j] = s
+				timer[k + j] = iv * float(j) / float(want[s])  # staggered so attacks ripple
+				strike_t[k + j] = -1.0
+				target[k + j] = -1
+				target_gen[k + j] = 0
+		k += want[s]
+	# Posts: classes interleaved round-robin around the outer (melee) and inner rings.
+	for inner_ring in [false, true]:
+		var order := PackedInt32Array()
+		var most: int = 0
+		for n: int in want:
+			most = maxi(most, n)
+		for j in most:
+			for s in want.size():
+				var w2: Weapon = sim.arsenal.weapons[s]
+				if j < want[s] and (w2 as SummonClass).inner() == inner_ring:
+					order.append(first[s] + j)
+		var m: int = order.size()
+		for i in m:
+			var g: int = order[i]
+			if inner_ring:
+				post_angle[g] = TAU * (float(i) + 0.5) / float(m)
+				post_radius[g] = radius * H.INNER_RADIUS_SHARE
+				post_height[g] = H.INNER_POST_HEIGHT
+			else:
+				post_angle[g] = TAU * float(i) / float(m)
+				post_radius[g] = radius
+				post_height[g] = H.POST_HEIGHT

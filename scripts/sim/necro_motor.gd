@@ -73,6 +73,9 @@ var steps_used: int = 0
 
 ## The surface this motor stands on.
 var ground: Ground
+## Multiplier on RUN_SPEED from the Move Speed run stat, × (1 = the GDD value). Sim sets it;
+## nothing else in the movement model reads run stats, so every other value stays as tuned.
+var run_speed_mult: float = 1.0
 
 
 func _init(g: Ground, start: Vector3) -> void:
@@ -162,7 +165,7 @@ func _ground_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, dt: floa
 			var keep: float = h.length()
 			h = h.move_toward(wish_dir * keep, M.SLIDE_STEER * dt).normalized() * keep
 	elif wish_len > 0.0:
-		var target: float = M.RUN_SPEED * wish_len
+		var target: float = M.RUN_SPEED * run_speed_mult * wish_len
 		if spd > target:
 			var decayed: float = target + (spd - target) * maxf(0.0, 1.0 - M.GROUND_FRICTION * dt)
 			h = h.move_toward(wish_dir * spd, M.RUN_ACCEL * dt)
@@ -195,10 +198,10 @@ func _air_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, yaw_rate: f
 	var h := Vector2(vel.x, vel.z)
 	var before: float = h.length()
 	if wish_len > 0.0:
-		var add: float = M.RUN_SPEED * wish_len - h.dot(wish_dir)
+		var add: float = M.RUN_SPEED * run_speed_mult * wish_len - h.dot(wish_dir)
 		if add > 0.0:
 			h += wish_dir * minf(M.AIR_ACCEL * dt, add)
-		var limit: float = maxf(before, M.RUN_SPEED)
+		var limit: float = maxf(before, M.RUN_SPEED * run_speed_mult)
 		if h.length() > limit:
 			h = h.normalized() * limit
 		# Air strafing: a strafe key held while the camera turns toward it adds speed.

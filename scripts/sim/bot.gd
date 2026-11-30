@@ -4,8 +4,15 @@
 ## the bottom with the slide's speed, and Grave Steps when an enemy gets close or
 ## the ramp is far: on the way to a ramp every dash is a dash-slide (slide held
 ## through the dash's end, a short slide, then back to the hop chain), the Grave
-## Step speed technique of GDD §3.
-## It reads the Sim and writes a PlayerInput; it never touches the simulation.
+## Step speed technique of GDD §3. Between ramps it farms: while a soul crystal or
+## gold lies within SEEK_RANGE with no enemy near it, and none is near the bot, it stops hopping and runs to the nearest one (running
+## sheds the hop speed, so it can turn onto the pickup); an enemy within SEEK_SAFE sends
+## it back to hopping for at least FLEE_TIME. A careful farmer: once the
+## map is littered with crystals it spends most of the run farming, not on the ramps.
+## On a card offer it picks by a fixed policy (choose()): a new weapon, then a weapon
+## upgrade, a new tome (TOME_PREFERENCE order), a tome upgrade (higher rarity first), then heal or gold; with
+## --weapons / --tomes given it takes no new weapon or tome outside those lists.
+## It reads the Sim and writes a PlayerInput or a card index; it never touches the simulation.
 class_name Bot
 extends RefCounted
 
@@ -25,6 +32,14 @@ const STEP_THREAT: float = 1.6  # TUNING (not in GDD), bot behaviour only
 const DASH_SLIDE_MIN_DIST: float = 40.0  # TUNING (not in GDD), bot behaviour only
 ## Seconds the bot keeps sliding after a dash-slide's dash before it hops again.
 const DASH_SLIDE_HOLD: float = 0.3  # TUNING (not in GDD), bot behaviour only
+## New tomes the bot likes best, best first (others after these; Curse is never in it, so last).
+const TOME_PREFERENCE: Array[String] = ["max_hp", "damage", "attack_speed", "ghost_count", "strike_range", "area", "pickup_radius", "xp_gain", "move_speed", "duration", "luck"]  # TUNING (not in GDD), bot behaviour only
+## A pickup lying this close (ground plane, m) makes the bot run to it instead of the ramp.
+const SEEK_RANGE: float = 18.0  # TUNING (not in GDD), bot behaviour only
+## The bot skips a pickup with an enemy this close to it, and stops farming while an enemy is this close to itself, m.
+const SEEK_SAFE: float = 3.0  # TUNING (not in GDD), bot behaviour only
+## After an enemy comes within SEEK_SAFE, the bot hops on toward its ramp for at least this long (no dithering in place), s.
+const FLEE_TIME: float = 0.5  # TUNING (not in GDD), bot behaviour only
 
 ## Index into WorldData.RAMPS of the ramp being visited.
 var ramp: int = 0
@@ -34,10 +49,51 @@ var sliding: bool = false
 var phase_time: float = 0.0
 ## The input handed to the sim each tick (reused).
 var inp: PlayerInput = PlayerInput.new()
+## Ground-plane position of the pickup the bot runs to (valid while seek() is true), m.
+var seek_point: Vector2 = Vector2.ZERO
+## Seconds left before the bot may farm again after an enemy came near, s.
+var flee_left: float = 0.0
+## Ticks spent running to pickups this run.
+var farm_ticks: int = 0
 ## Ramps fully slid this run.
 var ramps_done: int = 0
 ## Seconds left of the current dash-slide (dash plus DASH_SLIDE_HOLD; 0 = none).
 var dash_slide_left: float = 0.0
+## The only new weapons the bot takes (empty = any), from --weapons.
+var allowed_weapons: PackedStringArray = PackedStringArray()
+## The only new tomes the bot takes (empty = any), from --tomes.
+var allowed_tomes: PackedStringArray = PackedStringArray()
+
+
+## Index of the card the bot takes from the offer on screen (highest score, first on a tie).
+func choose(sim: Sim) -> int:
+	var best: int = 0
+	var best_score: float = -INF
+	for i in sim.level_ups.cards.size():
+		var c: Dictionary = sim.level_ups.cards[i]
+		var rarity: float = float(c["rarity"])
+		var score: float = 0.0
+		match String(c["type"]):
+			"weapon_new":
+				score = 100.0 if allowed_weapons.is_empty() or allowed_weapons.has(c["id"]) else -1.0
+			"weapon_up":
+				score = 60.0 + 10.0 * rarity
+			"tome_new":
+				if allowed_tomes.is_empty():
+					var pref: int = TOME_PREFERENCE.find(c["id"])
+					score = 50.0 - float(pref if pref >= 0 else TOME_PREFERENCE.size()) * 0.5
+				else:
+					score = 50.0 if allowed_tomes.has(c["id"]) else -1.0
+			"tome_up":
+				score = 40.0 + 10.0 * rarity
+			"heal":
+				score = 30.0 if sim.hp < sim.max_hp * 0.5 else 5.0
+			_:
+				score = 10.0
+		if score > best_score:
+			best_score = score
+			best = i
+	return best
 
 
 ## Fills and returns the input for this tick.
@@ -51,6 +107,24 @@ func think(sim: Sim) -> PlayerInput:
 	phase_time += MovementData.TICK
 	inp.jump_pressed = false
 	inp.step_pressed = false
+	var centre: Vector3 = m.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0)
+	var threat: bool = sim.swarm.nearest(centre, STEP_THREAT) >= 0
+
+	flee_left = maxf(0.0, flee_left - MovementData.TICK)
+	var near_e: int = sim.swarm.nearest(centre, SEEK_SAFE)
+	if near_e >= 0:
+		flee_left = FLEE_TIME
+	if not sliding and dash_slide_left <= 0.0 and flee_left <= 0.0 and _seek(sim, p):
+		# Farm: run (no hop) straight at the nearest pickup; the ramp's clock waits.
+		phase_time -= MovementData.TICK
+		farm_ticks += 1
+		var to_c: Vector2 = seek_point - p
+		inp.yaw = atan2(-to_c.x, -to_c.y)
+		inp.move = Vector2(0.0, 1.0)
+		inp.jump_held = false
+		inp.slide_held = false
+		inp.step_pressed = threat and m.step_cooldown <= 0.0
+		return inp
 
 	var goal: Vector2
 	if sliding:
@@ -86,8 +160,6 @@ func think(sim: Sim) -> PlayerInput:
 		inp.yaw = vel_yaw
 		inp.move = Vector2(-signf(err), 0.0) if absf(err) > AIM_DEADZONE else Vector2(0.0, 1.0)
 
-	var centre: Vector3 = m.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0)
-	var threat: bool = sim.swarm.nearest(centre, STEP_THREAT) >= 0
 	if m.step_cooldown <= 0.0 and (threat or (not sliding and to_goal.length() > DASH_SLIDE_MIN_DIST)):
 		inp.step_pressed = true
 		if not sliding:
@@ -100,3 +172,20 @@ func think(sim: Sim) -> PlayerInput:
 		inp.slide_held = true
 		inp.jump_held = false
 	return inp
+
+
+## True if a pickup lies within SEEK_RANGE of ground point p; the nearest goes in seek_point.
+func _seek(sim: Sim, p: Vector2) -> bool:
+	var pk: Pickups = sim.pickups
+	var best: float = SEEK_RANGE * SEEK_RANGE
+	var found: bool = false
+	for i in pk.alive.size():
+		if pk.alive[i] == 0:
+			continue
+		var q := Vector2(pk.pos[i].x, pk.pos[i].z)
+		var d2: float = q.distance_squared_to(p)
+		if d2 < best and sim.swarm.nearest(pk.pos[i], SEEK_SAFE) < 0:
+			best = d2
+			seek_point = q
+			found = true
+	return found

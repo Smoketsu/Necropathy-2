@@ -1,0 +1,133 @@
+## WorldSprites: draws everything in the Sim that is a billboard (GDD §11, §13): the
+## necromancer, every enemy kind, the ghosts of every summon class, every shot
+## sprite, soul crystals, gold and map objects. One MultiMesh per sprite (made the
+## first time that sprite is needed), filled from the front each frame and cut with
+## visible_instance_count, so a new kind, class, shot or object needs no change
+## here: it only names its sprite in its data. The ghost ring is drawn around a
+## lagged copy of the necromancer (GHOST_FOLLOW_LAG); that lag is drawing only.
+class_name WorldSprites
+extends Node3D
+
+const V := preload("res://scripts/data/view_data.gd")
+const H := preload("res://scripts/data/host_data.gd")
+const C := preload("res://scripts/data/combat_data.gd")
+const R := preload("res://scripts/data/run_data.gd")
+const E := preload("res://scripts/data/enemy_data.gd")
+
+## Necromancer position the ghost ring is drawn around: lags the real one by GHOST_FOLLOW_LAG, m.
+var ring_pos: Vector3 = Vector3.ZERO
+## Necromancer facing the ghost ring is drawn with, smoothed like ring_pos (unit, x z).
+var ring_facing: Vector2 = Vector2(0.0, -1.0)
+## One MultiMesh per layer key ("<kind>:<sprite path>"); view only, never iterated for gameplay.
+var layers: Dictionary = {}
+## Instances filled this frame per layer key.
+var used: Dictionary = {}
+## The upright billboard shader.
+var sprite_shader: Shader
+## The additive soul-teal ghost shader.
+var ghost_shader: Shader
+
+
+func _init() -> void:
+	sprite_shader = load("res://shaders/billboard.gdshader")
+	ghost_shader = load("res://shaders/ghost.gdshader")
+
+
+## Draws the sim as it is now. cam_right: the camera's right on the ground plane; player_flip: ±1.
+func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> void:
+	var m: NecroMotor = sim.motor
+	_put("p:necromancer", "res://assets/sprites/necromancer.png", sprite_shader, 1, 1.0, m.pos, player_flip)
+
+	# Ghosts: posts around a lagged necromancer (drawing only); a striking ghost flies to its target.
+	var k: float = 1.0 - exp(-delta / H.GHOST_FOLLOW_LAG)
+	ring_pos = ring_pos.lerp(m.pos, k)
+	if ring_pos.distance_to(m.pos) > 30.0:
+		ring_pos = m.pos  # a teleport; do not stream across the map
+	var f: Vector2 = ring_facing.lerp(m.facing, k)
+	ring_facing = f.normalized() if f.length() > 0.01 else m.facing
+	var host: GhostHost = sim.host
+	for g in host.size():
+		var w := sim.arsenal.weapons[host.owner[g]] as SummonClass
+		var p: Vector3 = host.post_pos(g, ring_pos, ring_facing)
+		p.y = maxf(p.y, sim.ground.height(p.x, p.z) + 0.1)  # keep posts out of hillsides
+		var flip: float = player_flip
+		var prog: float = w.strike_progress(sim, g)
+		if prog >= 0.0:
+			var e: Vector3 = sim.swarm.centre(host.target[g]) - Vector3(0.0, 0.6, 0.0)
+			p = p.lerp(e, prog)
+			var side: float = (e - m.pos).dot(cam_right)
+			flip = signf(side) if absf(side) > 0.01 else flip
+		_put("g:" + String(w.row["sprite"]), w.row["sprite"], ghost_shader, H.ARMY_CAP, 1.0, p, flip)
+
+	# Enemies by kind.
+	var sw: EnemySwarm = sim.swarm
+	for i in C.ALIVE_CAP:
+		if sw.alive[i] == 0:
+			continue
+		var ep := Vector3(sw.xs[i], sw.ys[i], sw.zs[i])
+		var spr: String = E.KINDS[sw.kind[i]]["sprite"]
+		_put("e:" + spr, spr, sprite_shader, C.ALIVE_CAP, 1.0, ep, 1.0 if (m.pos - ep).dot(cam_right) >= 0.0 else -1.0)
+
+	# Shots by sprite.
+	var shots: Shots = sim.shots
+	for b in C.SHOT_POOL:
+		if shots.life[b] <= 0.0:
+			continue
+		var spr2: String = shots.sprites[shots.sprite[b]]
+		_put("s:" + spr2, spr2, sprite_shader, C.SHOT_POOL, 1.0, shots.pos[b] - Vector3(0.0, 0.08, 0.0),
+				1.0 if shots.dir[b].dot(cam_right) >= 0.0 else -1.0)
+
+	# Pickups.
+	var pk: Pickups = sim.pickups
+	for i in R.PICKUP_POOL:
+		if pk.alive[i] == 0:
+			continue
+		var spr3: String = V.GOLD_SPRITE if pk.kind[i] == Pickups.GOLD else V.CRYSTAL_SPRITE
+		_put("k:" + spr3, spr3, sprite_shader, R.PICKUP_POOL, V.PICKUP_SCALE, pk.pos[i] - Vector3(0.0, 0.2, 0.0), 1.0)
+
+	# Map objects.
+	for o: MapObject in sim.objects:
+		if o.alive and o.sprite != "":
+			_put("o:" + o.sprite, o.sprite, sprite_shader, V.OBJECT_CAP, 1.0, o.pos, 1.0)
+
+	for key: String in layers:
+		(layers[key] as MultiMesh).visible_instance_count = int(used.get(key, 0))
+	used.clear()
+
+
+func _put(key: String, path: String, shader: Shader, cap: int, scale: float, p: Vector3, flip: float) -> void:
+	var mm: MultiMesh = layers.get(key)
+	if mm == null:
+		mm = _make(path, shader, cap, scale)
+		layers[key] = mm
+	var n: int = int(used.get(key, 0))
+	if n >= mm.instance_count:
+		return
+	mm.set_instance_transform(n, Transform3D(Basis.IDENTITY, p))
+	mm.set_instance_custom_data(n, Color(flip, 0.0, 0.0, 0.0))
+	used[key] = n + 1
+
+
+## One MultiMesh of upright billboards for one sprite, origin at the sprite's feet.
+func _make(path: String, shader: Shader, count: int, scale: float) -> MultiMesh:
+	var tex: Texture2D = load(path)
+	var quad := QuadMesh.new()
+	quad.size = tex.get_size() * V.PIXEL_SIZE * scale
+	quad.center_offset = Vector3(0.0, quad.size.y * 0.5, 0.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("tex", tex)
+	if shader == ghost_shader:
+		mat.set_shader_parameter("tint", V.GHOST_TINT)
+	quad.material = mat
+	var mmesh := MultiMesh.new()
+	mmesh.transform_format = MultiMesh.TRANSFORM_3D
+	mmesh.use_custom_data = true
+	mmesh.mesh = quad
+	mmesh.instance_count = count
+	mmesh.visible_instance_count = 0
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mmesh
+	mi.custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # instances roam the whole map
+	add_child(mi)
+	return mmesh
