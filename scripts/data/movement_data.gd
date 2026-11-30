@@ -40,6 +40,11 @@ const SLIDE_FRICTION: float = 1.5  # TUNING (GDD §3 said 0.6 1/s)
 const SLIDE_SLOPE_GAIN: float = 1.0  # GDD §3
 ## Below this horizontal speed a slide cannot start and a running slide ends, m/s.
 const SLIDE_MIN_SPEED: float = 4.0  # GDD §3
+## Ground steeper than this grade (rise per metre of run, unitless; 1.0 = 45°) is a sheer wall:
+## it cannot be walked, slid, hopped or Grave Stepped up, only down or along, and the necromancer
+## always slides on it. Slide slopes stay below it (the steepest, with the hills under it, is about
+## 0.93); ramp backs (MapData.RAMP_BACK / LINE_BACK, at least 1.75) and ramp sides are above it.
+const WALL_GRADE: float = 1.0  # TUNING (not in GDD) owner request Nov 30, 2026: climbing ramp backs launched across the map
 ## Steering strength while sliding, m/s² (turns the slide without adding speed).
 const SLIDE_STEER: float = 6.0  # TUNING (not in GDD)
 
