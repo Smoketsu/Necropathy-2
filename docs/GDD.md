@@ -153,7 +153,7 @@ machine and stays deterministic (section 13).
 | `SLIDE_SLOPE_GAIN` | 1.0 | × gravity along slope | How much of the downhill pull a slide turns into speed. |
 | `SLIDE_MIN_SPEED` | 4.0 | m/s | Below this a slide ends and the necromancer stands up. |
 | `SOFT_SPEED_CAP` | 16 | m/s | Horizontal speed above which the decay below applies. |
-| `OVERSPEED_DECAY` | 1.5 | 1/s | Rate at which speed above `SOFT_SPEED_CAP` bleeds off. |
+| `OVERSPEED_DECAY` | 0.75 | 1/s | Rate at which speed above `SOFT_SPEED_CAP` bleeds off: the excess halves about every 0.9 s. |
 | `GRAVE_STEP_DISTANCE` | 6 | m | Length of the Grave Step dash. |
 | `GRAVE_STEP_IFRAMES` | 0.2 | s | Invulnerable time during the dash (N1 value). |
 | `GRAVE_STEP_COOLDOWN` | 5 | s | Time between dashes (N1 value). |
@@ -502,6 +502,7 @@ Later, not in version 1: more maps and factions from N1's acts, co-op, leaderboa
 | Nov 29, 2026 | **Summons are ghosts that track with the player**, not physical bodies, so they keep up no matter what (section 4). | Owner answer. |
 | Nov 30, 2026 | **Grave Step momentum carries into a slide**: a dash that ends with slide held (or pressed within 0.1 s) keeps its velocity (`GRAVE_STEP_SLIDE_CARRY` = 1.0, full) as the slide's start; the existing friction, slope pull and soft-cap decay bleed it off, so it is a speed technique, not an exploit (one dash-slide on flat: 40 → 16.6 m/s in 2 s; used every 5 s cooldown with hops: peaks ~31 m/s at 0.5 s, ~16 between). Plus view-only speed effects (FOV, pull-back, streaks, near-ground detail, clutter). | Owner request ("the momentum from grave step should be conserved when trying to slide. I need a greater sense of speed here"). |
 | Nov 29, 2026 | **Slide friction is a constant deceleration** (1.5 m/s²), not a share of speed (0.6 1/s): a proportional drag capped a 17° slide near 9 m/s, barely above `RUN_SPEED`; now slopes build speed up to the soft cap and a flat slide from 10 m/s lasts about 4 s. | M0 prototype tuning. |
+| Nov 30, 2026 | **Overspeed decay lowered** from 1.5 to 0.75 1/s: speed above the soft cap (a Grave Step slide, a ramp) lasts twice as long. The value 0.75 is a first pick. | Owner request. |
 
 ### 15.1 Open Questions for the owner
 

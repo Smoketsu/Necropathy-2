@@ -122,7 +122,9 @@ static func _overspeed_decays() -> void:
 		m.step(inp)
 		falling = falling and m.speed() < prev
 		prev = m.speed()
-	_check(falling and m.speed() > M.SOFT_SPEED_CAP and m.speed() < 18.0,
+	# Expected speed after 2 s from the data: the excess over the cap shrinks by exp(-decay * t), m/s.
+	var want: float = M.SOFT_SPEED_CAP + (26.0 - M.SOFT_SPEED_CAP) * exp(-M.OVERSPEED_DECAY * 2.0)
+	_check(falling and m.speed() > M.SOFT_SPEED_CAP and absf(m.speed() - want) < 0.3,
 		"overspeed decays toward SOFT_SPEED_CAP (26.00 -> %.2f m/s in 2 s, cap %.1f)" % [m.speed(), M.SOFT_SPEED_CAP])
 
 

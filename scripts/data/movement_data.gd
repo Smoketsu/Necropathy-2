@@ -46,7 +46,7 @@ const SLIDE_STEER: float = 6.0  # TUNING (not in GDD)
 ## Horizontal speed above which overspeed decays, m/s.
 const SOFT_SPEED_CAP: float = 16.0  # GDD §3
 ## Rate at which speed above SOFT_SPEED_CAP bleeds off, 1/s (fraction of the excess per second).
-const OVERSPEED_DECAY: float = 1.5  # GDD §3
+const OVERSPEED_DECAY: float = 0.75  # GDD §3 (was 1.5; halved Nov 30, 2026, owner request: speed above the cap lasts twice as long)
 
 ## Length of the Grave Step dash, m.
 const GRAVE_STEP_DISTANCE: float = 6.0  # GDD §3
