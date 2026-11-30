@@ -79,7 +79,7 @@ func _gate(sim: Sim) -> void:
 	else:
 		s = cam.unproject_position(p)
 	var inset := Vector2(U.GATE_MARKER_INSET, U.GATE_MARKER_INSET)
-	s = s.clamp(inset, size - inset)
+	s = s.clamp(Vector2(inset.x, U.GATE_MARKER_TOP), size - inset)
 	gate_label.position = s - gate_label.size * 0.5
 
 

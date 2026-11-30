@@ -1,7 +1,8 @@
 ## Main: the entry point. With `-- --autotest [--seed=N] [--seconds=S] [--weapons=a,b]
 ## [--tomes=a,b] [--evolve-at=T] [--boss-at=T]` or `-- --selfcheck` it runs that headless and quits with its exit
 ## code. With `-- --bot` (or `?bot` on the Web) the bot plays in the 3D view, picking
-## its own cards (`--boss-at=T`, `--weapons=` and `--tomes=` work here too, for testing). Otherwise it builds the 3D view of the run: the terrain mesh from
+## its own cards (`--boss-at=T`, `--weapons=` and `--tomes=` work here too, and `--gold=N` starts the view's
+## run with N gold, for testing). Otherwise it builds the 3D view of the run: the terrain mesh from
 ## Ground, the hashed clutter, the orbit camera with its speed effects (FOV,
 ## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites),
 ## the HUD, the card screen (the mouse is released while it shows and recaptured
@@ -71,6 +72,7 @@ func _ready() -> void:
 	var weapons := PackedStringArray()
 	var tomes := PackedStringArray()
 	var evolve_at: float = -1.0
+	var start_gold: int = 0  # gold the view's run starts with (`--gold=N`, testing), gold
 	for a: String in args:
 		if a.begins_with("--seed="):
 			seed_value = int(a.get_slice("=", 1))
@@ -84,6 +86,8 @@ func _ready() -> void:
 			evolve_at = float(a.get_slice("=", 1))
 		elif a.begins_with("--boss-at="):
 			boss_at = float(a.get_slice("=", 1))
+		elif a.begins_with("--gold="):
+			start_gold = int(a.get_slice("=", 1))
 	if args.has("--selfcheck"):
 		get_tree().quit(SelfCheck.run())
 		return
@@ -99,8 +103,9 @@ func _ready() -> void:
 		bot = Bot.new()
 		bot.allowed_weapons = weapons  # --weapons / --tomes work for the view's bot as in the autotest
 		bot.allowed_tomes = tomes
-		sim.level_ups.forced_weapons = weapons
-		sim.level_ups.forced_tomes = tomes
+	sim.gold = start_gold  # --gold=N (view testing: coffins right away)
+	sim.level_ups.forced_weapons = weapons  # and put those on the offers in any view run (testing)
+	sim.level_ups.forced_tomes = tomes
 	cam_pivot = sim.motor.pos
 	_build_world()
 	sprites = WorldSprites.new()

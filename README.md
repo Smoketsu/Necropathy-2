@@ -15,6 +15,9 @@ Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as describ
 ![The level-up card screen](docs/m1/level_up.png)
 ![A generated map with a slide line and a point of interest](docs/m1/map.png)
 ![Sir Alaric: a Hammerfall ring, a charge lane and his guard](docs/m1/alaric.png)
+![A level-up offering two new weapons](docs/m1/level_up_new_weapon.png)
+![The relic row and a coffin's reward line](docs/m1/relic_row.png)
+![Sir Alaric with his bar and a Hammerfall ring, in the Web build](docs/m1/alaric_bar.png)
 
 ## Running
 
@@ -27,7 +30,7 @@ godot                                              # play (opens scenes/main.tsc
 godot -- --bot                                     # watch the autotest bot play in the 3D view
 godot --headless -- --selfcheck                    # movement asserts; exit code 1 on any failure
 godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T]
-godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--boss-at=T]
+godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T]
 ```
 
 A run is one 10:00 depth. Death ends it with a results panel (time, level, kills, gold); Restart
@@ -238,7 +241,8 @@ godot --headless --export-release "Web" build/web/index.html   # needs the 4.3 w
 cd build/web && python3 -m http.server 8765                      # then open http://localhost:8765/?bot
 ```
 
-`?bot` in the URL lets the bot play (it picks its own cards). `build/` is git-ignored; the playable
+`?bot` in the URL lets the bot play (it picks its own cards). The desktop view also takes `-- --bot`,
+`--seed=N`, `--weapons=` / `--tomes=`, `--boss-at=T` and `--gold=N` (start with N gold), for testing. `build/` is git-ignored; the playable
 build is published by copying the exported `index.*` files to the `gh-pages` branch.
 
 ## Known limitations (M1)
