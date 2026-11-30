@@ -6,11 +6,13 @@ This repository now holds the **M1 foundation** (GDD §14): one 10:00 depth on t
 with the run loop (clock, death, results, restart), soul crystals and gold, levels and the
 level-up card screen with rarities, the weapon framework (Shadow Bolt and the Skeleton Warrior on
 it), twelve tomes through one run-stat path, three Covenant enemy kinds on a spawn timeline, the
-HUD and the bot. The rest of M1 (more weapons, map generation and points of interest, Sir Alaric,
-UI polish) plugs into it: see [`docs/m1/EXTENDING.md`](docs/m1/EXTENDING.md).
+HUD and the bot, plus the **M1 map**: a seeded Graveyard layout (hills, ramps and three long slide
+lines), Soul Fonts, coffins, grave mounds, the Boss Gate and 15 relics. The rest of M1 (more weapons,
+Sir Alaric, UI polish) plugs into it: see [`docs/m1/EXTENDING.md`](docs/m1/EXTENDING.md).
 
 ![The HUD in the Web build](docs/m1/hud.png)
 ![The level-up card screen](docs/m1/level_up.png)
+![A generated map with a slide line and a point of interest](docs/m1/map.png)
 
 ## Running
 
@@ -39,7 +41,7 @@ the boss work). No menus beyond that.
 | Slide (gains speed downhill) | Ctrl or C | B |
 | Grave Step (dash, i-frames) | Shift | RB |
 | Dash-slide: keep Grave Step's speed | Hold slide as the dash ends (or press it within 0.1 s) | Hold B |
-| Interact (points of interest, later in M1) | E | X |
+| Interact (wake a Soul Font, open a coffin or the Boss Gate) | E | X |
 | Pick a level-up card | Click it, or 1 / 2 / 3 (the mouse is freed while the cards show) | |
 
 Air strafing: in the air, hold A or D while turning the camera the same way; each hop can add up
@@ -82,7 +84,9 @@ scripts/data/                       every tunable number, no logic
   spawn_data.gd                     the depth's spawn timeline, HP / damage growth, the placeholder Reckoning
   host_data.gd                      GDD §4 ghost host: cap, ring shape
   combat_data.gd                    enemy pool and contact, spawn ring, shot pool, stuck check
-  world_data.gd                     hills and the six ramps
+  world_data.gd                     the hill waves, ramp falloff, world size (the M0 grey box's ramps as the fallback)
+  map_data.gd                       map generation (ramps, slide lines, placement) and the points of interest's numbers
+  relic_data.gd                     the 15 relics: one row each, rarity odds, triggered-relic numbers
   view_data.gd, ui_data.gd          camera, sprite scale, colours, fog; HUD fonts, sizes, colours
 scripts/sim/                        the simulation (headless)
   sim.gd                            one run: state, clock, damage_enemy() / damage_player() single paths, XP, tallies
@@ -97,24 +101,29 @@ scripts/sim/                        the simulation (headless)
   reckoning.gd                      what happens at 0:00 (placeholder)
   pickups.gd                        soul crystals and gold: lie, fly in, collect
   level_ups.gd                      card offers: draw, rarity, apply, queue
-  map_object.gd                     the base of points of interest (none placed yet)
-  ground.gd                         height(x, z) / normal(x, z): the world as a pure function
+  map_object.gd                     the base of points of interest
+  map_gen.gd                        the seeded layout: hill phases, ramps and slide lines, point-of-interest placement
+  soul_font.gd, coffin.gd, grave_mound.gd, boss_gate.gd   the points of interest
+  relics.gd                         relics held: grant / roll, triggered effects
+  ground.gd                         height(x, z) / normal(x, z): the world as a pure function (shape set by MapGen)
   necro_motor.gd                    the necromancer's momentum simulation
   spatial_hash.gd                   grid on the ground plane, rebuilt every tick
   player_input.gd                   one tick of intent (from the view or the bot)
-  bot.gd                            farms crystals, hops to and slides the ramps, picks cards
+  bot.gd                            farms crystals, hops to and slides the ramps, visits points of interest, picks cards
 scripts/test/autotest.gd            full-depth headless run, summary lines, exit code
 scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
 scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use
-scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer
+scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
+scripts/view/map_hud.gd             Boss Gate marker, relic row, new-relic line
 scripts/view/card_screen.gd         the level-up cards
 scripts/view/results_panel.gd       the end-of-run panel
 scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per sprite), decoration only
 scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
 shaders/                            upright billboard, additive soul-teal ghost and terrain shaders
-assets/sprites/, assets/icons/      N1 sprites (necromancer, Warrior, recruit, footman, purifier, bolt, crystal) and icons
+assets/sprites/, assets/icons/      N1 sprites (necromancer, Warrior, recruit, footman, purifier, bolt, crystal; objects/:
+                                    font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the 15 relics)
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
 ```
 
@@ -131,6 +140,15 @@ assets/fonts/                       Jersey 10 (OFL, licence beside it)
   Ghost classes share the Bone Ring (melee on it, ranged and support inside and above), up to 40.
 - **Tomes:** 4 slots, 5 levels, all twelve GDD §6 lines. Every modifier goes through `RunStats`:
   `(base + flat) × (1 + pct) × mult`. Move Speed multiplies `RUN_SPEED` only.
+- **Map:** generated from the seed (`map_gen.gd`, `map_data.gd`): the hill waves with seeded phases,
+  one ordinary ramp 35-60 m from the start, three long slide lines (52-64 m tall, 145-175 m long; a
+  straight slide reaches ~36-38 m/s from a hop-chain entry and ~45-48 from a dash-slide entry, against
+  ~24 / ~41 on the ordinary ramps) and the other ordinary ramps.
+- **Points of interest:** the **Boss Gate** (E opens it; it sets `Sim.boss_requested` for the boss
+  work; a crimson marker shows where it is), 8 **Soul Fonts** (E wakes one, then stay 8 s in its 4 m
+  circle; 1 of 3 small stat boosts), 12 **coffins** (30 gold, ×1.25 per coffin opened; a relic) and
+  10 **grave mounds** (run over one: +1 ghost per summon class for 45 s).
+- **Relics:** 15, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line.
 - **Enemies:** Covenant Recruit, Crimson Footman (slow, tough), Purifier (fast, fragile) on a
   timeline of streams and waves; HP grows 15% and contact damage 8% per minute.
 
@@ -161,6 +179,9 @@ player: hp_end=…/max damage_taken=… deaths=… pos=(…)
 speed: top=… avg=…                               horizontal m/s (Grave Step's fixed dash speed excluded)
 hops: chained=… best_chain=… grave_steps=… ramps_slid=… bot_farm=…
 grave_step_slide: carries=… peak=… last_after_2s=…
+map: ramps=… lines=… tallest=… longest=… shape=… objects=…   shape = a ground checksum (differs per seed)
+objects: fonts=claimed/placed coffins=opened/placed next_coffin=… mounds=taken/placed gate=… boss_requested=… bot_poi=…
+relics: total=… banner_novas=… banner_dmg=… healed=… held: <id> x…, …
 health: stuck_units=… nan_ticks=…
 summary end
 ```
@@ -178,15 +199,20 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 
 ## Known limitations (M1 foundation)
 
-- No map generation, points of interest, elites, miniboss or boss yet (other M1 work); the
-  Reckoning is a placeholder flood; no evolutions (M2).
+- No elites, miniboss or boss yet (other M1 work); opening the Boss Gate only sets
+  `Sim.boss_requested`; the Reckoning is a placeholder flood; no evolutions (M2): coffins always give
+  a relic (one marked call site in `coffin.gd` for the evolution check).
+- Of the GDD §8 points of interest only the Soul Font, coffin, grave mound and Boss Gate exist; a
+  Soul Font's circle is not drawn on the ground (the prompt shows its charge).
+- The bot never sets out for a slide line, so its `speed: top` mostly reflects ordinary ramps and
+  dash-slides; its survival on generated maps is noisy (2 of seeds 1-4 and 7 survive the 10:00).
 - The bot farms crystals more than it rides the ramps once the map is littered with them, so its
   movement numbers are lower than in M0; it survives the 10:00 in about half the seeds.
 - Headless runs of the 3D view (`--bot` without a window) print a dummy-renderer
   `mesh_get_surface_count` error; the autotest and the real renderer do not.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
-- The ramps (14-20 m high) top a dash-slide out near 42 m/s; the 55-60 m/s lines the GDD's speed
-  curve allows need taller or chained ramps.
+- The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
+  so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).
 - Running ignores slope steepness, so the steep backs of the ramps can be run straight up.
 - No menus, audio or saves.
 - The clutter is built once for the whole 300 m map at startup (~8,000 quads); a bigger map would
