@@ -32,6 +32,7 @@ static func run() -> int:
 	_grave_step()
 	_grave_step_slide()
 	_rise_soft_cap()
+	_steep_friction()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -102,6 +103,29 @@ static func _slide_down_ramp_gains() -> void:
 		m.step(inp)
 	_check(m.sliding and m.on_ground and m.speed() > start + 3.0,
 		"slide down a 17° ramp ends faster (%.2f -> %.2f m/s in 2 s)" % [start, m.speed()])
+
+
+## Height gained in 3 s on a plane of the given grade, starting at `speed` m/s straight uphill
+## with forward held (and slide, if `slide`), m.
+static func _climb(grade: float, speed: float, slide: bool) -> float:
+	var m := NecroMotor.new(Ground.plane(Vector2(0.0, -grade)), Vector3.ZERO)  # -z is uphill
+	m.vel = Vector3(0.0, 0.0, -speed)
+	var inp := _forward()
+	inp.slide_held = slide
+	for i in 180:
+		m.step(inp)
+	return m.pos.y
+
+
+static func _steep_friction() -> void:
+	var wall: float = M.STEEP_GRADE + 0.7  # a sheer ramp back (56°)
+	var hill: float = M.STEEP_GRADE  # the steepest ground that is not braked
+	var run_wall: float = _climb(wall, M.RUN_SPEED, false)
+	var slide_wall: float = _climb(wall, 40.0, true)
+	var run_hill: float = _climb(hill, M.RUN_SPEED, false)
+	var free: float = M.RUN_SPEED * hill * 3.0  # unbraked climb of the hill in 3 s, m
+	_check(run_wall < 0.1 * run_hill and slide_wall < run_hill and absf(run_hill - free) < 0.01,
+		"steep ground brakes uphill speed (3 s up a %.2f wall: run %.1f m, 40 m/s slide %.1f m; up a %.2f hill %.1f m, unbraked)" % [wall, run_wall, slide_wall, hill, run_hill])
 
 
 static func _slide_flat_loses() -> void:
