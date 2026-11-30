@@ -48,3 +48,7 @@ const RELIC_TOAST_TIME: float = 4.0  # TUNING (not in GDD)
 const GATE_MARKER_HEIGHT: float = 4.5  # TUNING (not in GDD)
 ## The gate marker stays this far inside the screen edges, px.
 const GATE_MARKER_INSET: float = 60.0  # TUNING (not in GDD)
+## Size of the boss's health bar, px.
+const BOSS_BAR_SIZE: Vector2 = Vector2(640, 18)  # TUNING (not in GDD)
+## Distance of the boss bar's name line from the top of the screen, px (under the depth clock).
+const BOSS_BAR_TOP: float = 60.0  # TUNING (not in GDD)

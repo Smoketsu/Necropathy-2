@@ -17,6 +17,7 @@
 ## after farming (before it, within POI_PREFER) and before the next ramp, presses Interact there, and runs loops inside a
 ## woken font's circle until it is claimed; with GATE_CLOCK or less on the clock it heads for
 ## the Boss Gate and opens it, ahead of everything else.
+## While a boss lives it fights him instead (BossBot.goal(): circle him, step out of his charge lanes).
 ## It reads the Sim and writes a PlayerInput or a card index; it never touches the simulation.
 class_name Bot
 extends RefCounted
@@ -146,12 +147,16 @@ func think(sim: Sim) -> PlayerInput:
 	var near_e: int = sim.swarm.nearest(centre, SEEK_SAFE)
 	if near_e >= 0:
 		flee_left = FLEE_TIME
-	var poi: MapObject = null if sliding else _poi(sim, p)
+	var boss_goal: Vector2 = BossBot.goal(sim, p)  # a living boss overrides the points of interest, the ramps and the farming
+	var fighting: bool = boss_goal != BossBot.NONE
+	if fighting:
+		sliding = false
+	var poi: MapObject = null if sliding or fighting else _poi(sim, p)
 	var urgent: bool = poi is BossGate or (poi is SoulFont and (poi as SoulFont).woken) \
 		or (poi != null and p.distance_to(Vector2(poi.pos.x, poi.pos.z)) < POI_PREFER)
 	if urgent and dash_slide_left <= 0.0:
 		return _visit(sim, poi, p, threat)
-	if not sliding and dash_slide_left <= 0.0 and flee_left <= 0.0 and _seek(sim, p):
+	if not fighting and not sliding and dash_slide_left <= 0.0 and flee_left <= 0.0 and _seek(sim, p):
 		# Farm: run (no hop) straight at the nearest pickup; the ramp's clock waits.
 		phase_time -= MovementData.TICK
 		farm_ticks += 1
@@ -161,7 +166,10 @@ func think(sim: Sim) -> PlayerInput:
 		return _visit(sim, poi, p, threat)
 
 	var goal: Vector2
-	if sliding:
+	if fighting:
+		goal = boss_goal
+		phase_time = 0.0
+	elif sliding:
 		goal = top + down * float(r["length"])
 		var along: float = (p - top).dot(down)
 		if along > float(r["length"]) * SLIDE_END or phase_time > PHASE_LIMIT or (m.on_ground and not m.sliding and phase_time > 1.0):

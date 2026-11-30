@@ -2,17 +2,19 @@
 
 A 3D third-person horde survivor in Godot 4.3 (GDScript, GL Compatibility). The design is in
 [`docs/GDD.md`](docs/GDD.md). **M0, the movement toy**, was accepted by the owner (Nov 30, 2026).
-This repository now holds the **M1 foundation** (GDD §14): one 10:00 depth on the grey-box map
-with the run loop (clock, death, results, restart), soul crystals and gold, levels and the
-level-up card screen with rarities, the weapon framework (Shadow Bolt and the Skeleton Warrior on
-it), twelve tomes through one run-stat path, three Covenant enemy kinds on a spawn timeline, the
-HUD and the bot, plus the **M1 map**: a seeded Graveyard layout (hills, ramps and three long slide
-lines), Soul Fonts, coffins, grave mounds, the Boss Gate and 15 relics. The rest of M1 (more weapons,
-Sir Alaric, UI polish) plugs into it: see [`docs/m1/EXTENDING.md`](docs/m1/EXTENDING.md).
+This repository now holds **M1** (GDD §14): one 10:00 depth with the run loop (clock, death,
+results, restart), soul crystals and gold, levels and the level-up card screen with rarities, six
+weapons (Shadow Bolt, Bone Spear, Shadow Blast and the Skeleton Warrior, Archer and Bone Hounds) with
+their evolutions, twelve tomes through one run-stat path, a seeded Graveyard layout (hills, ramps and
+three long slide lines), Soul Fonts, coffins, grave mounds, the Boss Gate and 15 relics, the
+Covenant's enemy kinds on a spawn timeline (ranged, heavy, elites, the Cathedral Guardian miniboss),
+Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as described in
+[`docs/m1/EXTENDING.md`](docs/m1/EXTENDING.md).
 
 ![The HUD in the Web build](docs/m1/hud.png)
 ![The level-up card screen](docs/m1/level_up.png)
 ![A generated map with a slide line and a point of interest](docs/m1/map.png)
+![Sir Alaric: a Hammerfall ring, a charge lane and his guard](docs/m1/alaric.png)
 
 ## Running
 
@@ -25,11 +27,13 @@ godot                                              # play (opens scenes/main.tsc
 godot -- --bot                                     # watch the autotest bot play in the 3D view
 godot --headless -- --selfcheck                    # movement asserts; exit code 1 on any failure
 godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T]
+godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--boss-at=T]
 ```
 
 A run is one 10:00 depth. Death ends it with a results panel (time, level, kills, gold); Restart
-(or R) starts a new run on the next seed. At 0:00 the Reckoning floods the map (a placeholder until
-the boss work). No menus beyond that.
+(or R) starts a new run on the next seed. At 0:00 the Reckoning floods the map with escalating,
+near-unbeatable enemies. Sir Alaric arrives when the Boss Gate opens (`--boss-at=T` opens it at T s,
+also with `-- --bot` in the 3D view); killing him clears the depth. No menus beyond that.
 
 ## Controls
 
@@ -83,6 +87,10 @@ scripts/data/                       every tunable number, no logic
   evolution_data.gd                 the evolved form of each weapon: one row each (Lv 8 + paired tome Lv 5)
   enemy_data.gd                     the enemy kinds: one row each
   spawn_data.gd                     the depth's spawn timeline, HP / damage growth, the placeholder Reckoning
+  enemy_data.gd                     the enemy kinds: one row each (their shot / charge / slam / split keys)
+  spawn_data.gd                     the depth's spawn timeline, HP / damage growth, the Reckoning
+  hostile_data.gd                   hostile shot pool, the necromancer's body for hostile hits, telegraph look
+  boss_data.gd                      Sir Alaric's arrival, melee, Call to Arms and Wrath
   host_data.gd                      GDD §4 ghost host: cap, ring shape
   combat_data.gd                    enemy pool and contact, spawn ring, shot pool, stuck check
   world_data.gd                     the hill waves, ramp falloff, world size (the M0 grey box's ramps as the fallback)
@@ -100,7 +108,11 @@ scripts/sim/                        the simulation (headless)
   shots.gd                          every projectile on the necromancer's side (homing, pierce, burst)
   enemy_swarm.gd                    enemies as arrays: kinds, seek, separation, recycling
   spawner.gd, enemy_behavior.gd     the spawn timeline and scaling; the hook for per-kind behaviour
-  reckoning.gd                      what happens at 0:00 (placeholder)
+  reckoning.gd                      what happens at 0:00: the escalating flood
+  hostile_shots.gd                  every projectile on the enemies' side; the one body test for hostile hits
+  enemies/covenant_kit.gd           the kinds' kit: aimed volleys, telegraphed charges, slam shockwaves, splitting
+  enemies/alaric_kit.gd             Sir Alaric: arrival on boss_requested, Call to Arms, melee, Wrath, clear_depth()
+  boss_bot.gd                       how the bot fights a boss (circle him, step out of charge lanes)
   pickups.gd                        soul crystals and gold: lie, fly in, collect
   level_ups.gd                      card offers: draw, rarity, apply, queue
   map_object.gd                     the base of points of interest
@@ -119,21 +131,24 @@ scripts/view/main.gd                entry point, terrain, orbit camera and its s
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
 scripts/view/map_hud.gd             Boss Gate marker, relic row, new-relic line
+scripts/view/boss_bar.gd            the boss's (or miniboss's) health bar
+scripts/view/hazard_marks.gd        the enemies' telegraphs: charge lanes, slam discs, shockwave rings, aim lines
 scripts/view/card_screen.gd         the level-up cards
 scripts/view/results_panel.gd       the end-of-run panel
 scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per sprite), decoration only
 scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
 shaders/                            upright billboard, additive soul-teal ghost and terrain shaders
-assets/sprites/, assets/icons/      N1 sprites (necromancer, Warrior, recruit, footman, purifier, bolt, crystal; objects/:
+assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Covenant kinds, Sir Alaric, bolts, crystal; objects/:
                                     font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the 15 relics)
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
 ```
 
 ### The run (M1)
 
-- **Clock:** 10:00 (`DEPTH_TIME`). At 0:00 the Reckoning starts (`reckoning.gd`, a placeholder
-  flood). `Sim.clear_depth()` ends the run as a clear (the boss work calls it).
+- **Clock:** 10:00 (`DEPTH_TIME`). At 0:00 the Reckoning starts (`reckoning.gd`): Inquisitors of
+  the End (fans of bolts, faster every second) and footmen, more and tougher every second, until
+  the necromancer dies. Sir Alaric's death calls `Sim.clear_depth()`, which ends the run as a clear.
 - **XP:** each kill drops a soul crystal (and sometimes gold); inside the Pickup Radius (3 m) they
   fly to the necromancer. Level `L` → `L+1` needs `4 + 3(L-1) + 0.15(L-1)²` XP.
 - **Cards:** 3 per level-up, from a new weapon (slot free), a new tome (slot free) and +1 level of
@@ -154,15 +169,24 @@ assets/fonts/                       Jersey 10 (OFL, licence beside it)
 - **Relics:** 15, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line.
 - **Enemies:** Covenant Recruit, Crimson Footman (slow, tough), Purifier (fast, fragile) on a
   timeline of streams and waves; HP grows 15% and contact damage 8% per minute.
+- **Enemies:** Covenant Recruit, Crimson Footman (slow, tough), Purifier (fast, fragile), the
+  Crossbowman (aims, then a slow bolt: move, jump or slide under it) and the Templar Knight
+  (a lane, then a charge) on a timeline of streams and waves; HP grows 15% and contact damage 8% per
+  minute. **Elites** (gold outline, always drop gold): the Shielded Footman and the Splitting
+  Purifier. **The miniboss**, the Cathedral Guardian, arrives at 4:00 elapsed (charge and slam).
+- **Sir Alaric** (when `Sim.boss_requested` turns true): Divine Charge (a lane, then a dash),
+  Hammerfall (a shockwave ring along the ground: jump it), Call to Arms (a guard), his melee, and
+  Wrath below half HP. His bar shows at the top of the HUD.
 
 ## The autotest
 
-`--autotest` runs the bot through the full 10:00 depth (no view, as fast as the machine allows,
-~60-70 s wall time) or `--seconds=S`, and prints a summary between `summary begin` and `summary
+`--autotest` runs the bot through the full 10:00 depth and up to 4:00 of the Reckoning (no view,
+as fast as the machine allows, ~60-90 s wall time) or `--seconds=S`, and prints a summary between `summary begin` and `summary
 end`. The same seed and options print the same summary; the `perf` line after it is wall time and
 varies. Exit code 0 means no NaN position and no stuck unit (an enemy far from the necromancer that
 walked under 1 m in 3 s, or the necromancer itself moving under 1 m of path in 3 s). The run ends
-early if the necromancer dies.
+early if the necromancer dies or the depth is cleared. `--boss-at=T` opens the Boss Gate at T s of
+play (the bot then fights Sir Alaric: it circles him and steps out of his charge lanes).
 
 `--weapons=a,b` / `--tomes=a,b`: those are always on an offer while a slot is free, and the bot
 takes no other new weapon or tome (for testing new content). `--evolve-at=T`: from T s of play,
@@ -171,7 +195,7 @@ the run the evolution check asserts the rule on a fresh Sim; a failure makes the
 
 ```
 evolution_check: PASS|FAIL (eligible before=…)    (before the summary)
-summary begin seed=… seconds=600 ticks=… weapons=… tomes=… evolve_at=…
+summary begin seed=… seconds=840 ticks=… weapons=… tomes=… evolve_at=… boss_at=…
 run: result=survived|dead|cleared time=… clock_left=… reckoning=…
 level: level=… first_level_up=… xp=…/… offers=… picks_by_rarity=[common, rare, epic, legendary]
 weapons: <id> Lv… dmg=… kills=… [evo=<id>] | …   damage dealt and kills per weapon
@@ -189,6 +213,10 @@ grave_step_slide: carries=… peak=… last_after_2s=…
 map: ramps=… lines=… tallest=… longest=… shape=… objects=…   shape = a ground checksum (differs per seed)
 objects: fonts=claimed/placed coffins=opened/placed next_coffin=… mounds=taken/placed gate=… boss_requested=… bot_poi=…
 relics: total=… banner_novas=… banner_dmg=… healed=… held: <id> x…, …
+boss: none | spawned_at=… killed_at=… fight=… hp_left=… damage_to_player=… (fight total …) charges=… slams=… calls=… wrath_at=…
+elites: spawned=… killed=… killed/spawned: <elite or miniboss kind> k/s, …
+hostile_shots: fired=… hits=… damage=… dropped=… | attacks: <kind> v<volleys> c<charges> s<slams> dmg=<charge + slam + melee damage>, …
+reckoning: not reached | started_at=… lasted=… spawned=… mult_end=…
 health: stuck_units=… nan_ticks=…
 summary end
 ```
@@ -219,8 +247,13 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   Soul Font's circle is not drawn on the ground (the prompt shows its charge).
 - The bot never sets out for a slide line, so its `speed: top` mostly reflects ordinary ramps and
   dash-slides; its survival on generated maps is noisy (2 of seeds 1-4 and 7 survive the 10:00).
+- No map generation or points of interest yet (other M1 work), so nothing opens the Boss Gate in a
+  normal run (`--boss-at=T` does); no evolutions (M2). Elites drop no relics and the miniboss no
+  coffin until those exist; Marshal Vael and Seraphine wait for depths 2-3.
 - The bot farms crystals more than it rides the ramps once the map is littered with them, so its
-  movement numbers are lower than in M0; it survives the 10:00 in about half the seeds.
+  movement numbers are lower than in M0; with the M1 enemies it reaches 0:00 in about a quarter of
+  the seeds (dying mostly to recruit and footman contact), and the Reckoning ends it in ~15 s. It
+  does not dodge bolts on purpose.
 - Headless runs of the 3D view (`--bot` without a window) print a dummy-renderer
   `mesh_get_surface_count` error; the autotest and the real renderer do not.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.

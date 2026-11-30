@@ -5,7 +5,8 @@
 ## the lines between "summary begin" and "summary end" must be identical for the
 ## same seed and options; the "perf" line after them is wall time and varies.
 ## Before the run, EvolutionCheck asserts the evolution rule; `--evolve-at=T` evolves
-## every eligible weapon at T s (until coffins exist).
+## every eligible weapon at T s (testing; coffins and the miniboss do it in play);
+## `--boss-at=T` opens the Boss Gate at T s.
 ## Returns the exit code: 0 = completed with no NaN, no stuck unit and a passing
 ## evolution check, 1 = otherwise.
 class_name Autotest
@@ -16,13 +17,17 @@ const S := preload("res://scripts/data/stat_data.gd")
 const E := preload("res://scripts/data/enemy_data.gd")
 const RD := preload("res://scripts/data/relic_data.gd")
 
-## Length of the autotest run, s of game time (the whole depth clock).
-const RUN_SECONDS: float = R.DEPTH_TIME  # GDD §8
+## Length of the autotest run, s of game time: the whole depth clock, then up to
+## RECKONING_SECONDS of the Reckoning (it should end the run well before that).
+const RUN_SECONDS: float = R.DEPTH_TIME + RECKONING_SECONDS  # GDD §8
+## Most seconds of the Reckoning the default autotest plays before it stops, s.
+const RECKONING_SECONDS: float = 240.0  # TUNING (not in GDD), autotest only
 
 
 ## `weapons` / `tomes`: the only new weapons / tomes the bot takes (also always offered while a slot is free).
 ## `evolve_at`: at this many seconds of play every eligible weapon evolves (stands in for coffins; < 0 = never).
-static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tomes: PackedStringArray, evolve_at: float = -1.0) -> int:
+## `boss_at`: run time at which the autotest opens the Boss Gate (sets Sim.boss_requested), s (< 0 = never).
+static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tomes: PackedStringArray, evolve_at: float = -1.0, boss_at: float = -1.0) -> int:
 	var evo_ok: bool = EvolutionCheck.run()
 	var evolved_at: Dictionary = {}  # weapon id -> s of play it evolved at (read back in slot order)
 	var sim := Sim.new(seed_value)
@@ -34,6 +39,8 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	var n: int = int(round(seconds / MovementData.TICK))
 	var t0: int = Time.get_ticks_usec()  # perf report only, never gameplay
 	while sim.ticks < n:
+		if boss_at >= 0.0 and sim.t >= boss_at:
+			sim.boss_requested = true
 		if sim.state == Sim.State.CARDS:
 			sim.pick(bot.choose(sim))
 		elif sim.state == Sim.State.PLAYING:
@@ -45,7 +52,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 		else:
 			break
 	var usec: int = Time.get_ticks_usec() - t0
-	print("summary begin seed=%d seconds=%.0f ticks=%d weapons=%s tomes=%s evolve_at=%.0f" % [seed_value, seconds, sim.ticks, ",".join(weapons), ",".join(tomes), evolve_at])
+	print("summary begin seed=%d seconds=%.0f ticks=%d weapons=%s tomes=%s evolve_at=%.0f boss_at=%.0f" % [seed_value, seconds, sim.ticks, ",".join(weapons), ",".join(tomes), evolve_at, boss_at])
 	var result: String = ["survived", "survived", "dead", "cleared"][sim.state]
 	print("run: result=%s time=%.1f s clock_left=%.1f s reckoning=%s" % [result, sim.t, sim.clock(), sim.reckoning.active])
 	print("level: level=%d first_level_up=%.1f s xp=%.1f/%.1f offers=%d picks_by_rarity=%s" % [sim.level, sim.first_level_at, sim.xp, sim.xp_needed(), sim.level_ups.offers, sim.level_ups.picked_rarity])
@@ -81,6 +88,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	print("hops: chained=%d best_chain=%d grave_steps=%d ramps_slid=%d bot_farm=%.0f s" % [sim.motor.hops_total, sim.motor.chain_best, sim.grave_steps(), bot.ramps_done, bot.farm_ticks * MovementData.TICK])
 	print("grave_step_slide: carries=%d peak=%.2f m/s last_after_2s=%.2f m/s" % [sim.motor.carries, sim.carry_top, sim.carry_2s])
 	_map_lines(sim, bot)
+	_enemy_lines(sim)
 	print("health: stuck_units=%d nan_ticks=%d" % [sim.stuck_max, sim.nan_ticks])
 	print("summary end")
 	print("perf: %.3f ms/tick (wall time, not part of the summary)" % [float(usec) / 1000.0 / float(maxi(1, sim.ticks))])
@@ -123,3 +131,40 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 		if sim.relics.counts[i] > 0:
 			rl.append("%s x%d" % [RD.ROWS[i]["id"], sim.relics.counts[i]])
 	print("relics: total=%d banner_novas=%d banner_dmg=%.0f healed=%.1f held: %s" % [sim.relics.total, sim.relics.novas, float(sim.damage_by.get("relic_black_banner", 0.0)), sim.relics.healed, ", ".join(rl) if not rl.is_empty() else "none"])
+
+
+## The boss, elite / miniboss, hostile shot and Reckoning summary lines.
+static func _enemy_lines(sim: Sim) -> void:
+	var boss: AlaricKit = null
+	for b: EnemyBehavior in sim.spawner.behaviours:
+		if b is AlaricKit:
+			boss = b
+	if boss == null or boss.spawned_at < 0.0:
+		print("boss: none")
+	else:
+		var end: float = boss.killed_at if boss.killed_at >= 0.0 else sim.t
+		var i: int = boss.boss_slot(sim)
+		print("boss: spawned_at=%.1f s killed_at=%.1f s fight=%.1f s hp_left=%.0f damage_to_player=%.1f (fight total %.1f) charges=%d slams=%d calls=%d wrath_at=%.1f s" % [
+			boss.spawned_at, boss.killed_at, end - boss.spawned_at, sim.swarm.hp[i] if i >= 0 else 0.0,
+			boss.dealt, sim.damage_taken - boss.taken_at_spawn, boss.charges, boss.slams, boss.calls, boss.wrath_at])
+	var el := PackedStringArray()
+	var es: int = 0
+	var ek: int = 0
+	for k in E.KINDS.size():
+		var row: Dictionary = E.KINDS[k]
+		if row.get("elite", false) or row.get("miniboss", false):
+			el.append("%s %d/%d" % [row["id"], sim.spawner.killed[k], sim.spawner.spawned[k]])
+			if row.get("elite", false):
+				es += sim.spawner.spawned[k]
+				ek += sim.spawner.killed[k]
+	print("elites: spawned=%d killed=%d killed/spawned: %s" % [es, ek, ", ".join(el)])
+	var att := PackedStringArray()
+	for b: EnemyBehavior in sim.spawner.behaviours:
+		var kit := b as CovenantKit
+		if kit != null and kit.volleys + kit.charges + kit.slams > 0:
+			att.append("%s v%d c%d s%d dmg=%.0f" % [E.KINDS[kit.kind]["id"], kit.volleys, kit.charges, kit.slams, kit.dealt])
+	print("hostile_shots: fired=%d hits=%d damage=%.1f dropped=%d | attacks: %s" % [sim.hostile_shots.fired, sim.hostile_shots.hits, sim.hostile_shots.dealt, sim.hostile_shots.dropped, ", ".join(att) if not att.is_empty() else "none"])
+	if sim.reckoning.active:
+		print("reckoning: started_at=%.1f s lasted=%.1f s spawned=%d mult_end=%.1f" % [sim.reckoning.started_at, sim.reckoning.lasted(sim), sim.reckoning.spawned, sim.reckoning.mult])
+	else:
+		print("reckoning: not reached")

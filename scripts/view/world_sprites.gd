@@ -1,6 +1,6 @@
 ## WorldSprites: draws everything in the Sim that is a billboard (GDD §11, §13): the
 ## necromancer, every enemy kind, the ghosts of every summon class, every shot
-## sprite, soul crystals, gold and map objects. One MultiMesh per sprite (made the
+## sprite, the enemies' bolts, soul crystals, gold and map objects. One MultiMesh per sprite (made the
 ## first time that sprite is needed), filled from the front each frame and cut with
 ## visible_instance_count, so a new kind, class, shot or object needs no change
 ## here: it only names its sprite in its data. The ghost ring is drawn around a
@@ -13,6 +13,7 @@ const H := preload("res://scripts/data/host_data.gd")
 const C := preload("res://scripts/data/combat_data.gd")
 const R := preload("res://scripts/data/run_data.gd")
 const E := preload("res://scripts/data/enemy_data.gd")
+const HD := preload("res://scripts/data/hostile_data.gd")
 
 ## Necromancer position the ghost ring is drawn around: lags the real one by GHOST_FOLLOW_LAG, m.
 var ring_pos: Vector3 = Vector3.ZERO
@@ -76,6 +77,13 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		var spr2: String = shots.sprites[shots.sprite[b]]
 		_put("s:" + spr2, spr2, sprite_shader, C.SHOT_POOL, 1.0, shots.pos[b] - Vector3(0.0, 0.08, 0.0),
 				1.0 if shots.dir[b].dot(cam_right) >= 0.0 else -1.0)
+
+	# Hostile bolts.
+	var hs: HostileShots = sim.hostile_shots
+	for b in HD.SHOT_POOL:
+		if hs.life[b] > 0.0:
+			_put("h:", HD.BOLT_SPRITE, sprite_shader, HD.SHOT_POOL, 1.0, hs.pos[b] - Vector3(0.0, HD.BOLT_SPRITE_DROP, 0.0),
+					1.0 if hs.vel[b].dot(cam_right) >= 0.0 else -1.0)
 
 	# Pickups.
 	var pk: Pickups = sim.pickups
