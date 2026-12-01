@@ -50,3 +50,12 @@ repeats the first, 56 frames at 24 fps = 2.333 s, hip sway under 2 mm), exported
 Raw rigged downloads are 50-80 MB and stay untracked in `art_source/tripo/`. Tripo's front is +X in Blender, so the reduction yaws
 90 degrees to face -Z in Godot. Gotcha: the weld distance matters (the Recruit stalls at 2,200 triangles with 0.0003, reaches
 1,500 with 0.00025).
+
+Footman and the Skeleton Warrior slash: `footman_rigged.glb` (1,487 triangles, 256 px, 1.8 m from the enemy data; the weld
+distance had to be 0.0002, 0.0003 stalled at 3,100 and 0.00025 at 2,000) is the Recruit's recipe. The slash is Tripo's v3.0 biped
+`preset:slash` (listed beside walk, idle, run, dive, climb, jump, shoot, hurt, fall, turn; an invalid name makes the API point to
+the docs page), retargeted on the Skeleton Warrior's existing rig task (10 credits) with
+`python3 tripo_rig.py rig:<rig task> skeleton_warrior_slash_raw.glb preset:slash`, then folded in as a second action by
+`reduce_tripo_rigged.py` with env `EXTRA_RAW=skeleton_warrior_slash_raw.glb EXTRA_NAME=slash EXTRA_START=21 EXTRA_END=117`. The
+preset is a long two-handed overhead chop (158 source frames): the trimmed clip is 4.0 s, the hit is at 1.25 s, the rest is recovery
+to an upright pose. `render_walk_sheet.py` takes `ACTION=slash` (sheet `skeleton_warrior_slash.png`).

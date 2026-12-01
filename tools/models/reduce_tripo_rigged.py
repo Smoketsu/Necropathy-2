@@ -10,6 +10,9 @@ degenerate faces (Godot warned about non-finite normals); sample the walk pose f
 weights into their nearest kept ancestor and delete them; find the loop point (the frame whose pose best matches the first)
 and re-key one cycle as a new `walk` action; scale (object scale on the armature) + yaw the rig; shrink textures; export
 without applying modifiers (the armature modifier must stay).
+Optional second clip (env EXTRA_RAW, EXTRA_NAME, EXTRA_START, EXTRA_END): the same rig's other retarget GLB (e.g. the slash) is
+sampled over frames EXTRA_START..EXTRA_END and added as a second, non-looping action (keys from frame 0), also printing the
+frame of the fastest hand movement (the hit moment).
 """
 import os
 import re
@@ -28,6 +31,11 @@ HEIGHT_M: float = float(os.environ.get("HEIGHT_M", "2.0"))
 TARGET_TRIS: int = int(os.environ.get("TARGET_TRIS", "4500"))
 # Faces smaller than this are deleted after decimation (square units in the raw 1-unit-tall space).
 MIN_FACE_AREA: float = float(os.environ.get("MIN_FACE_AREA", "1e-10"))
+# Optional second animation: raw GLB (name inside art_source/tripo/), action name, first and last source frame (empty = none).
+EXTRA_RAW: str = os.environ.get("EXTRA_RAW", "")
+EXTRA_NAME: str = os.environ.get("EXTRA_NAME", "slash")
+EXTRA_START: int = int(os.environ.get("EXTRA_START", "1"))
+EXTRA_END: int = int(os.environ.get("EXTRA_END", "50"))
 # Largest shrink per decimate pass (fraction of the triangles kept) and the most passes tried.
 PASS_RATIO: float = 0.35
 MAX_PASSES: int = 30
@@ -165,6 +173,43 @@ def main() -> None:
     print("walk cycle frames", n, "seconds", round(n / sc.render.fps, 3), "max hip sway m", round(drift, 4))
     sc.frame_set(0)
 
+    if EXTRA_RAW:
+        before = set(sc.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "art_source", "tripo", EXTRA_RAW))
+        new = set(sc.objects) - before
+        arm2 = [o for o in new if o.type == "ARMATURE"][0]
+        arm2.animation_data.action = arm2.animation_data.action or bpy.data.actions[-1]
+        samples2: dict = {}
+        speeds: list = []
+        prev = None
+        for f in range(EXTRA_START, EXTRA_END + 1):
+            sc.frame_set(f)
+            samples2[f] = {pb.name: (pb.location.copy(), pb.rotation_quaternion.copy(), pb.scale.copy()) for pb in arm2.pose.bones}
+            hand = arm2.matrix_world @ arm2.pose.bones["R_Hand"].head
+            speeds.append((0.0 if prev is None else (hand - prev).length, f - EXTRA_START))
+            prev = hand
+        hit = max(speeds)[1]
+        for o in new:
+            bpy.data.objects.remove(o)
+        for a in list(bpy.data.actions):  # the source clip carries the same name (`slash`): drop it so ours keeps the exact name
+            if a is not act:
+                bpy.data.actions.remove(a)
+        sc.frame_set(0)
+        act2 = bpy.data.actions.new(EXTRA_NAME)
+        arm.animation_data.action = act2
+        for i in range(EXTRA_END - EXTRA_START + 1):
+            for name in kept:
+                pb = arm.pose.bones[name]
+                pb.location, pb.rotation_quaternion, pb.scale = samples2[EXTRA_START + i][name]
+                pb.keyframe_insert("location", frame=i)
+                pb.keyframe_insert("rotation_quaternion", frame=i)
+                pb.keyframe_insert("scale", frame=i)
+        print("extra clip", EXTRA_NAME, "frames", EXTRA_END - EXTRA_START, "seconds", round((EXTRA_END - EXTRA_START) / sc.render.fps, 3),
+              "fastest hand frame", hit, "= hit at seconds", round(hit / sc.render.fps, 3))
+        track = arm.animation_data.nla_tracks.new()
+        track.strips.new(EXTRA_NAME, 0, act2)
+        arm.animation_data.action = act
+        sc.frame_end = n
     # ---- scale + yaw the rig, feet on z=0 (rest-pose world box of the body)
     def box():
         ws = [body.matrix_world @ v.co for v in me.vertices]

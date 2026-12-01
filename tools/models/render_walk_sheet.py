@@ -15,7 +15,10 @@ from common import *  # noqa: E402,F401
 NAME: str = os.environ.get("NAME", "necromancer")
 # Figure height (metres), sets the camera distance and target.
 HEIGHT_M: float = float(os.environ.get("HEIGHT_M", "2.0"))
-# Number of walk frames in the sheet.
+# Action to render (env ACTION; `walk` or `slash`) and the output suffix (the file is <NAME>_<SUFFIX>.png, default the action name).
+ACTION: str = os.environ.get("ACTION", "walk")
+SUFFIX: str = os.environ.get("SUFFIX", "walk" if ACTION == "walk" else ACTION)
+# Number of frames in the sheet.
 FRAMES: int = 6
 # Camera azimuths (degrees from the model's front) of the two rows: three-quarter front, back.
 AZIMUTHS: tuple = (35, 180)
@@ -30,7 +33,7 @@ def main() -> None:
     rp._setup(CELL, CELL)
     bpy.context.scene.display.shading.color_type = "TEXTURE"
     arm = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
-    act = bpy.data.actions[0]
+    act = bpy.data.actions[ACTION]
     arm.animation_data.action = act
     f0, f1 = act.frame_range
     print("animation", act.name, f0, f1, "fps", bpy.context.scene.render.fps)
@@ -44,7 +47,7 @@ def main() -> None:
             rp._shoot(tmp, Vector((hip.x, hip.y, HEIGHT_M * 0.5)), dist, az, 10, 28)
             sheet.paste(Image.open(tmp), (i * CELL, r * CELL))
     os.remove(tmp)
-    sheet.save(os.path.join(rp.OUT_DIR, f"{NAME}_walk.png"))
+    sheet.save(os.path.join(rp.OUT_DIR, f"{NAME}_{SUFFIX}.png"))
 
 
 main()
