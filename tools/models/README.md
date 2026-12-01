@@ -38,7 +38,15 @@ The four characters are also made with Tripo from painted concept images (see GD
     ./run.sh render_tripo_lineup.py      # front/back/side of the new ones, lineup_tripo.png, lineup_tripo_small.png
     ./run.sh render_tripo_compare.py     # Necromancer: scripted vs pixel-fed vs concept-fed (necromancer_compare*.png)
 
-Rigging: `POST /v3/animations/rig` {input: task_id, model: v3.0-20260909, rig_type: biped} (25 credits), then
-`POST /v3/animations/retarget` {input: rig task_id, animation: "preset:walk"} (10 credits); `reduce_tripo_rigged.py` reduces the
-result keeping the 78-bone skeleton and weights, `render_walk_sheet.py` renders `docs/models/necromancer_walk.png`.
-Tripo's front faces +X in Blender, so the reduction yaws it 90 degrees to face -Z in Godot.
+Animation-ready (rigged, walking in place): `tripo_rig.py <generation_task_id> art_source/tripo/<name>_walk_raw.glb` runs
+`POST /v3/animations/rig` {input: task id, model: v3.0-20260909, rig_type: biped, spec: tripo} (25 credits; the free
+`POST /v3/animations/rig-check` answers {riggable, rig_type} first), then `POST /v3/animations/retarget` {input: rig task id,
+animation: "preset:walk", animate_in_place: true} (10 credits; the price of a multi-animation call is not stated, so one
+animation per call). `reduce_tripo_rigged.py` (env RAW / OUT / HEIGHT_M / TARGET_TRIS / TEX_PX / WELD_M) then reduces it:
+staged collapse decimation (vertex groups = skin weights survive), twist / share / face bones folded into their parent
+(78 -> 53 bones; fingers are kept because the held weapon is skinned to them), one clean looping `walk` action (the last key
+repeats the first, 56 frames at 24 fps = 2.333 s, hip sway under 2 mm), exported as `assets/models/<name>_rigged.glb`.
+`render_walk_sheet.py` (env NAME, HEIGHT_M) writes `docs/models/<name>_walk.png` (three-quarter front on top, from behind below).
+Raw rigged downloads are 50-80 MB and stay untracked in `art_source/tripo/`. Tripo's front is +X in Blender, so the reduction yaws
+90 degrees to face -Z in Godot. Gotcha: the weld distance matters (the Recruit stalls at 2,200 triangles with 0.0003, reaches
+1,500 with 0.00025).
