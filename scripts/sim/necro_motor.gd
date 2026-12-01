@@ -176,6 +176,17 @@ func _ground_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, dt: floa
 		h = h.move_toward(Vector2.ZERO, maxf(M.RUN_ACCEL, M.GROUND_FRICTION * spd) * dt)
 
 	var grad: Vector2 = ground.gradient(pos.x, pos.z)
+	# Steep-ground friction: past STEEP_GRADE the uphill part of the speed is braked, harder the
+	# steeper the ground (rate STEEP_FRICTION x the square of the grade past the limit) and the
+	# slower the necromancer (the brake fades to nothing at STEEP_FREE_SPEED). It only ever shrinks
+	# uphill speed toward zero (never reverses it), so there is no edge to bounce on.
+	var g: float = grad.length()
+	if g > M.STEEP_GRADE:
+		var up: float = h.dot(grad) / g  # uphill speed, m/s
+		var grip: float = clampf(1.0 - h.length() / M.STEEP_FREE_SPEED, 0.0, 1.0)  # 1 = full brake (standing) .. 0 = none (fast)
+		if up > 0.0 and grip > 0.0:
+			# Exact for the tick (du/dt = -rate x u), so it cannot overshoot below zero.
+			h -= grad / g * (up - up / (1.0 + M.STEEP_FRICTION * grip * (g - M.STEEP_GRADE) * (g - M.STEEP_GRADE) * dt))
 	var vy: float = h.dot(grad)  # vertical speed of following the surface
 	var nx: float = pos.x + h.x * dt
 	var nz: float = pos.z + h.y * dt

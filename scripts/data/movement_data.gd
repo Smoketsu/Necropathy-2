@@ -40,6 +40,19 @@ const SLIDE_FRICTION: float = 1.5  # TUNING (GDD §3 said 0.6 1/s)
 const SLIDE_SLOPE_GAIN: float = 1.0  # GDD §3
 ## Below this horizontal speed a slide cannot start and a running slide ends, m/s.
 const SLIDE_MIN_SPEED: float = 4.0  # GDD §3
+## Grade (rise per metre of run, unitless; 0.8 = about 39°) past which the ground brakes uphill
+## speed. Slide slopes peak at 0.45-0.65 (0.93 at the very worst, over a steep hill, where the
+## brake is still slight); ramp backs peak at 0.84-1.9 and ramp sides above 3.
+const STEEP_GRADE: float = 0.8  # TUNING (not in GDD) owner request Nov 30, 2026: climbing sheer ramp backs launched across the map
+## Braking rate of uphill speed per squared unit of grade past STEEP_GRADE, 1/s (the square makes
+## the brake come on gently), before the speed fade below. A run uphill settles near RUN_ACCEL /
+## (rate x 0.78): unbraked up to grade ~1.05 (46°), ~2 m/s at 1.3 (52°), ~1 m/s at 1.5 (56°).
+## Down and along a slope are never braked.
+const STEEP_FRICTION: float = 150.0  # TUNING (not in GDD) owner Dec 1, 2026: "pretty permissive" (was 400)
+## Horizontal speed at which the steep-ground brake has faded to nothing, m/s; below it the brake
+## is scaled by (1 - speed / this). Near top speed (a dash-slide, ~37-40 m/s) a sheer back is
+## climbed and launched from as before; a walk (7 m/s) gets 78% of the brake.
+const STEEP_FREE_SPEED: float = 32.0  # TUNING (not in GDD) owner Dec 1, 2026: "avoid some of those launches unless you're at max speed"
 ## Steering strength while sliding, m/s² (turns the slide without adding speed).
 const SLIDE_STEER: float = 6.0  # TUNING (not in GDD)
 
