@@ -63,7 +63,7 @@ var results: ResultsPanel
 var streaks: SpeedStreaks
 ## The enemies' telegraphs (charge lanes, slam warnings, shockwave rings, aim lines).
 var marks: HazardMarks
-## The combat effects (slash arcs; one additive MultiMesh).
+## The combat effects (slash arcs, impacts, trails, blast rings, death puffs, cast flashes; one additive MultiMesh).
 var fx: WorldFx
 ## Run time at which the view opens the boss's gate (`--boss-at=T`, testing; -1 = never), s.
 var boss_at: float = -1.0
@@ -196,7 +196,7 @@ func _process(delta: float) -> void:
 		player_flip = signf(side)
 	sprites.update(sim, delta, cam_right, player_flip)
 	marks.update(sim)
-	fx.update(sim, sprites)
+	fx.update(sim, sprites, delta)
 	hud.update(sim)
 	cards.update(sim)
 	results.update(sim)

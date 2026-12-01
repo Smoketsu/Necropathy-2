@@ -61,6 +61,8 @@ func _detonate(sim: Sim, c: Vector3, dmg: float, first_blast: bool) -> void:
 	var r: float = _radius(sim)
 	sw.grid.query(c.x, c.z, r, hits)
 	var pull: float = float(stats.get("pull", 0.0)) if first_blast else 0.0
+	if sim.fx != null:
+		sim.fx.add(FxEvents.Kind.BLAST, c, r, id)
 	for i: int in hits.duplicate():  # damage_enemy() may reuse the grid's scratch list
 		if sw.alive[i] == 0 or sw.centre(i).distance_squared_to(c) > r * r:
 			continue

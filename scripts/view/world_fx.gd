@@ -1,13 +1,20 @@
-## WorldFx: the view's cheap combat effects (GDD §11): the Skeleton Warrior's slash arcs.
-## Everything is one MultiMesh of 2 × 2 quads with the procedural additive shader
-## (shaders/fx.gdshader), so all effects cost one draw call and no textures; each frame
-## the instances are written into one float buffer and handed over in one call. View only:
-## it reads the Sim (GhostHost's slash record) and WorldSprites' drawn ghost positions,
-## never writes either, and uses no RNG. Numbers in FxData.
+## WorldFx: the view's cheap combat effects (GDD §11, §15.0 "Skeleton Warrior rework" and
+## "Cheap combat effects"): the Skeleton Warrior's slash arcs, impact bursts where hits
+## land, trails behind the necromancer's shots, Shadow Blast ground rings with a centre
+## flash, death puffs and a flash at the staff on each spell cast, coloured per weapon
+## (an evolution brighter, bigger and recoloured). Everything is one MultiMesh of 2 × 2
+## quads with the procedural additive shader (shaders/fx.gdshader): one draw call, no
+## textures; each frame the instances are written into one float buffer and handed over in
+## one call. The pooled effects (bursts, puffs, rings, flashes) live in a fixed ring of
+## POOL_CAP slots, a new one replacing the oldest; trails and arcs are drawn straight from
+## the sim's shots and ghosts each frame. Events come from the sim's FxEvents (attached here,
+## drained each frame). View only: it reads the Sim, never changes its state, and uses no
+## RNG; timing runs on view time. Numbers in FxData.
 class_name WorldFx
 extends MultiMeshInstance3D
 
 const FX := preload("res://scripts/data/fx_data.gd")
+const C := preload("res://scripts/data/combat_data.gd")
 
 ## Shape ids of the shader (INSTANCE_CUSTOM.x).
 enum Shape { DOT, RING, CRESCENT, STREAK }
@@ -21,6 +28,39 @@ var buf: PackedFloat32Array = PackedFloat32Array()
 var n: int = 0
 ## The batch's MultiMesh.
 var mm: MultiMesh
+## View time, s (drives the pooled effects; never read by the Sim).
+var view_t: float = 0.0
+## The camera's basis this frame (billboards face it).
+var cam_basis: Basis = Basis.IDENTITY
+## The camera's position this frame, m (trails turn their flat side to it).
+var cam_pos: Vector3 = Vector3.ZERO
+
+# --- The pool of short-lived effects (index = slot, 0..POOL_CAP-1) ---------------------
+
+## Shape of each pooled effect (Shape; DOT faces the camera, RING lies on the ground).
+var p_shape: PackedInt32Array = PackedInt32Array()
+## Centre of each pooled effect when it began, m.
+var p_pos: PackedVector3Array = PackedVector3Array()
+## Drift of each pooled effect over its whole life, m (a puff rises).
+var p_drift: PackedVector3Array = PackedVector3Array()
+## Radius of each pooled effect at its start and at its end, m.
+var p_size0: PackedFloat32Array = PackedFloat32Array()
+## See p_size0.
+var p_size1: PackedFloat32Array = PackedFloat32Array()
+## Share of the life over which the size grows from p_size0 to p_size1 (0..1; it holds after).
+var p_grow: PackedFloat32Array = PackedFloat32Array()
+## View time each pooled effect began, s.
+var p_born: PackedFloat32Array = PackedFloat32Array()
+## Life of each pooled effect, s (<= 0 = a free slot).
+var p_life: PackedFloat32Array = PackedFloat32Array()
+## Colour of each pooled effect (alpha = peak strength).
+var p_col: PackedColorArray = PackedColorArray()
+## Next pool slot to fill (the oldest effect is replaced when the pool is full).
+var head: int = 0
+## View time each shot slot was first seen alive, s (-1 = free last frame; index = Shots slot).
+var trail_born: PackedFloat32Array = PackedFloat32Array()
+## Instances drawn last frame (the debug readout).
+var drawn: int = 0
 
 
 func _ready() -> void:
@@ -35,23 +75,152 @@ func _ready() -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = quad
-	mm.instance_count = FX.ARC_CAP
+	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.TRAIL_CAP
 	mm.visible_instance_count = 0
 	multimesh = mm
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # effects roam the whole map
 	buf.resize(mm.instance_count * STRIDE)
+	p_shape.resize(FX.POOL_CAP)
+	p_pos.resize(FX.POOL_CAP)
+	p_drift.resize(FX.POOL_CAP)
+	p_size0.resize(FX.POOL_CAP)
+	p_size1.resize(FX.POOL_CAP)
+	p_grow.resize(FX.POOL_CAP)
+	p_born.resize(FX.POOL_CAP)
+	p_life.resize(FX.POOL_CAP)
+	p_col.resize(FX.POOL_CAP)
+	trail_born.resize(C.SHOT_POOL)
+	trail_born.fill(-1.0)
 
 
-## Draws this frame's effects. `sprites` holds where each ghost is drawn.
-func update(sim: Sim, sprites: WorldSprites) -> void:
+## Draws this frame's effects. `sprites` holds where each ghost is drawn. Attaches the
+## sim's event list on first use, and drains it.
+func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
+	if sim.fx == null:
+		sim.fx = FxEvents.new()
 	if not visible:
-		return  # effects switched off: no work at all
+		sim.fx.clear()  # effects switched off: drop the events, draw nothing
+		return
+	view_t += delta
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam != null:
+		cam_basis = cam.global_transform.basis
+		cam_pos = cam.global_position
+	_take_events(sim)
 	n = 0
 	_slashes(sim, sprites)
+	_trails(sim)
+	_pool()
 	if n > 0:
 		mm.buffer = buf
 	mm.visible_instance_count = n
+	drawn = n
+
+
+## The colour and size factor of effects from weapon `id` in its current form.
+func _look(sim: Sim, id: String) -> Array:
+	var cols: Array = FX.WEAPON_COLORS.get(id, [])
+	if cols.is_empty():
+		return [FX.DEFAULT_COLOR, 1.0]
+	var w: Weapon = sim.arsenal.weapon(id)
+	var evo: bool = w != null and w.evolved
+	return [cols[1] if evo else cols[0], FX.EVOLVED_SCALE if evo else 1.0]
+
+
+## Turns the sim's events since the last frame into pooled effects, then empties the list.
+func _take_events(sim: Sim) -> void:
+	var ev: FxEvents = sim.fx
+	for e in ev.size():
+		var at: Vector3 = ev.pos[e]
+		match ev.kind[e]:
+			FxEvents.Kind.HIT:
+				var look: Array = _look(sim, ev.src[e])
+				var k: float = look[1]
+				var hc: Color = look[0]
+				hc.a *= FX.HIT_ALPHA
+				_spawn(Shape.DOT, at, Vector3.ZERO, FX.HIT_SIZE_START * k, FX.HIT_SIZE_END * k, 1.0, FX.HIT_TIME, hc)
+			FxEvents.Kind.DEATH:
+				var r: float = ev.a[e]
+				_spawn(Shape.DOT, at, Vector3(0.0, FX.DEATH_RISE, 0.0), r * FX.DEATH_SIZE_START, r * FX.DEATH_SIZE_END, 1.0, FX.DEATH_TIME, FX.DEATH_COLOR)
+			FxEvents.Kind.BLAST:
+				var look2: Array = _look(sim, ev.src[e])
+				var r2: float = ev.a[e]
+				var gy: float = sim.ground.height(at.x, at.z)
+				for j in FX.RING_SAMPLES:  # the flat ring sits on the highest ground under it, so no hill buries part of it
+					var ang: float = TAU * float(j) / float(FX.RING_SAMPLES)
+					gy = maxf(gy, sim.ground.height(at.x + cos(ang) * r2, at.z + sin(ang) * r2))
+				var ground := Vector3(at.x, gy + FX.RING_LIFT, at.z)
+				_spawn(Shape.RING, ground, Vector3.ZERO, 0.0, r2, FX.RING_GROW_SHARE, FX.RING_TIME, look2[0])
+				_spawn(Shape.DOT, at, Vector3.ZERO, r2 * FX.FLASH_SHARE, r2 * FX.FLASH_SHARE * 0.6, 1.0, FX.FLASH_TIME, look2[0])
+			FxEvents.Kind.CAST:
+				var look3: Array = _look(sim, ev.src[e])
+				var f: Vector2 = sim.motor.facing
+				var staff: Vector3 = at + Vector3(f.x * FX.CAST_AHEAD, FX.CAST_UP, f.y * FX.CAST_AHEAD)
+				var s: float = FX.CAST_SIZE * float(look3[1])
+				_spawn(Shape.DOT, staff, Vector3.ZERO, s, s * 0.5, 1.0, FX.CAST_TIME, look3[0])
+	ev.clear()
+
+
+## Starts one pooled effect in the next slot (replacing the oldest when the pool is full).
+func _spawn(shape: int, at: Vector3, drift: Vector3, size0: float, size1: float, grow: float, life: float, col: Color) -> void:
+	var i: int = head
+	head = (head + 1) % FX.POOL_CAP
+	p_shape[i] = shape
+	p_pos[i] = at
+	p_drift[i] = drift
+	p_size0[i] = size0
+	p_size1[i] = size1
+	p_grow[i] = grow
+	p_born[i] = view_t
+	p_life[i] = life
+	p_col[i] = col
+
+
+## Draws every live pooled effect: it grows, drifts and fades out over its life.
+func _pool() -> void:
+	for i in FX.POOL_CAP:
+		if p_life[i] <= 0.0:
+			continue
+		var u: float = (view_t - p_born[i]) / p_life[i]
+		if u >= 1.0:
+			p_life[i] = 0.0
+			continue
+		var size: float = lerpf(p_size0[i], p_size1[i], minf(1.0, u / p_grow[i]))
+		var col: Color = p_col[i]
+		col.a *= 1.0 - u * u
+		var at: Vector3 = p_pos[i] + p_drift[i] * u
+		if p_shape[i] == Shape.RING:
+			emit(Shape.RING, at, Vector3(size, 0.0, 0.0), Vector3(0.0, 0.0, -size), Vector3(0.0, size, 0.0), col, u, FX.RING_WIDTH, 0.0)
+		else:
+			emit(p_shape[i], at, cam_basis.x * size, cam_basis.y * size, cam_basis.z * size, col, u, 0.0, 0.0)
+
+
+## A streak behind every live shot that can hit (Shadow Blast's cosmetic shards have none),
+## as long as TRAIL_TIME of its flight, but never longer than it has flown.
+func _trails(sim: Sim) -> void:
+	var shots: Shots = sim.shots
+	for b in C.SHOT_POOL:
+		if shots.life[b] <= 0.0:
+			trail_born[b] = -1.0
+			continue
+		if trail_born[b] < 0.0:
+			trail_born[b] = view_t
+		if shots.hit_radius[b] <= 0.0:
+			continue
+		var look: Array = _look(sim, shots.src[b])
+		var d: Vector3 = shots.dir[b]
+		var half: float = 0.5 * shots.speed[b] * minf(FX.TRAIL_TIME, view_t - trail_born[b])
+		if half < 0.05:
+			continue
+		var side: Vector3 = d.cross(cam_pos - shots.pos[b])
+		if side.length_squared() < 0.0001:
+			continue  # flying straight at the camera: nothing to see of a trail
+		var k: float = look[1]
+		side = side.normalized() * FX.TRAIL_WIDTH * k
+		var col: Color = look[0]
+		col.a *= FX.TRAIL_ALPHA
+		emit(Shape.STREAK, shots.pos[b] - d * half, d * half, side, d.cross(side).normalized() * 0.01, col, 0.0, 0.0, 0.0)
 
 
 ## One crescent per warrior ghost that slashed within SLASH_TIME, at its drawn position,

@@ -101,7 +101,7 @@ scripts/data/                       every tunable number, no logic
   relic_data.gd                     the 15 relics: one row each, rarity odds, triggered-relic numbers
   view_data.gd, ui_data.gd          camera, sprite scale, colours, fog; HUD fonts, sizes, colours
   model_data.gd                     which figures are 3D models, bake frames, walk rate, turn rate, ghost look
-  fx_data.gd                        the combat effects: slash arc, warrior swing, caps (view only)
+  fx_data.gd                        the combat effects: slash arc, warrior swing, bursts, trails, rings, puffs, colours per weapon, caps (view only)
 scripts/sim/                        the simulation (headless)
   sim.gd                            one run: state, clock, damage_enemy() / damage_player() single paths, XP, tallies
   run_stats.gd                      the one stat path: add() in, value() out
@@ -109,6 +109,7 @@ scripts/sim/                        the simulation (headless)
   weapons/weapon.gd, spell.gd, summon_class.gd   weapon bases (levels, rarity gains; cast; ghost strikes / shots)
   weapons/shadow_bolt.gd, bone_spear.gd, shadow_blast.gd   the spells (homing bolt, piercing line, blast)
   weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, ranged, pack)
+  fx_events.gd                      append-only fight events (hit, death, blast, cast) for the view's effects; filled only when a view attaches it
   ghost_host.gd                     the Bone Ring for every class: posts, per-ghost state, ARMY_CAP
   shots.gd                          every projectile on the necromancer's side (homing, pierce, burst)
   enemy_swarm.gd                    enemies as arrays: kinds, seek, separation, recycling
@@ -136,7 +137,8 @@ scripts/view/main.gd                entry point, terrain, orbit camera and its s
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use; hands model figures to WorldModels
 scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits and Skeleton Warrior ghosts
                                     as baked walk frames (one MultiMesh per frame)
-scripts/view/world_fx.gd           the combat effects: one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
+scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts, shot trails, Shadow Blast rings, death puffs,
+                                    cast flashes): one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
 scripts/view/map_hud.gd             Boss Gate marker, relic row, new-relic line
 scripts/view/boss_bar.gd            the boss's (or miniboss's) health bar
@@ -271,12 +273,17 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   `mesh_get_surface_count` error; the autotest and the real renderer do not.
 - Only four figures are 3D models (the necromancer, the Covenant Recruit, the Skeleton Warrior's
   ghosts, Sir Alaric; GDD §15.0); everything else is still a billboard. The models only walk (no
-  attack, hit or death animation; no hit flash, the billboards had none either), stand upright on
+  attack, hit or death animation; hits, deaths and slashes read through the WorldFx effects instead), stand upright on
   slopes, and the baked crowds have no LODs: ~250 recruits add ~340k triangles. Measured under
   xvfb with Mesa llvmpipe (software GL, 1280×720, so CPU-bound and pessimistic): 256 recruits alive,
   131 on screen: 124 ms/frame, 107 draw calls, 403k primitives with the models against 71 ms,
   96 draw calls, 65k primitives with billboards. Not yet measured on a real GPU or the Web build.
   Sir Alaric's 3.0 m model is drawn at ×1.333 (`ModelData.BOSS_SCALE`): 4.0 m, twice the necromancer.
+- Combat effects (GDD §15.0 "Cheap combat effects") are one additive MultiMesh (≤ 660 quads: 40 slash arcs,
+  320 pooled bursts / puffs / rings / flashes, 300 trails), one draw call, no textures. Measured under xvfb +
+  llvmpipe at 1280×720 with ~300 enemies: ~0.2 ms of script per frame; 104 ms/frame with effects against 93 ms
+  without (software blending, so pessimistic). Not measured on a real GPU or the Web build. Left out: hit flashes
+  on the necromancer, enemy-shot effects, Bone Hounds' flight trails, per-instance randomness.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).

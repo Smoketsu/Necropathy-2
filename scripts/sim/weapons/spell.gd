@@ -15,6 +15,8 @@ func step(sim: Sim, dt: float) -> void:
 		return
 	if cast(sim):
 		cooldown += attack_interval(sim)
+		if sim.fx != null:
+			sim.fx.add(FxEvents.Kind.CAST, origin(sim), 0.0, id)
 	else:
 		cooldown = 0.0
 

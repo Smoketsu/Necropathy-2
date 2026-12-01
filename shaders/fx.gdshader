@@ -28,7 +28,7 @@ void fragment() {
 	float a = 0.0;
 	if (cd.x < 0.5) {
 		float k = clamp(1.0 - r, 0.0, 1.0);
-		a = k * k + 0.6 * pow(k, 6.0);  // soft glow and a hot core
+		a = 1.1 * k * k + 0.7 * pow(k, 6.0);  // soft glow and a hot core
 	} else if (cd.x < 1.5) {
 		float w = max(cd.z, 0.01);
 		a = 1.0 - smoothstep(0.0, w, abs(r - (1.0 - w)));
@@ -39,7 +39,8 @@ void fragment() {
 		float behind = lead - ang;  // how far this point trails the leading edge, rad
 		float band = smoothstep(cd.z, cd.z + 0.12, r) * (1.0 - smoothstep(0.88, 1.0, r));
 		float trail = behind < 0.0 ? 0.0 : exp(-behind * 1.6);
-		a = band * trail * step(abs(ang), half_arc);
+		float edge = 0.55 + 0.45 * smoothstep(cd.z, 1.0, r);  // brightest at the blade's outer edge
+		a = band * trail * edge * step(abs(ang), half_arc);
 	} else {
 		float head = clamp(p.x * 0.5 + 0.5, 0.0, 1.0);  // 0 at the tail, 1 at the head
 		float across = 1.0 - smoothstep(0.0, 1.0, abs(p.y));

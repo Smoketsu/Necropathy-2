@@ -83,6 +83,9 @@ var stuck_timer: float = C.STUCK_CHECK_INTERVAL
 ## Path length the necromancer moved since the last stuck check, m (a path, not a displacement:
 ## farming a crystal field in loops is moving).
 var player_travel: float = 0.0
+## What just happened in the fight, for the view's effects (null = nobody draws them: the autotest,
+## the self-check). Write-only for the sim: it never reads it back.
+var fx: FxEvents = null
 ## Scratch list for area damage (kept apart from the swarm's own scratch list).
 var area_hits: PackedInt32Array = PackedInt32Array()
 
@@ -222,8 +225,12 @@ func damage_enemy(i: int, amount: float, source: String) -> void:
 		return
 	damage_by[source] = float(damage_by.get(source, 0.0)) + minf(amount, swarm.hp[i])
 	swarm.hp[i] -= amount
+	if fx != null:
+		fx.add(FxEvents.Kind.HIT, swarm.centre(i), 0.0, source)
 	if swarm.hp[i] > 0.0:
 		return
+	if fx != null:
+		fx.add(FxEvents.Kind.DEATH, swarm.centre(i), swarm.radius[i], "")
 	kills += 1
 	kills_by[source] = int(kills_by.get(source, 0)) + 1
 	var k: int = swarm.kind[i]

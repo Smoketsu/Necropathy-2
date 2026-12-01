@@ -1,7 +1,9 @@
 ## FxData: numbers of the view's cheap combat effects (GDD §11, §15.0 "Skeleton Warrior
-## rework"): the Skeleton Warrior's slash arc and its procedural swing on the model. Read by
-## WorldFx and WorldSprites. View only: nothing here touches the simulation, and effect
-## timing runs on view or tick time, never the sim's RNG. Data only, no logic.
+## rework" and "Cheap combat effects"): the Skeleton Warrior's slash arc and its procedural
+## swing, impact bursts, shot trails, Shadow Blast rings, death puffs, cast flashes, their
+## colours per weapon and the caps. Read by WorldFx, WorldSprites and FxEvents (its cap).
+## View only: nothing here changes the simulation, and effect timing runs on view or tick
+## time, never the sim's RNG. Data only, no logic.
 class_name FxData
 extends RefCounted
 
@@ -14,11 +16,11 @@ const SLASH_SWEEP_SHARE: float = 0.55  # TUNING (not in GDD)
 ## Height of the slash arc above the warrior's drawn feet, m (about its waist; the model is 1.85 m).
 const SLASH_HEIGHT: float = 0.9  # TUNING (not in GDD)
 ## Inner edge of the crescent, share of the slash reach (0..1; the band runs from here to the reach).
-const SLASH_INNER: float = 0.45  # TUNING (not in GDD)
+const SLASH_INNER: float = 0.6  # TUNING (not in GDD)
 ## Slash arc colour (soul-teal, additive; alpha = peak strength).
 const SLASH_COLOR: Color = Color(0.35, 1.0, 0.85, 0.9)  # GDD §11 (soul-teal), value TUNING
-## Slash arc colour once evolved (Death Knight): paler, colder and stronger.
-const SLASH_COLOR_EVOLVED: Color = Color(0.7, 0.85, 1.0, 1.0)  # TUNING (not in GDD)
+## Slash arc colour once evolved (Death Knight): a colder blue, and stronger.
+const SLASH_COLOR_EVOLVED: Color = Color(0.5, 0.75, 1.0, 1.0)  # TUNING (not in GDD)
 ## Seconds the warrior model's swing lasts (lunge and twist).
 const SWING_TIME: float = 0.25  # TUNING (not in GDD)
 ## How far the model lunges toward its slash at the swing's peak, m (it recovers to its post).
@@ -28,7 +30,91 @@ const SWING_TWIST: float = 0.6  # TUNING (not in GDD)
 ## Seconds the warrior keeps facing its latest slash before turning back to the necromancer's way.
 const SLASH_HOLD: float = 0.6  # TUNING (not in GDD)
 
-# --- The effect batch ------------------------------------------------------------------
+# --- Colours per weapon -----------------------------------------------------------------
+
+## Effect colour by weapon id: [base form, evolved form] (additive; alpha = peak strength).
+## A weapon missing here uses DEFAULT_COLOR. Evolutions read clearly different (GDD §5, §11).
+const WEAPON_COLORS: Dictionary = {
+	"shadow_bolt": [Color(0.72, 0.4, 1.0, 0.9), Color(0.95, 0.35, 1.0, 1.0)],  # TUNING (not in GDD); Void Barrage hotter magenta
+	"bone_spear": [Color(1.0, 0.95, 0.82, 0.8), Color(1.0, 0.8, 0.45, 1.0)],  # TUNING (not in GDD); Ossuary Lance gold
+	"shadow_blast": [Color(0.62, 0.35, 1.0, 0.85), Color(0.9, 0.25, 0.85, 1.0)],  # TUNING (not in GDD); Abyssal Detonation magenta
+	"skeleton_archer": [Color(0.6, 1.0, 0.9, 0.7), Color(0.65, 0.5, 1.0, 0.9)],  # TUNING (not in GDD); Gravebow violet
+	"skeleton_warrior": [Color(0.35, 1.0, 0.85, 0.8), Color(0.7, 0.85, 1.0, 1.0)],  # GDD §11 soul-teal, value TUNING; Death Knight pale blue
+	"bone_hounds": [Color(0.35, 1.0, 0.85, 0.6), Color(1.0, 0.5, 0.15, 0.9)],  # TUNING (not in GDD); Hellhound fire
+}
+## Effect colour of a source not in WEAPON_COLORS (relics, the Banner nova, ...).
+const DEFAULT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.6)  # TUNING (not in GDD)
+## Size of an evolved weapon's bursts, flashes, trails and rings against the base form's, ×.
+const EVOLVED_SCALE: float = 1.5  # TUNING (not in GDD)
+
+# --- Impact bursts (FxEvents HIT) ---------------------------------------------------------
+
+## Seconds an impact burst lasts.
+const HIT_TIME: float = 0.15  # TUNING (not in GDD), owner brief ~0.15 s
+## Impact burst radius when it appears, m.
+const HIT_SIZE_START: float = 0.35  # TUNING (not in GDD)
+## Impact burst radius when it fades out, m.
+const HIT_SIZE_END: float = 0.85  # TUNING (not in GDD)
+## Impact burst strength against the weapon colour's alpha, × (dense fights pile bursts up: kept below 1).
+const HIT_ALPHA: float = 0.7  # TUNING (not in GDD)
+
+# --- Death puffs (FxEvents DEATH) ---------------------------------------------------------
+
+## Seconds a death puff lasts.
+const DEATH_TIME: float = 0.35  # TUNING (not in GDD)
+## Death puff radius at the start and the end, × the enemy's body radius.
+const DEATH_SIZE_START: float = 1.0  # TUNING (not in GDD)
+## See DEATH_SIZE_START.
+const DEATH_SIZE_END: float = 2.0  # TUNING (not in GDD)
+## Death puff colour (a pale soul wisp; alpha = peak strength).
+const DEATH_COLOR: Color = Color(0.7, 0.85, 0.9, 0.35)  # TUNING (not in GDD)
+## Height the puff rises over its life, m.
+const DEATH_RISE: float = 0.6  # TUNING (not in GDD)
+
+# --- Shadow Blast (FxEvents BLAST) --------------------------------------------------------
+
+## Seconds the blast's ground ring lasts (it reaches the real radius at RING_GROW_SHARE of it).
+const RING_TIME: float = 0.45  # TUNING (not in GDD)
+## Share of RING_TIME the ring takes to grow from nothing to the blast radius, 0..1.
+const RING_GROW_SHARE: float = 0.6  # TUNING (not in GDD), = the sim's cosmetic shard ring (0.25 s)
+## Ring band width, share of the ring's radius (0..1).
+const RING_WIDTH: float = 0.18  # TUNING (not in GDD)
+## Height of the ring above the highest ground under it, m (keeps it out of the terrain).
+const RING_LIFT: float = 0.12  # TUNING (not in GDD)
+## Points around the blast's rim where the ground is sampled; the ring is laid at the highest, count.
+const RING_SAMPLES: int = 8  # TUNING (not in GDD)
+## Seconds the blast's centre flash lasts.
+const FLASH_TIME: float = 0.15  # TUNING (not in GDD)
+## Centre flash radius, share of the blast radius (0..1).
+const FLASH_SHARE: float = 0.25  # TUNING (not in GDD)
+
+# --- Shot trails (read from Shots each frame) -------------------------------------------
+
+## Seconds of flight a trail covers behind a shot (its length = speed × this, m).
+const TRAIL_TIME: float = 0.08  # TUNING (not in GDD)
+## Trail half-width, m.
+const TRAIL_WIDTH: float = 0.16  # TUNING (not in GDD)
+## Trail strength against the weapon colour's alpha, ×.
+const TRAIL_ALPHA: float = 0.8  # TUNING (not in GDD)
+
+# --- Cast flash (FxEvents CAST) -----------------------------------------------------------
+
+## Seconds a cast flash lasts.
+const CAST_TIME: float = 0.08  # TUNING (not in GDD)
+## Cast flash radius, m.
+const CAST_SIZE: float = 0.6  # TUNING (not in GDD)
+## Where the flash sits from the necromancer's body centre: ahead along his facing, m.
+const CAST_AHEAD: float = 0.45  # TUNING (not in GDD)
+## ... and up, m (about the staff's head).
+const CAST_UP: float = 0.5  # TUNING (not in GDD)
+
+# --- Caps (view cost) -------------------------------------------------------------------
 
 ## Most slash arcs drawn at once (one per warrior ghost at most), count.
 const ARC_CAP: int = 40  # TUNING (not in GDD), = HostData.ARMY_CAP
+## Most pooled effects (bursts, puffs, rings, flashes) alive at once; a new one replaces the oldest.
+const POOL_CAP: int = 320  # TUNING (not in GDD)
+## Most shot trails drawn at once, count (= CombatData.SHOT_POOL: one per shot).
+const TRAIL_CAP: int = 300  # TUNING (not in GDD), GDD §13 shot pool
+## Most events the sim records before the view drains them (newest dropped beyond it).
+const EVENT_CAP: int = 512  # TUNING (not in GDD)
