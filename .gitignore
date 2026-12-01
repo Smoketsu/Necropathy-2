@@ -4,3 +4,9 @@ build/
 
 # Raw Tripo downloads (50-79 MB each): too large to track; the reduced models live in assets/models/.
 art_source/tripo/*_raw*.glb
+
+# Textures Godot extracts from the model files on import (regenerated), and Python caches.
+assets/models/*_Color_*.jpg*
+assets/models/*_NormalGL_*.jpg*
+assets/models/*_ORM_*.jpg*
+__pycache__/
