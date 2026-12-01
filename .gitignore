@@ -1,3 +1,6 @@
 .godot/
 build/
 *.tmp
+
+# Raw Tripo downloads (50-79 MB each): too large to track; the reduced models live in assets/models/.
+art_source/tripo/*_raw*.glb
