@@ -51,7 +51,7 @@ func kind_index(kind_id: String) -> int:
 
 ## Runs the timeline for one tick.
 func step(sim: Sim, dt: float) -> void:
-	if held:
+	if held or sim.spawns_off:  # spawns_off: the debug menu's "stop spawning"
 		return
 	var t: float = sim.t
 	var curse: float = 1.0 + sim.stats.value(S.Stat.CURSE)

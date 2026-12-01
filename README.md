@@ -50,6 +50,19 @@ also with `-- --bot` in the 3D view); killing him clears the depth. No menus bey
 | Dash-slide: keep Grave Step's speed | Hold slide as the dash ends (or press it within 0.1 s) | Hold B |
 | Interact (wake a Soul Font, open a coffin or the Boss Gate) | E | X |
 | Pick a level-up card | Click it, or 1 / 2 / 3 (the mouse is freed while the cards show) | |
+| Debug menu (testing; pauses the run, frees the mouse) | F1 or ` (backquote; F1 may open the browser's help on the Web) | |
+
+**Debug menu** (every build, the live Web build too; GDD §15.0 "Debug menu"): a paused overlay in
+tabs. *Weapons*: take a weapon (slot free) or +1 level, Evolve (raises it to Lv 8 and evolves it,
+recipe or not), Evolve all eligible (the normal recipe). *Tomes*: take / +1. *Relics*: take one copy.
+*Run*: +1 / +10 levels (one card offer each when play resumes), heal to full, god mode (no damage
+taken), +100 gold, skip the clock 1:00, start the Reckoning now, open the Boss Gate, restart on a
+typed seed. *Enemies*: spawn 1 / 10 / 50 of any kind 7-11 m around you (Sir Alaric's row opens the
+Boss Gate), kill all, stop / resume the spawn timeline. *View*: combat effects on / off, 3D models
+on / off (billboards). The top line reads FPS, frame time, enemies, shots, effects and the seed. Any
+cheat puts an orange DEBUG tag beside the level on the HUD (nothing is saved, so there is no record
+to protect). Actions run between ticks through the sim's own paths (`scripts/sim/debug_cheats.gd`);
+a run that never opens the menu is unchanged.
 
 Air strafing: in the air, hold A or D while turning the camera the same way; each hop can add up
 to 1 m/s. In a browser, Ctrl+W closes the tab, so slide with **C** there.
@@ -101,6 +114,7 @@ scripts/data/                       every tunable number, no logic
   relic_data.gd                     the 15 relics: one row each, rarity odds, triggered-relic numbers
   view_data.gd, ui_data.gd          camera, sprite scale, colours, fog; HUD fonts, sizes, colours
   model_data.gd                     which figures are 3D models, bake frames, walk rate, turn rate, ghost look
+  debug_data.gd                     the debug menu's keys, spawn counts, cheat amounts, panel size
   fx_data.gd                        the combat effects: slash arc, warrior swing, bursts, trails, rings, puffs, colours per weapon, caps (view only)
 scripts/sim/                        the simulation (headless)
   sim.gd                            one run: state, clock, damage_enemy() / damage_player() single paths, XP, tallies
@@ -109,6 +123,7 @@ scripts/sim/                        the simulation (headless)
   weapons/weapon.gd, spell.gd, summon_class.gd   weapon bases (levels, rarity gains; cast; ghost strikes / shots)
   weapons/shadow_bolt.gd, bone_spear.gd, shadow_blast.gd   the spells (homing bolt, piercing line, blast)
   weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, ranged, pack)
+  debug_cheats.gd                   the debug menu's actions, each through the sim's own single paths; god / stop-spawning flags
   fx_events.gd                      append-only fight events (hit, death, blast, cast) for the view's effects; filled only when a view attaches it
   ghost_host.gd                     the Bone Ring for every class: posts, per-ghost state, ARMY_CAP
   shots.gd                          every projectile on the necromancer's side (homing, pierce, burst)
@@ -137,6 +152,7 @@ scripts/view/main.gd                entry point, terrain, orbit camera and its s
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use; hands model figures to WorldModels
 scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits and Skeleton Warrior ghosts
                                     as baked walk frames (one MultiMesh per frame)
+scripts/view/debug_menu.gd         the debug overlay (F1 / backquote): tabs of actions built from the data tables, readouts
 scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts, shot trails, Shadow Blast rings, death puffs,
                                     cast flashes): one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
@@ -288,6 +304,6 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).
 - Running ignores slope steepness, so the steep backs of the ramps can be run straight up.
-- No menus, audio or saves.
+- No menus (only the debug overlay), audio or saves.
 - The clutter is built once for the whole 300 m map at startup (~8,000 quads); a bigger map would
   want it built per chunk around the player.

@@ -2,13 +2,15 @@
 ## frame: the XP bar and level across the top, HP, the depth clock (crimson once the
 ## Reckoning starts), gold and kills, the weapon and tome slots with their levels,
 ## the speedometer, hop chain and Grave Step, a map-object prompt, a controls
-## line, MapHud (the Boss Gate marker and the relics) and the boss bar. It only reads the Sim. A new HUD element is its own Control script added
+## line, a DEBUG tag once the debug menu was used, MapHud (the Boss Gate marker and the
+## relics) and the boss bar. It only reads the Sim. A new HUD element is its own Control script added
 ## in _ready() with one add_child() line and refreshed in update().
 class_name Hud
 extends Control
 
 const U := preload("res://scripts/data/ui_data.gd")
 const R := preload("res://scripts/data/run_data.gd")
+const DD := preload("res://scripts/data/debug_data.gd")
 
 ## The XP bar across the top.
 var xp_bar: ProgressBar
@@ -42,6 +44,8 @@ var help_label: Label
 var map_hud: MapHud
 ## The boss's (or miniboss's) health bar.
 var boss_bar: BossBar
+## "DEBUG" beside the level once the debug menu changed this run (Sim.cheated).
+var debug_tag: Label
 
 
 func _ready() -> void:
@@ -88,6 +92,9 @@ func _ready() -> void:
 	help_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	help_label.offset_top = -26
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	debug_tag = _label(U.SIZE_SMALL, DD.TAG_COLOR, Vector2(U.MARGIN + 90, U.XP_BAR_HEIGHT + 6))
+	debug_tag.text = "DEBUG"
+	debug_tag.visible = false
 	map_hud = MapHud.new()
 	add_child(map_hud)
 	boss_bar = BossBar.new()
@@ -100,6 +107,7 @@ func update(sim: Sim) -> void:
 	xp_bar.max_value = sim.xp_needed()
 	xp_bar.value = sim.xp
 	level_label.text = "Lv %d" % sim.level
+	debug_tag.visible = sim.cheated
 	hp_bar.max_value = sim.max_hp
 	hp_bar.value = maxf(sim.hp, 0.0)
 	hp_label.text = "%d / %d" % [int(ceil(maxf(sim.hp, 0.0))), int(sim.max_hp)]

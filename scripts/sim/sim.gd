@@ -86,6 +86,13 @@ var player_travel: float = 0.0
 ## What just happened in the fight, for the view's effects (null = nobody draws them: the autotest,
 ## the self-check). Write-only for the sim: it never reads it back.
 var fx: FxEvents = null
+## Debug menu (DebugCheats): the necromancer takes no damage (checked once, in damage_player()). Default off;
+## the autotest never sets it.
+var god: bool = false
+## Debug menu (DebugCheats): the spawn timeline is stopped (checked once, in Spawner.step()). Default off.
+var spawns_off: bool = false
+## True once any debug cheat was used this run (the HUD shows a DEBUG tag).
+var cheated: bool = false
 ## Scratch list for area damage (kept apart from the swarm's own scratch list).
 var area_hits: PackedInt32Array = PackedInt32Array()
 
@@ -258,9 +265,9 @@ func damage_area(c: Vector3, r: float, amount: float, source: String) -> void:
 			damage_enemy(i, amount, source)
 
 
-## The one path for damage to the necromancer (nothing while Grave Step's i-frames last).
+## The one path for damage to the necromancer (nothing while Grave Step's i-frames last, or in god mode).
 func damage_player(amount: float) -> void:
-	if motor.invulnerable():
+	if motor.invulnerable() or god:
 		return
 	hp -= amount
 	damage_taken += amount

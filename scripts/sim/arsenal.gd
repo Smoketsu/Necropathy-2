@@ -80,10 +80,15 @@ func eligible_evolutions() -> Array[String]:
 
 ## Evolves the held weapon with this id if it is eligible; returns true if it evolved.
 ## `at` (sim time, s) and `by` (the source's name) are recorded for the HUD and the autotest.
-func evolve(weapon_id: String, at: float = 0.0, by: String = "") -> bool:
-	if not eligible_evolutions().has(weapon_id):
+## `force` (the debug menu only) skips the recipe: any held, unevolved weapon with an evolution row.
+func evolve(weapon_id: String, at: float = 0.0, by: String = "", force: bool = false) -> bool:
+	var w: Weapon = weapon(weapon_id)
+	if force:
+		if w == null or w.evolved or evolution_row(weapon_id).is_empty():
+			return false
+	elif not eligible_evolutions().has(weapon_id):
 		return false
-	weapon(weapon_id).evolve(evolution_row(weapon_id))
+	w.evolve(evolution_row(weapon_id))
 	evolved_at[weapon_id] = at
 	evolved_by[weapon_id] = by
 	last_evolved = weapon_id

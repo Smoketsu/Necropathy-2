@@ -7,9 +7,11 @@
 ## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites) and the
 ## rigged models (WorldModels),
 ## the HUD, the card screen (the mouse is released while it shows and recaptured
-## after) and the results panel with Restart; it steps the Sim at the fixed 60 Hz
+## after), the results panel with Restart and the debug menu (F1 / backquote; it pauses
+## the run); it steps the Sim at the fixed 60 Hz
 ## physics tick. The view only reads the Sim and hands it one PlayerInput per tick
-## or a card pick (GDD §13: simulation separate from view).
+## or a card pick (GDD §13: simulation separate from view); the debug menu acts on it only
+## through DebugCheats, between ticks.
 extends Node3D
 
 const V := preload("res://scripts/data/view_data.gd")
@@ -63,6 +65,12 @@ var results: ResultsPanel
 var streaks: SpeedStreaks
 ## The enemies' telegraphs (charge lanes, slam warnings, shockwave rings, aim lines).
 var marks: HazardMarks
+## The debug overlay (F1 / backquote); the sim does not step while it is open.
+var debug: DebugMenu
+## The rigged models (kept here so the debug menu can switch WorldSprites to billboards and back).
+var models_node: WorldModels
+## The seed of this run (the debug menu shows it).
+var run_seed: int = 0
 ## The combat effects (slash arcs, impacts, trails, blast rings, death puffs, cast flashes; one additive MultiMesh).
 var fx: WorldFx
 ## Run time at which the view opens the boss's gate (`--boss-at=T`, testing; -1 = never), s.
@@ -105,6 +113,7 @@ func _ready() -> void:
 	InputSetup.ensure()
 	if restart_seed >= 0:
 		seed_value = restart_seed
+	run_seed = seed_value
 	sim = Sim.new(seed_value)
 	var web_bot: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("bot")
 	if args.has("--bot") or web_bot:
@@ -119,8 +128,9 @@ func _ready() -> void:
 	sprites = WorldSprites.new()
 	sprites.ring_pos = sim.motor.pos
 	add_child(sprites)
-	sprites.models = WorldModels.new()  # the four figures that are rigged models (ModelData)
-	add_child(sprites.models)
+	models_node = WorldModels.new()  # the four figures that are rigged models (ModelData)
+	sprites.models = models_node
+	add_child(models_node)
 	marks = HazardMarks.new()
 	add_child(marks)
 	fx = WorldFx.new()
@@ -136,7 +146,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		yaw -= mm.relative.x * V.MOUSE_SENSITIVITY
 		pitch = clampf(pitch - mm.relative.y * V.MOUSE_SENSITIVITY, V.CAM_PITCH_MIN, V.CAM_PITCH_MAX)
-	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and sim != null and sim.state == Sim.State.PLAYING:
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and sim != null and sim.state == Sim.State.PLAYING \
+			and not debug.is_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("release_mouse"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -146,6 +157,8 @@ func _physics_process(delta: float) -> void:
 	if sim == null:
 		return
 	tick_start_pos = sim.motor.pos  # before this tick's step (stays equal to pos while the sim is paused)
+	if debug.is_open:
+		return  # the debug menu pauses the run
 	if sim.state == Sim.State.CARDS:
 		if bot != null:
 			sim.pick(bot.choose(sim))
@@ -200,6 +213,7 @@ func _process(delta: float) -> void:
 	hud.update(sim)
 	cards.update(sim)
 	results.update(sim)
+	debug.update(delta)
 	if OS.has_feature("web") and Engine.get_process_frames() % 5 == 0:
 		# Test hook for browser checks (Playwright): the run state and level, read-only.
 		JavaScriptBridge.eval("window.necroState=%d;window.necroLevel=%d;window.necroTime=%.1f" % [sim.state, sim.level, sim.t])
@@ -343,3 +357,15 @@ func _build_hud() -> void:
 	results = ResultsPanel.new()
 	results.restart.connect(func() -> void: get_tree().reload_current_scene())
 	root.add_child(results)
+	debug = DebugMenu.new()
+	debug.sim = sim
+	debug.fx = fx
+	debug.run_seed = run_seed
+	debug.restart_requested.connect(func(seed_value: int) -> void:
+		restart_seed = seed_value
+		get_tree().reload_current_scene())
+	debug.effects_toggled.connect(func(on: bool) -> void: fx.visible = on)
+	debug.models_toggled.connect(func(on: bool) -> void:
+		models_node.visible = on
+		sprites.models = models_node if on else null)
+	root.add_child(debug)
