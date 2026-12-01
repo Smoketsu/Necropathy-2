@@ -25,6 +25,10 @@ const GHOST_MODELS: Dictionary = {
 ## Size of every model against its true height in metres, × (the models are authored to scale:
 ## necromancer 2.0 m, warrior 1.85 m, recruit 2.0 m, Sir Alaric 3.0 m).
 const MODEL_SCALE: float = 1.0  # TUNING (not in GDD)
+## Extra size of a skinned enemy model (Sir Alaric, the only one), × on top of MODEL_SCALE:
+## 1.333 × his 3.0 m model = 4.0 m, twice the necromancer's 2.0 m (owner request Dec 1, 2026:
+## "a much exaggerated scale, maybe 2x what the necromancer is"). View only: his hit radius is the sim's.
+const BOSS_SCALE: float = 1.333  # TUNING (not in GDD)
 ## Name of the one walk action in every model.
 const WALK_ANIM: StringName = &"walk"  # TUNING (not in GDD)
 ## Walk-cycle frames baked for a crowd model, count (one MultiMesh, so one draw call, per frame).

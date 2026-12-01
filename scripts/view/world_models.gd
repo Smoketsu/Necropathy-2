@@ -188,7 +188,7 @@ func _put_skinned(path: String, p: Vector3, to: Vector2) -> void:
 		s["yaw"] = lerp_angle(float(s["yaw"]), _yaw_of(head), turn_k)
 	s["prev"] = p
 	(s["anim"] as AnimationPlayer).speed_scale = _rate(spd) if spd > MD.STAND_SPEED else 0.0
-	(s["root"] as Node3D).transform = Transform3D(Basis(Vector3.UP, float(s["yaw"])).scaled(Vector3.ONE * MD.MODEL_SCALE), p)
+	(s["root"] as Node3D).transform = Transform3D(Basis(Vector3.UP, float(s["yaw"])).scaled(Vector3.ONE * MD.MODEL_SCALE * MD.BOSS_SCALE), p)
 
 
 ## A model's scene, added as a child, its walk looping and playing.

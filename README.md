@@ -272,7 +272,7 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   xvfb with Mesa llvmpipe (software GL, 1280×720, so CPU-bound and pessimistic): 256 recruits alive,
   131 on screen: 124 ms/frame, 107 draw calls, 403k primitives with the models against 71 ms,
   96 draw calls, 65k primitives with billboards. Not yet measured on a real GPU or the Web build.
-  Sir Alaric keeps his model's 3.0 m (his billboard stood ~4.3 m).
+  Sir Alaric's 3.0 m model is drawn at ×1.333 (`ModelData.BOSS_SCALE`): 4.0 m, twice the necromancer.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).
