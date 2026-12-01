@@ -12,11 +12,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F401
 
 # Raw Tripo download (relative to the repo root).
-RAW: str = os.path.join(ROOT, "art_source", "tripo", "necromancer_raw.glb")
-# Output file.
-OUT: str = os.path.join(MODEL_DIR, "necromancer_tripo.glb")
+RAW: str = os.path.join(ROOT, "art_source", "tripo", os.environ.get("RAW", "necromancer_raw.glb"))
+# Output file. RAW, OUT and HEIGHT_M can be overridden by environment variables (the concept-based model: necromancer_raw2.glb -> necromancer_tripo2.glb, 2.0 m with hat and flame = about 1.8 m to the hood).
+OUT: str = os.path.join(MODEL_DIR, os.environ.get("OUT", "necromancer_tripo.glb"))
 # Final height of the figure including hat tip and staff flame (metres); the scripted model is about 1.85 m.
-HEIGHT_M: float = 1.85
+HEIGHT_M: float = float(os.environ.get("HEIGHT_M", "1.85"))
 # Triangle count to decimate to (triangles; the brief asked for 3,000-5,000).
 TARGET_TRIS: int = 4500
 # Longest side of the shrunken textures (pixels).
