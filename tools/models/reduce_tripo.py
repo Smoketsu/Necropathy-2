@@ -1,7 +1,7 @@
-"""Reduces the Tripo-generated Necromancer (art_source/tripo/necromancer_raw.glb) to game size.
+"""Reduces a Tripo-generated character GLB (art_source/tripo/<name>_raw.glb) to game size (any character; env RAW, OUT, HEIGHT_M, TARGET_TRIS, TEX_PX).
 
-Run:  ./run.sh necromancer_tripo.py     (needs the raw file; it is not committed, it is ~55 MB)
-Output: assets/models/necromancer_tripo.glb  (one textured mesh, feet at z=0, faces +Y in Blender = -Z in Godot).
+Run:  ./run.sh reduce_tripo.py     (needs the raw file; it is not committed, it is ~55 MB)
+Output: assets/models/<OUT> (default necromancer_tripo.glb; one textured mesh, feet at z=0, faces +Y in Blender = -Z in Godot).
 Steps: import, join the meshes, scale to HEIGHT_M, put the feet on the origin, turn to face +Y, weld, decimate
 (collapse) to about TARGET_TRIS triangles, shrink every texture to TEX_PX, export.
 """
@@ -17,10 +17,10 @@ RAW: str = os.path.join(ROOT, "art_source", "tripo", os.environ.get("RAW", "necr
 OUT: str = os.path.join(MODEL_DIR, os.environ.get("OUT", "necromancer_tripo.glb"))
 # Final height of the figure including hat tip and staff flame (metres); the scripted model is about 1.85 m.
 HEIGHT_M: float = float(os.environ.get("HEIGHT_M", "1.85"))
-# Triangle count to decimate to (triangles; the brief asked for 3,000-5,000).
-TARGET_TRIS: int = 4500
-# Longest side of the shrunken textures (pixels).
-TEX_PX: int = 512
+# Triangle count to decimate to (triangles; override with env TARGET_TRIS; the brief asked 3,000-5,000 for the Necromancer).
+TARGET_TRIS: int = int(os.environ.get("TARGET_TRIS", "4500"))
+# Longest side of the shrunken textures (pixels; override with env TEX_PX).
+TEX_PX: int = int(os.environ.get("TEX_PX", "512"))
 # Yaw applied after import (degrees, about Z, Blender): Tripo faces +X, the game wants the front on +Y.
 YAW_DEG: float = float(os.environ.get("YAW_DEG", "90"))
 # Vertex merge distance before decimating (metres).

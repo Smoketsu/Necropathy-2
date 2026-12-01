@@ -27,3 +27,18 @@ Primitives in `common.py`: `lathe` (surface of revolution with folds / ragged-he
 (folded hanging sheets: capes), `tube`, `sphere`, `place`. Previews: `<name>_front/_back/_side.png`, `lineup.png` (true scale),
 `lineup_small.png` (game-like view from above and behind, a 1.8 m figure about 110 px tall, green ground).
 `run.sh script.py` wraps a script in `xvfb-run` with the venv python path used here.
+
+## Tripo route (characters, Dec 2026)
+
+The four characters are also made with Tripo from painted concept images (see GDD §15.0, the models row). Raw downloads
+(40-80 MB) stay untracked in `art_source/tripo/`; the concept PNGs and the reduced `assets/models/*_tripo*.glb` are committed.
+
+    python3 tripo_generate.py ../../art_source/tripo/<name>_concept.png ../../art_source/tripo/<name>_raw.glb   # one generation, 40 credits
+    RAW=<name>_raw.glb OUT=<name>_tripo.glb HEIGHT_M=1.85 TARGET_TRIS=3500 TEX_PX=512 ./run.sh reduce_tripo.py   # Blender reduction
+    ./run.sh render_tripo_lineup.py      # front/back/side of the new ones, lineup_tripo.png, lineup_tripo_small.png
+    ./run.sh render_tripo_compare.py     # Necromancer: scripted vs pixel-fed vs concept-fed (necromancer_compare*.png)
+
+Rigging: `POST /v3/animations/rig` {input: task_id, model: v3.0-20260909, rig_type: biped} (25 credits), then
+`POST /v3/animations/retarget` {input: rig task_id, animation: "preset:walk"} (10 credits); `reduce_tripo_rigged.py` reduces the
+result keeping the 78-bone skeleton and weights, `render_walk_sheet.py` renders `docs/models/necromancer_walk.png`.
+Tripo's front faces +X in Blender, so the reduction yaws it 90 degrees to face -Z in Godot.
