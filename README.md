@@ -150,7 +150,7 @@ scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
 scripts/test/evolution_check.gd     asserts the evolution rule (run by the autotest before its run)
 scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use; hands model figures to WorldModels
-scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits and Skeleton Warrior ghosts
+scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits, footmen and Skeleton Warrior ghosts
                                     as baked walk frames (one MultiMesh per frame)
 scripts/view/debug_menu.gd         the debug overlay (F1 / backquote): tabs of actions built from the data tables, readouts
 scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts, shot trails, Shadow Blast rings, death puffs,

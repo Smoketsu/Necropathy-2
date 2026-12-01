@@ -14,6 +14,7 @@ const PLAYER_MODEL: String = "res://assets/models/necromancer_rigged.glb"  # GDD
 ## stays a billboard.
 const ENEMY_MODELS: Dictionary = {
 	"recruit": ["res://assets/models/covenant_recruit_rigged.glb", "baked"],  # TUNING (not in GDD)
+	"footman": ["res://assets/models/footman_rigged.glb", "baked"],  # TUNING (not in GDD), added Dec 1, 2026 (1.8 m, 1,487 tris)
 	"alaric": ["res://assets/models/sir_alaric_rigged.glb", "skinned"],  # TUNING (not in GDD)
 }
 ## Summon classes whose ghosts are drawn as a model, by weapon id (the evolved form keeps the
