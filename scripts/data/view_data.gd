@@ -18,7 +18,7 @@ const CAM_PITCH_MAX: float = 0.35  # TUNING (not in GDD)
 ## The camera stays at least this high above the ground under it, m.
 const CAM_GROUND_CLEARANCE: float = 0.6  # TUNING (not in GDD)
 ## Mouse look sensitivity, rad per pixel of mouse motion.
-const MOUSE_SENSITIVITY: float = 0.0035  # TUNING (not in GDD)
+const MOUSE_SENSITIVITY: float = 0.0022  # TUNING (not in GDD) owner request Dec 1, 2026: look was too fast (was 0.0035)
 ## Right-stick look speed at full tilt, rad/s.
 const STICK_LOOK_SPEED: float = 3.0  # TUNING (not in GDD)
 ## Camera field of view, degrees (vertical).
