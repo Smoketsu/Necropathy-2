@@ -4,7 +4,8 @@
 ## its own cards (`--boss-at=T`, `--weapons=` and `--tomes=` work here too, and `--gold=N` starts the view's
 ## run with N gold, for testing). Otherwise it builds the 3D view of the run: the terrain mesh from
 ## Ground, the hashed clutter, the orbit camera with its speed effects (FOV,
-## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites),
+## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites) and the
+## rigged models (WorldModels),
 ## the HUD, the card screen (the mouse is released while it shows and recaptured
 ## after) and the results panel with Restart; it steps the Sim at the fixed 60 Hz
 ## physics tick. The view only reads the Sim and hands it one PlayerInput per tick
@@ -116,6 +117,8 @@ func _ready() -> void:
 	sprites = WorldSprites.new()
 	sprites.ring_pos = sim.motor.pos
 	add_child(sprites)
+	sprites.models = WorldModels.new()  # the four figures that are rigged models (ModelData)
+	add_child(sprites.models)
 	marks = HazardMarks.new()
 	add_child(marks)
 	_build_hud()

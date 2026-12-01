@@ -100,6 +100,7 @@ scripts/data/                       every tunable number, no logic
   map_data.gd                       map generation (ramps, slide lines, placement) and the points of interest's numbers
   relic_data.gd                     the 15 relics: one row each, rarity odds, triggered-relic numbers
   view_data.gd, ui_data.gd          camera, sprite scale, colours, fog; HUD fonts, sizes, colours
+  model_data.gd                     which figures are 3D models, bake frames, walk rate, turn rate, ghost look
 scripts/sim/                        the simulation (headless)
   sim.gd                            one run: state, clock, damage_enemy() / damage_player() single paths, XP, tallies
   run_stats.gd                      the one stat path: add() in, value() out
@@ -131,7 +132,9 @@ scripts/test/autotest.gd            full-depth headless run, summary lines, exit
 scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
 scripts/test/evolution_check.gd     asserts the evolution rule (run by the autotest before its run)
 scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
-scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use
+scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use; hands model figures to WorldModels
+scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits and Skeleton Warrior ghosts
+                                    as baked walk frames (one MultiMesh per frame)
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
 scripts/view/map_hud.gd             Boss Gate marker, relic row, new-relic line
 scripts/view/boss_bar.gd            the boss's (or miniboss's) health bar
@@ -141,7 +144,8 @@ scripts/view/results_panel.gd       the end-of-run panel
 scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per sprite), decoration only
 scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
-shaders/                            upright billboard, additive soul-teal ghost and terrain shaders
+shaders/                            upright billboard, additive soul-teal ghost, ghost model (teal rim) and terrain shaders
+assets/models/                      the rigged models (`*_rigged.glb`, one `walk` each) and the earlier model tests
 assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Covenant kinds, Sir Alaric, bolts, crystal; objects/:
                                     font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the 15 relics)
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
@@ -261,6 +265,14 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - The Reckoning ends a worn-down bot in ~15 s.
 - Headless runs of the 3D view (`--bot` without a window) print a dummy-renderer
   `mesh_get_surface_count` error; the autotest and the real renderer do not.
+- Only four figures are 3D models (the necromancer, the Covenant Recruit, the Skeleton Warrior's
+  ghosts, Sir Alaric; GDD §15.0); everything else is still a billboard. The models only walk (no
+  attack, hit or death animation; no hit flash, the billboards had none either), stand upright on
+  slopes, and the baked crowds have no LODs: ~250 recruits add ~340k triangles. Measured under
+  xvfb with Mesa llvmpipe (software GL, 1280×720, so CPU-bound and pessimistic): 256 recruits alive,
+  131 on screen: 124 ms/frame, 107 draw calls, 403k primitives with the models against 71 ms,
+  96 draw calls, 65k primitives with billboards. Not yet measured on a real GPU or the Web build.
+  Sir Alaric keeps his model's 3.0 m (his billboard stood ~4.3 m).
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).

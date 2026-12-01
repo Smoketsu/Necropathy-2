@@ -5,6 +5,8 @@
 ## visible_instance_count, so a new kind, class, shot or object needs no change
 ## here: it only names its sprite in its data. The ghost ring is drawn around a
 ## lagged copy of the necromancer (GHOST_FOLLOW_LAG); that lag is drawing only.
+## Figures that are rigged 3D models (ModelData) go to `models` instead, at the same
+## positions; with no `models` everything is a billboard.
 class_name WorldSprites
 extends Node3D
 
@@ -27,6 +29,8 @@ var used: Dictionary = {}
 var sprite_shader: Shader
 ## The additive soul-teal ghost shader.
 var ghost_shader: Shader
+## Draws the figures that are 3D models (null = every figure is a billboard).
+var models: WorldModels = null
 
 
 func _init() -> void:
@@ -42,7 +46,10 @@ var player_pos: Vector3 = Vector3.ZERO
 ## Draws the sim as it is now. cam_right: the camera's right on the ground plane; player_flip: ±1.
 func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> void:
 	var m: NecroMotor = sim.motor
-	_put("p:necromancer", "res://assets/sprites/necromancer.png", sprite_shader, 1, 1.0, player_pos, player_flip)
+	if models != null:
+		models.begin(delta)
+	if models == null or not models.put_player(m, player_pos):
+		_put("p:necromancer", "res://assets/sprites/necromancer.png", sprite_shader, 1, 1.0, player_pos, player_flip)
 
 	# Ghosts: posts around a lagged necromancer (drawing only); a striking ghost flies to its target.
 	var k: float = 1.0 - exp(-delta / H.GHOST_FOLLOW_LAG)
@@ -58,11 +65,15 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		p.y = maxf(p.y, sim.ground.height(p.x, p.z) + 0.1)  # keep posts out of hillsides
 		var flip: float = player_flip
 		var prog: float = w.strike_progress(sim, g)
+		var heading: Vector2 = ring_facing  # a model ghost faces the necromancer's way, or its target mid-strike
 		if prog >= 0.0:
 			var e: Vector3 = sim.swarm.centre(host.target[g]) - Vector3(0.0, 0.6, 0.0)
+			heading = Vector2(e.x - p.x, e.z - p.z)
 			p = p.lerp(e, prog)
 			var side: float = (e - m.pos).dot(cam_right)
 			flip = signf(side) if absf(side) > 0.01 else flip
+		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length()):
+			continue
 		_put("g:" + String(w.row["sprite"]), w.row["sprite"], ghost_shader, H.ARMY_CAP, 1.0, p, flip)
 
 	# Enemies by kind.
@@ -71,6 +82,8 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		if sw.alive[i] == 0:
 			continue
 		var ep := Vector3(sw.xs[i], sw.ys[i], sw.zs[i])
+		if models != null and models.put_enemy(sw, i, ep, m.pos):
+			continue
 		var spr: String = E.KINDS[sw.kind[i]]["sprite"]
 		_put("e:" + spr, spr, sprite_shader, C.ALIVE_CAP, 1.0, ep, 1.0 if (m.pos - ep).dot(cam_right) >= 0.0 else -1.0)
 
@@ -106,6 +119,8 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 	for key: String in layers:
 		(layers[key] as MultiMesh).visible_instance_count = int(used.get(key, 0))
 	used.clear()
+	if models != null:
+		models.finish()
 
 
 func _put(key: String, path: String, shader: Shader, cap: int, scale: float, p: Vector3, flip: float) -> void:
