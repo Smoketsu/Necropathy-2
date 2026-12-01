@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 # Model script stems, in line-up order.
-MODELS: list = ["necromancer", "skeleton_warrior", "covenant_recruit", "sir_alaric", "gravestone"]
+MODELS: list = ["necromancer", "skeleton_warrior", "covenant_recruit", "sir_alaric", "gravestone", "coffin"]
 HERE: str = os.path.dirname(os.path.abspath(__file__))
 
 for m in MODELS:

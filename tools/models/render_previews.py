@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F401
 
 # Model names (file stems in assets/models) in line-up order, left to right.
-NAMES: list = ["necromancer", "skeleton_warrior", "covenant_recruit", "sir_alaric", "gravestone"]
+NAMES: list = ["necromancer", "skeleton_warrior", "covenant_recruit", "sir_alaric", "gravestone", "coffin"]
 # Output folder for the PNGs.
 OUT_DIR: str = os.path.join(ROOT, "docs", "models")
 # Neutral grey-blue background (linear RGB) and image size (px).
@@ -87,28 +87,62 @@ def single(name: str) -> None:
     mid = (lo + hi) / 2
     h = hi.z - lo.z
     target = Vector((mid.x, mid.y, h * 0.5))
-    dist = (max(h, hi.x - lo.x) * 0.62 + 0.2) / math.tan(math.radians(FOV / 2)) + 0.5
+    dist = (max(h, hi.x - lo.x, hi.y - lo.y) * 0.62 + 0.2) / math.tan(math.radians(FOV / 2)) + 0.5
     os.makedirs(OUT_DIR, exist_ok=True)
     _shoot(os.path.join(OUT_DIR, f"{name}_front.png"), target, dist, 35, ELEV, FOV)
     _shoot(os.path.join(OUT_DIR, f"{name}_back.png"), target, dist, 180 - 35, ELEV, FOV)
+    _shoot(os.path.join(OUT_DIR, f"{name}_side.png"), target, dist, 90, ELEV, FOV)
+
+
+# Line-up x positions (m, +X is image-left from the front) and yaw (degrees) per model, in NAMES order.
+LINEUP_X: list = [4.2, 2.7, 1.2, -1.4, -4.0, -5.6]
+LINEUP_YAW: list = [0, 0, 0, 0, 20, 55]
+
+
+def _place_all(small: bool) -> None:
+    """Import every model into the scene at its line-up slot (parented to an empty so it can be yawed)."""
+    for n, x, yaw in zip(NAMES, LINEUP_X, LINEUP_YAW):
+        before = set(bpy.context.scene.objects)
+        _import(n)
+        new = set(bpy.context.scene.objects) - before
+        em = bpy.data.objects.new("slot_" + n, None)
+        bpy.context.scene.collection.objects.link(em)
+        for o in new:
+            if o.parent is None:
+                o.parent = em
+        em.location.x = x
+        em.rotation_euler.z = math.radians(yaw)
 
 
 def lineup() -> None:
+    """lineup.png: all models at true relative scale, seen from the front."""
     reset_scene()
-    xs = [3.0, 1.5, 0.0, -2.4, -5.2]  # +X is image-left, so the necromancer lands on the left  # spacing leaves room for Alaric's cape and hammer
-    for n, x in zip(NAMES, xs):
-        before = set(bpy.context.scene.objects)
-        _import(n)
-        for o in set(bpy.context.scene.objects) - before:
-            if o.parent is None:
-                o.location.x += x
-    _setup(2000, 800, 7.0)
-    _shoot(os.path.join(OUT_DIR, "lineup.png"), Vector((-1.1, 0, 1.5)), 11.0, 0, 8, 28)
+    _place_all(False)
+    _setup(2400, 800, 8.0)
+    _shoot(os.path.join(OUT_DIR, "lineup.png"), Vector((-0.7, 0, 1.45)), 12.5, 0, 8, 28)
+
+
+# Ground and background colour of the small line-up (the game's mid grey-green ground) and its size / figure height.
+SMALL_GROUND: tuple = (0.2, 0.3, 0.17)
+SMALL_PX: tuple = (1500, 360)
+
+
+def lineup_small() -> None:
+    """lineup_small.png: the game's view: camera above and behind, a 1.8 m figure about 120 px tall."""
+    reset_scene()
+    _place_all(True)
+    _setup(SMALL_PX[0], SMALL_PX[1], 30.0)
+    sc = bpy.context.scene
+    sc.world.color = SMALL_GROUND
+    sc.objects["floor"].data.materials.clear()
+    sc.objects["floor"].data.materials.append(mat("ground", "#74906a"))
+    # 1.8 m = 120 px of 360: the view is 5.4 m tall; elevation 38 deg foreshortens, so use ~9.5 m of distance
+    _shoot(os.path.join(OUT_DIR, "lineup_small.png"), Vector((-0.7, 0, 1.0)), 9.5, 180, 38, 31)
 
 
 if __name__ == "__main__":
     which = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
-    which = which or NAMES + ["lineup"]
+    which = which or NAMES + ["lineup", "lineup_small"]
     for n in which:
-        lineup() if n == "lineup" else single(n)
+        (lineup() if n == "lineup" else lineup_small() if n == "lineup_small" else single(n))
         print("rendered", n)

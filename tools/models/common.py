@@ -83,10 +83,10 @@ def _xf(bm, center, rot_deg=(0, 0, 0)):
     bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
 
 
-def box(name, center, size, material, rot=(0, 0, 0), taper=1.0, pivot=None, top_shift=(0.0, 0.0)):
+def box(name, center, size, material, rot=(0, 0, 0), taper=1.0, pivot=None, top_shift=(0.0, 0.0), bevel=0.0):
     """Box. center (x,y,z) m; size (x,y,z) m; rot Euler degrees; taper scales the TOP face x/y (1 = straight,
     <1 narrows upward); top_shift (x,y) m slides the top face; pivot = joint point for the object origin
-    (default: center)."""
+    (default: center); bevel (m, 0 = sharp) rounds every edge with one bevel segment."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     for v in bm.verts:
@@ -97,6 +97,8 @@ def box(name, center, size, material, rot=(0, 0, 0), taper=1.0, pivot=None, top_
         if top:
             v.co.x += top_shift[0]
             v.co.y += top_shift[1]
+    if bevel > 0:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1, affect="EDGES")
     _xf(bm, Vector(center), rot)
     return _finish(name, bm, material, pivot if pivot is not None else center)
 
@@ -136,10 +138,12 @@ def prism(name, pts, z0, z1, material, pivot=None, axis="y"):
     """Extrude a 2D polygon `pts` [(a,b),...] (counter-clockwise) between z0 and z1 along an axis.
     axis 'y': polygon in the X-Z plane (side silhouettes extruded across Y, e.g. blades, shield faces
     seen from the front are 'y' with z0/z1 as the y range); axis 'z': polygon in the X-Y plane extruded
-    in Z (plates, hex shields). For axis 'y' the polygon is (x, z) and z0/z1 are the y extent."""
+    in Z (plates, hex shields); axis 'x': polygon (y, z) extruded across X (boot side profiles, crests). For axis 'y' the polygon is (x, z) and z0/z1 are the y extent."""
     bm = bmesh.new()
-    lo = [bm.verts.new((a, z0, b) if axis == "y" else (a, b, z0)) for a, b in pts]
-    hi = [bm.verts.new((a, z1, b) if axis == "y" else (a, b, z1)) for a, b in pts]
+    def P(a, b, c):  # (polygon a, polygon b, extrusion c) -> xyz for the chosen axis
+        return (a, c, b) if axis == "y" else ((c, a, b) if axis == "x" else (a, b, c))
+    lo = [bm.verts.new(P(a, b, z0)) for a, b in pts]
+    hi = [bm.verts.new(P(a, b, z1)) for a, b in pts]
     bm.faces.new(lo)
     bm.faces.new(list(reversed(hi)))
     n = len(pts)
@@ -148,6 +152,105 @@ def prism(name, pts, z0, z1, material, pivot=None, axis="y"):
         bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
     c = Vector((sum(v.co.x for v in bm.verts), sum(v.co.y for v in bm.verts), sum(v.co.z for v in bm.verts))) / len(bm.verts)
     return _finish(name, bm, material, pivot if pivot is not None else tuple(c))
+
+
+def lathe(name, profile, material, seg=8, base=(0, 0, 0), direction=(0, 0, 1), squash=(1.0, 1.0), wobble=None,
+          pivot=None, caps=(True, True), closed=False, roll=0.0):
+    """Surface of revolution, the workhorse for robes, limbs, helmets, shields.
+    profile [(t, r), ...]: t = metres along `direction` from `base`, r = radius there (0 = a point);
+    seg = sides (flat shaded, so 6-8 reads as faceted, 10-12 as folds); squash (a, b) scales the cross-section
+    along the two perpendicular axes; wobble(theta, t) -> (radius multiplier, dt offset) for folds and ragged hems;
+    caps = (bottom, top) closing n-gons; closed=True joins the last profile ring back to the first (a hollow
+    ring: rims, belts); roll = start angle (radians); pivot = joint for the object origin (default base)."""
+    bm = bmesh.new()
+    rings = []
+    for t, r in profile:
+        if r <= 1e-6:
+            rings.append([bm.verts.new((0, 0, t))])
+            continue
+        ring = []
+        for i in range(seg):
+            th = roll + 2 * math.pi * i / seg
+            m, dt = wobble(th, t) if wobble else (1.0, 0.0)
+            ring.append(bm.verts.new((r * m * math.cos(th) * squash[0], r * m * math.sin(th) * squash[1], t + dt)))
+        rings.append(ring)
+    pairs = list(zip(rings[:-1], rings[1:])) + ([(rings[-1], rings[0])] if closed else [])
+    for a, b in pairs:
+        if len(a) == 1 and len(b) == 1:
+            continue
+        for i in range(seg):
+            j = (i + 1) % seg
+            if len(a) == 1:
+                bm.faces.new((a[0], b[j], b[i]))
+            elif len(b) == 1:
+                bm.faces.new((a[i], a[j], b[0]))
+            else:
+                bm.faces.new((a[i], a[j], b[j], b[i]))
+    if not closed:
+        if caps[0] and len(rings[0]) > 1:
+            bm.faces.new(list(reversed(rings[0])))
+        if caps[1] and len(rings[-1]) > 1:
+            bm.faces.new(rings[-1])
+    base, d = Vector(base), Vector(direction).normalized()
+    q = Vector((0, 0, 1)).rotation_difference(d)
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(base) @ q.to_matrix().to_4x4(), verts=bm.verts)
+    return _finish(name, bm, material, pivot if pivot is not None else base)
+
+
+def limb(name, a, b, ra, rb, material, bulge=0.0, seg=8, pivot=None, squash=(1.0, 1.0), caps=(True, True)):
+    """Rounded tapered limb segment from a to b (m): radius ra -> rb with a muscle `bulge` (fraction, 0.2 = +20%
+    around 35% of the way). pivot defaults to a (the joint)."""
+    L = (Vector(b) - Vector(a)).length
+    prof = [(0, ra), (L * 0.35, (ra + (rb - ra) * 0.35) * (1 + bulge)), (L * 0.75, (ra + (rb - ra) * 0.75) * (1 + bulge * 0.4)), (L, rb)]
+    return lathe(name, prof, material, seg=seg, base=a, direction=Vector(b) - Vector(a), squash=squash, pivot=pivot,
+                 caps=caps)
+
+
+def fist(name, wrist, direction, size, material, thumb_side=1.0, pivot=None, seg=6):
+    """Mitten hand from `wrist` pointing along `direction`; size = hand length (m). A flattened rounded palm plus
+    a thumb on the side given by thumb_side (+1 / -1 along X) so it wraps a haft."""
+    d = Vector(direction).normalized()
+    w = Vector(wrist)
+    prof = [(0, 0.34 * size), (0.3 * size, 0.46 * size), (0.75 * size, 0.42 * size), (size, 0.26 * size)]
+    h = lathe(name, prof, material, seg=seg, base=w, direction=d, squash=(1.0, 0.72), pivot=pivot if pivot else w)
+    th = limb(name + "_thumb", w + d * 0.25 * size + Vector((0.3 * size * thumb_side, 0.12 * size, 0)),
+              w + d * 0.7 * size + Vector((0.2 * size * thumb_side, 0.3 * size, 0)), 0.13 * size, 0.1 * size, material,
+              seg=5, pivot=pivot if pivot else w)
+    return h, th
+
+
+def place(ob, loc=None, rot=None) -> None:
+    """Move / rotate (Euler XYZ degrees) a finished object about its own origin (its joint)."""
+    if loc is not None:
+        ob.location = Vector(loc)
+    if rot is not None:
+        ob.rotation_euler = Euler([math.radians(a) for a in rot], "XYZ")
+
+
+def cloth(name, top_w, bot_w, z_top, z_bot, y_top, y_bot, material, nx=8, nz=4, fold_amp=0.04, fold_n=3.0,
+          hem_drop=0.1, hem_n=4.0, x=0.0, pivot=None):
+    """A hanging cloth sheet (cape, mantle back): width top_w -> bot_w (m) from height z_top down to z_bot,
+    sliding from y_top to y_bot (m, negative = behind the body); `fold_amp` (m) vertical folds with `fold_n` waves
+    across, `hem_drop` (m) ragged hem cut with `hem_n` points. Single sheet: the material must be double sided
+    (every material from mat() is: no back-face culling)."""
+    bm = bmesh.new()
+    grid = []
+    for j in range(nz + 1):
+        v = j / nz
+        row = []
+        for i in range(nx + 1):
+            u = 2.0 * i / nx - 1.0
+            w = (top_w + (bot_w - top_w) * v) / 2
+            z = z_top + (z_bot - z_top) * v
+            if j == nz:  # ragged hem
+                z -= hem_drop * (0.5 + 0.5 * math.sin(hem_n * math.pi * (u + 1) / 2 * 1.0 + 0.7)) * (1 if i % 2 else 0.4)
+            y = y_top + (y_bot - y_top) * v + fold_amp * v * math.sin(fold_n * math.pi * u)
+            row.append(bm.verts.new((x + u * w, y, z)))
+        grid.append(row)
+    for j in range(nz):
+        for i in range(nx):
+            bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+    return _finish(name, bm, material, pivot if pivot is not None else (x, y_top, z_top))
 
 
 def parent(child, par) -> None:
