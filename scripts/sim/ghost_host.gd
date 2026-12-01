@@ -30,6 +30,11 @@ var strike_t: PackedFloat32Array = PackedFloat32Array()
 var target: PackedInt32Array = PackedInt32Array()
 ## The target slot's EnemySwarm.gen when it was claimed (a changed gen = it died).
 var target_gen: PackedInt32Array = PackedInt32Array()
+## Sim tick of each ghost's latest slash (Skeleton Warrior; -1 = none since the last layout).
+## Written by the class for the view to draw; the sim never reads it back.
+var slash_tick: PackedInt32Array = PackedInt32Array()
+## World facing of each ghost's latest slash on the ground plane, rad (atan2(z, x), as post angles).
+var slash_yaw: PackedFloat32Array = PackedFloat32Array()
 ## Ghosts per Arsenal slot as last laid out (0 for spells and empty slots).
 var counts: PackedInt32Array = PackedInt32Array()
 ## Outer ring radius for the current host size, m.
@@ -88,6 +93,8 @@ func _layout(sim: Sim, want: PackedInt32Array) -> void:
 	strike_t.resize(total)
 	target.resize(total)
 	target_gen.resize(total)
+	slash_tick.resize(total)
+	slash_yaw.resize(total)
 	radius = lerpf(H.RING_RADIUS_MIN, H.RING_RADIUS_MAX, float(total) / float(H.ARMY_CAP))
 	# Contiguous index runs per class, in slot order.
 	var first := PackedInt32Array()
@@ -106,6 +113,8 @@ func _layout(sim: Sim, want: PackedInt32Array) -> void:
 				strike_t[k + j] = -1.0
 				target[k + j] = -1
 				target_gen[k + j] = 0
+				slash_tick[k + j] = -1
+				slash_yaw[k + j] = 0.0
 		k += want[s]
 	# Posts: classes interleaved round-robin around the outer (melee) and inner rings.
 	for inner_ring in [false, true]:

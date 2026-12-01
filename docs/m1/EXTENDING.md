@@ -54,7 +54,7 @@ Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes onl
 1. `scripts/sim/weapons/<id>.gd`: `class_name <Name> extends SummonClass`.
    - Role `"melee"` (strike from the ring) or `"ranged"` (shots from an inner post) work with no
      code: set `"role"` and, for ranged, `shot_sprite` plus `speed`, `life`, `hit_radius`, `turn`.
-   - Another shape (stomp, dive, heal): override `attack(sim, k) -> bool` for ghost `k` (your ghosts
+   - Another shape (stomp, dive, heal; the Skeleton Warrior's slash from its post is one): override `attack(sim, k) -> bool` for ghost `k` (your ghosts
      are `range(first, first + count)` in `sim.host`), and `land(sim, k)` if the ghost flies out
      (set `sim.host.strike_t[k] = 0.0` and `target` / `target_gen`; the base flies it for
      `stats["travel"]` s and calls `land`). Use `reach(sim)` (× Strike Range) for targeting.

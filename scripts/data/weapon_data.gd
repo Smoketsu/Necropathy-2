@@ -29,7 +29,9 @@
 ##   life        shot lifetime, s;
 ##   turn        homing turn rate, rad/s (0 = straight);
 ##   hit_radius  distance from an enemy's body centre at which a shot hits, m;
-##   range       target range from the necromancer, m (summons: × the Strike Range stat);
+##   range       target range from the necromancer, m (summons: × the Strike Range stat; the
+##               Skeleton Warrior: its slash reach from its own post);
+##   arc         Skeleton Warrior: half-angle of the slash cone around the warrior's facing, rad;
 ##   ghosts      ghosts in the host (int, + the Ghost Count stat);
 ##   travel      s a striking ghost takes to reach its target (the hit lands at the end);
 ##   pierce      further enemies a shot passes through (int);
@@ -60,6 +62,7 @@ const LABELS: Dictionary = {
 	"range": ["range", " m"],
 	"ghosts": ["ghosts", ""],
 	"travel": ["strike time", " s"],
+	"arc": ["slash arc", " rad"],
 	"pierce": ["pierce", ""],
 	"spread": ["spread", " rad"],
 	"cone": ["aim cone", " rad"],
@@ -97,7 +100,7 @@ const ROWS: Array[Dictionary] = [
 	{
 		"id": "skeleton_warrior",
 		"name": "Skeleton Warrior",
-		"desc": "Ghosts strike the nearest enemies around you.",
+		"desc": "A few ghost warriors hold the ring and slash every enemy in the arc before them.",
 		"kind": "summon",
 		"role": "melee",
 		"script": "res://scripts/sim/weapons/skeleton_warrior.gd",
@@ -105,15 +108,23 @@ const ROWS: Array[Dictionary] = [
 		"sprite": "res://assets/sprites/warrior.png",
 		"tome": "strike_range",  # TUNING (not in GDD): pairings are set in the prototype (GDD §5)
 		"evolution": "death_knight",  # GDD §5
-		"base": {"ghosts": 5, "damage": 20.0, "interval": 1.0, "range": 8.0, "travel": 0.12},  # GDD §4 range / travel; ghosts, damage, interval TUNING (not in GDD)
+		# Reworked Dec 1, 2026 (owner: "reduce the # of warriors, and just have them do a slash attack
+		# infront of themselves"; GDD §15.0 "Skeleton Warrior rework"): was 5 ghosts × 20 dmg / 1.0 s,
+		# range 8 m from the necromancer, travel 0.12 s (flying strikes, one target each). Now 1-4 ghosts
+		# that slash from their posts; fewer ghosts, so each slash hits harder and hits everything in the
+		# arc. Old DPS (all ghosts busy): Lv1 100, Lv4 216, Lv5 240, Lv8 520; new, with 2 enemies per
+		# slash (a small pack): Lv1 100, Lv4 240, Lv5 274, Lv8 640 (one enemy: half that).
+		# ghosts 5 -> 1, damage 20 -> 40, interval 1.0 -> 0.8, range 8 -> 2.6 (now the slash reach from
+		# the warrior's post), travel removed, arc new (0.9 rad = 52° each side).
+		"base": {"ghosts": 1, "damage": 40.0, "interval": 0.8, "range": 2.6, "arc": 0.9},  # TUNING (not in GDD)
 		"levels": [
-			{"ghosts": 2},  # Lv 2  # TUNING (not in GDD)
-			{"damage": 4.0},  # Lv 3  # TUNING (not in GDD)
-			{"ghosts": 2},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 8.0},  # Lv 2  # TUNING (not in GDD), changed Dec 1, 2026 (rework): was ghosts +2
+			{"ghosts": 1},  # Lv 3  # TUNING (not in GDD), changed Dec 1, 2026 (rework): was damage +4
+			{"range": 0.4},  # Lv 4  # TUNING (not in GDD), changed Dec 1, 2026 (rework): was ghosts +2
 			{"interval": -0.1},  # Lv 5  # TUNING (not in GDD)
-			{"ghosts": 2},  # Lv 6  # TUNING (not in GDD)
-			{"damage": 6.0},  # Lv 7  # TUNING (not in GDD)
-			{"ghosts": 2, "damage": 6.0},  # Lv 8  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 6  # TUNING (not in GDD), changed Dec 1, 2026 (rework): was ghosts +2
+			{"arc": 0.2},  # Lv 7  # TUNING (not in GDD), changed Dec 1, 2026 (rework): was damage +6
+			{"ghosts": 1, "damage": 8.0},  # Lv 8  # TUNING (not in GDD), changed Dec 1, 2026 (rework): was ghosts +2, damage +6
 		],
 	},
 	{

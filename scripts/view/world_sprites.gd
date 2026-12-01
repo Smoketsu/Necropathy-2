@@ -16,6 +16,7 @@ const C := preload("res://scripts/data/combat_data.gd")
 const R := preload("res://scripts/data/run_data.gd")
 const E := preload("res://scripts/data/enemy_data.gd")
 const HD := preload("res://scripts/data/hostile_data.gd")
+const FX := preload("res://scripts/data/fx_data.gd")
 
 ## Necromancer position the ghost ring is drawn around: lags the real one by GHOST_FOLLOW_LAG, m.
 var ring_pos: Vector3 = Vector3.ZERO
@@ -31,6 +32,8 @@ var sprite_shader: Shader
 var ghost_shader: Shader
 ## Draws the figures that are 3D models (null = every figure is a billboard).
 var models: WorldModels = null
+## Where each ghost was drawn this frame (feet, m; index = ghost): WorldFx puts the slash arcs there.
+var ghost_at: PackedVector3Array = PackedVector3Array()
 
 
 func _init() -> void:
@@ -59,6 +62,7 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 	var f: Vector2 = ring_facing.lerp(m.facing, k)
 	ring_facing = f.normalized() if f.length() > 0.01 else m.facing
 	var host: GhostHost = sim.host
+	ghost_at.resize(host.size())
 	for g in host.size():
 		var w := sim.arsenal.weapons[host.owner[g]] as SummonClass
 		var p: Vector3 = host.post_pos(g, ring_pos, ring_facing)
@@ -66,13 +70,23 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		var flip: float = player_flip
 		var prog: float = w.strike_progress(sim, g)
 		var heading: Vector2 = ring_facing  # a model ghost faces the necromancer's way, or its target mid-strike
+		var twist: float = -1e9  # not slashing: the model turns smoothly (see put_ghost)
+		if host.slash_tick[g] >= 0:  # a warrior's slash: face it, lunge toward it and twist through it
+			var age: float = float(sim.ticks - host.slash_tick[g]) * MovementData.TICK
+			if age < FX.SLASH_HOLD:
+				heading = Vector2(cos(host.slash_yaw[g]), sin(host.slash_yaw[g]))
+			if age < FX.SWING_TIME:
+				var u: float = age / FX.SWING_TIME
+				p += Vector3(heading.x, 0.0, heading.y) * FX.SWING_LUNGE * sin(PI * u)
+				twist = FX.SWING_TWIST * sin(TAU * u)
+		ghost_at[g] = p
 		if prog >= 0.0:
 			var e: Vector3 = sim.swarm.centre(host.target[g]) - Vector3(0.0, 0.6, 0.0)
 			heading = Vector2(e.x - p.x, e.z - p.z)
 			p = p.lerp(e, prog)
 			var side: float = (e - m.pos).dot(cam_right)
 			flip = signf(side) if absf(side) > 0.01 else flip
-		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length()):
+		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length(), twist):
 			continue
 		_put("g:" + String(w.row["sprite"]), w.row["sprite"], ghost_shader, H.ARMY_CAP, 1.0, p, flip)
 

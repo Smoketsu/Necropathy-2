@@ -12,6 +12,8 @@
 ##   8. Grave Step covers GRAVE_STEP_DISTANCE and gives i-frames.
 ##   9. A Grave Step ending into a slide (held, or pressed within the grace window) keeps
 ##      the dash's speed, which then only decays; without slide the old speed comes back.
+##  10. The Skeleton Warrior's slash cone (SkeletonWarrior.in_cone): an enemy in front within
+##      reach is hit; one behind, one outside the arc and one beyond reach are not.
 class_name SelfCheck
 extends RefCounted
 
@@ -33,6 +35,7 @@ static func run() -> int:
 	_grave_step_slide()
 	_rise_soft_cap()
 	_steep_friction()
+	_slash_cone()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -292,3 +295,17 @@ static func _grave_step_slide() -> void:
 			ok = ok and m.sliding and m.carries == 1 and ends[variant] > carried * 0.9 and ends[variant] <= carried + 1e-3 and prev < carried - M.SLIDE_FRICTION * 2.0
 	ok = ok and absf(ends[2] - M.RUN_SPEED) < 0.5
 	_check(ok, "Grave Step into a slide keeps the dash speed, then decays (held %.2f, late %.2f, no slide %.2f m/s; carry %.1f m/s)" % [ends[0], ends[1], ends[2], carried])
+
+
+static func _slash_cone() -> void:
+	var o := Vector3(1.0, 0.3, 2.0)  # a warrior's post
+	var f := Vector2(0.0, -1.0)  # facing -z
+	var cone := func(p: Vector3) -> bool: return SkeletonWarrior.in_cone(o, f, 2.6, 0.9, p)
+	var ahead: bool = cone.call(o + Vector3(0.0, 0.6, -2.0))
+	var aside: bool = cone.call(o + Vector3(0.9, 0.6, -1.5))  # ~31° off the facing: inside 0.9 rad
+	var behind: bool = cone.call(o + Vector3(0.0, 0.6, 1.5))
+	var wide: bool = cone.call(o + Vector3(2.0, 0.6, -0.5))  # ~76° off the facing
+	var far: bool = cone.call(o + Vector3(0.0, 0.6, -3.0))
+	var on_post: bool = cone.call(o)
+	_check(ahead and aside and on_post and not behind and not wide and not far,
+			"warrior slash cone hits in front (ahead %s, aside %s, on post %s) and misses behind %s, wide %s, far %s" % [ahead, aside, on_post, behind, wide, far])

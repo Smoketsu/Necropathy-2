@@ -23,7 +23,7 @@
 ##   pull_inner    Shadow Blast: share of the radius the pull never drags an enemy inside, 0..1;
 ##   second        Shadow Blast: share of the blast's damage dealt again by a second detonation, 0..1;
 ##   second_delay  Shadow Blast: s between the blast and its second detonation;
-##   cleave        melee classes: share of a hit dealt to every enemy within cleave_radius of the target, 0..1;
+##   cleave        melee classes that strike one target (Bone Hounds): share of a hit dealt to every enemy within cleave_radius of the target, 0..1;
 ##   cleave_radius melee classes: m around the target the cleave reaches (× the Area stat).
 class_name EvolutionData
 extends RefCounted
@@ -44,10 +44,14 @@ const ROWS: Array[Dictionary] = [
 		"id": "death_knight",  # GDD §5
 		"weapon": "skeleton_warrior",
 		"name": "Death Knight",
-		"desc": "Knights cleave every enemy around the one they strike.",
+		"desc": "Knights' great slashes reach farther, sweep wider and cut harder.",
 		"icon": "res://assets/icons/death_knight.png",
 		"sprite": "res://assets/sprites/death_knight.png",
-		"gains": {"ghosts": 2, "cleave": 0.5, "cleave_radius": 2.0},  # TUNING (not in GDD), N1 Death Knight's cleave
+		# Changed Dec 1, 2026 (Skeleton Warrior rework, GDD §15.0): was ghosts +2, cleave 0.5 within 2 m
+		# (the slash already hits the whole arc). Now one more knight and a longer, wider slash: Lv8 + Death
+		# Knight = 5 ghosts × 84 dmg / 0.7 s, reach 3.6 m, arc 1.4 rad; ~1200 DPS on 2 enemies a slash,
+		# ~1800 on 3 (the old knight: ~900 + its cleave, ~1800 on a pack of 3).
+		"gains": {"ghosts": 1, "range": 0.6, "arc": 0.3},  # TUNING (not in GDD)
 		"mult": {"damage": 1.5},  # TUNING (not in GDD)
 	},
 	{

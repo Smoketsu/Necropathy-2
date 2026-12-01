@@ -101,13 +101,14 @@ scripts/data/                       every tunable number, no logic
   relic_data.gd                     the 15 relics: one row each, rarity odds, triggered-relic numbers
   view_data.gd, ui_data.gd          camera, sprite scale, colours, fog; HUD fonts, sizes, colours
   model_data.gd                     which figures are 3D models, bake frames, walk rate, turn rate, ghost look
+  fx_data.gd                        the combat effects: slash arc, warrior swing, caps (view only)
 scripts/sim/                        the simulation (headless)
   sim.gd                            one run: state, clock, damage_enemy() / damage_player() single paths, XP, tallies
   run_stats.gd                      the one stat path: add() in, value() out
   arsenal.gd                        weapons and tomes held; the one weapon dispatch; eligible_evolutions() / evolve()
   weapons/weapon.gd, spell.gd, summon_class.gd   weapon bases (levels, rarity gains; cast; ghost strikes / shots)
   weapons/shadow_bolt.gd, bone_spear.gd, shadow_blast.gd   the spells (homing bolt, piercing line, blast)
-  weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (melee, ranged, pack)
+  weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, ranged, pack)
   ghost_host.gd                     the Bone Ring for every class: posts, per-ghost state, ARMY_CAP
   shots.gd                          every projectile on the necromancer's side (homing, pierce, burst)
   enemy_swarm.gd                    enemies as arrays: kinds, seek, separation, recycling
@@ -135,6 +136,7 @@ scripts/view/main.gd                entry point, terrain, orbit camera and its s
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use; hands model figures to WorldModels
 scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits and Skeleton Warrior ghosts
                                     as baked walk frames (one MultiMesh per frame)
+scripts/view/world_fx.gd           the combat effects: one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
 scripts/view/map_hud.gd             Boss Gate marker, relic row, new-relic line
 scripts/view/boss_bar.gd            the boss's (or miniboss's) health bar
@@ -163,6 +165,8 @@ assets/fonts/                       Jersey 10 (OFL, licence beside it)
   ones) that multiplies the gain ×1 / 1.5 / 2 / 3. The sim pauses; level-ups queue.
 - **Weapons:** 4 slots, levels 1-8; the run starts with Shadow Bolt, the Skeleton Warrior is a card.
   Ghost classes share the Bone Ring (melee on it, ranged and support inside and above), up to 40.
+  The Skeleton Warrior is a small squad (1 ghost, 4 at Lv 8, 5 as the Death Knight) that never leaves
+  its posts: each slashes every enemy in a cone in front of itself (reach 2.6 m × Strike Range, ±52°).
 - **Tomes:** 4 slots, 5 levels, all twelve GDD §6 lines. Every modifier goes through `RunStats`:
   `(base + flat) × (1 + pct) × mult`. Move Speed multiplies `RUN_SPEED` only.
 - **Map:** generated from the seed (`map_gen.gd`, `map_data.gd`): the hill waves with seeded phases,

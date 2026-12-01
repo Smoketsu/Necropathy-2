@@ -63,6 +63,8 @@ var results: ResultsPanel
 var streaks: SpeedStreaks
 ## The enemies' telegraphs (charge lanes, slam warnings, shockwave rings, aim lines).
 var marks: HazardMarks
+## The combat effects (slash arcs; one additive MultiMesh).
+var fx: WorldFx
 ## Run time at which the view opens the boss's gate (`--boss-at=T`, testing; -1 = never), s.
 var boss_at: float = -1.0
 ## True if the mouse was captured when the card screen opened (it is recaptured after the pick).
@@ -121,6 +123,8 @@ func _ready() -> void:
 	add_child(sprites.models)
 	marks = HazardMarks.new()
 	add_child(marks)
+	fx = WorldFx.new()
+	add_child(fx)
 	_build_hud()
 	restart_seed = seed_value + 1
 	if args.has("--capture-mouse"):
@@ -192,6 +196,7 @@ func _process(delta: float) -> void:
 		player_flip = signf(side)
 	sprites.update(sim, delta, cam_right, player_flip)
 	marks.update(sim)
+	fx.update(sim, sprites)
 	hud.update(sim)
 	cards.update(sim)
 	results.update(sim)

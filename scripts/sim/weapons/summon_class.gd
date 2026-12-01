@@ -6,9 +6,10 @@
 ##              necromancer, flies to it for `travel` s, the hit lands, it snaps back;
 ##   "ranged" : the ghost fires a shot (Shots) from its post at the nearest enemy
 ##              within reach, using the row's shot numbers (speed, life, hit_radius, turn).
-## A class with another shape (stomp, dive, heal, ...) overrides attack() and, if it
-## flies out, land(). Evolved rows may add `pierce` (ranged shots) and `cleave`
-## (melee hits; see cleave()). Reach is always measured from the necromancer (GDD §4).
+## A class with another shape (stomp, dive, heal, the Skeleton Warrior's slash from its
+## post) overrides attack() and, if it flies out, land(). Evolved rows may add `pierce`
+## (ranged shots) and `cleave` (melee hits; see cleave()). Reach is measured from the
+## necromancer (GDD §4), except the Skeleton Warrior's slash, which reaches from its post.
 class_name SummonClass
 extends Weapon
 

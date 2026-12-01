@@ -128,14 +128,19 @@ func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3) -> bool:
 
 
 ## Draws ghost k of the summon class `weapon_id` at p facing `heading` (x, z), walking at a rate
-## from `speed` (m/s), if that class is a model (false: it stays a billboard).
-func put_ghost(weapon_id: String, k: int, p: Vector3, heading: Vector2, speed: float) -> bool:
+## from `speed` (m/s; the walk plays only while the necromancer moves, so standing ghosts do not
+## moonwalk), if that class is a model (false: it stays a billboard). `twist` (rad) > -1e8 means
+## the ghost is mid-swing: it snaps to `heading` (an attack turns at once) and is drawn turned
+## by `twist` on top.
+func put_ghost(weapon_id: String, k: int, p: Vector3, heading: Vector2, speed: float, twist: float = -1e9) -> bool:
 	var path: String = MD.GHOST_MODELS.get(weapon_id, "")
 	if path == "":
 		return false
+	var swinging: bool = twist > -1e8
 	if heading.length() > 0.01:
-		ghost_yaw[k] = lerp_angle(ghost_yaw[k], _yaw_of(heading), turn_k)
-	_put_crowd(path, true, H.ARMY_CAP, p, ghost_yaw[k], _rate(speed) if speed > MD.STAND_SPEED else 0.0, k)
+		ghost_yaw[k] = _yaw_of(heading) if swinging else lerp_angle(ghost_yaw[k], _yaw_of(heading), turn_k)
+	var yaw: float = ghost_yaw[k] + (twist if swinging else 0.0)
+	_put_crowd(path, true, H.ARMY_CAP, p, yaw, _rate(speed) if speed > MD.STAND_SPEED else 0.0, k)
 	return true
 
 
