@@ -51,7 +51,7 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 	var m: NecroMotor = sim.motor
 	if models != null:
 		models.begin(delta)
-	if models == null or not models.put_player(m, player_pos):
+	if models == null or not models.put_player(m, player_pos, sim.damage_taken):
 		_put("p:necromancer", "res://assets/sprites/necromancer.png", sprite_shader, 1, 1.0, player_pos, player_flip)
 
 	# Ghosts: posts around a lagged necromancer (drawing only); a striking ghost flies to its target.

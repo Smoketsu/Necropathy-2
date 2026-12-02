@@ -2,7 +2,8 @@
 ## "Cheap combat effects"): the Skeleton Warrior's slash arcs, impact bursts where hits
 ## land, trails behind the necromancer's shots, Shadow Blast ground rings with a centre
 ## flash, death puffs and a flash at the staff on each spell cast, coloured per weapon
-## (an evolution brighter, bigger and recoloured). Everything is one MultiMesh of 2 × 2
+## (an evolution brighter, bigger and recoloured), and the enemies' bolts: a crimson-gold
+## trail behind each and a burst where it ends (read from HostileShots). Everything is one MultiMesh of 2 × 2
 ## quads with the procedural additive shader (shaders/fx.gdshader): one draw call, no
 ## textures; each frame the instances are written into one float buffer and handed over in
 ## one call. The pooled effects (bursts, puffs, rings, flashes) live in a fixed ring of
@@ -15,6 +16,7 @@ extends MultiMeshInstance3D
 
 const FX := preload("res://scripts/data/fx_data.gd")
 const C := preload("res://scripts/data/combat_data.gd")
+const HD := preload("res://scripts/data/hostile_data.gd")
 
 ## Shape ids of the shader (INSTANCE_CUSTOM.x).
 enum Shape { DOT, RING, CRESCENT, STREAK }
@@ -59,6 +61,10 @@ var p_col: PackedColorArray = PackedColorArray()
 var head: int = 0
 ## View time each shot slot was first seen alive, s (-1 = free last frame; index = Shots slot).
 var trail_born: PackedFloat32Array = PackedFloat32Array()
+## View time each enemy bolt slot was first seen alive, s (-1 = free last frame; index = HostileShots slot).
+var h_born: PackedFloat32Array = PackedFloat32Array()
+## Where each enemy bolt was last seen, m (its burst goes there when it ends).
+var h_last: PackedVector3Array = PackedVector3Array()
 ## Instances drawn last frame (the debug readout).
 var drawn: int = 0
 
@@ -75,7 +81,7 @@ func _ready() -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = quad
-	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.TRAIL_CAP
+	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.TRAIL_CAP + FX.HOSTILE_TRAIL_CAP
 	mm.visible_instance_count = 0
 	multimesh = mm
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -92,6 +98,9 @@ func _ready() -> void:
 	p_col.resize(FX.POOL_CAP)
 	trail_born.resize(C.SHOT_POOL)
 	trail_born.fill(-1.0)
+	h_born.resize(HD.SHOT_POOL)
+	h_born.fill(-1.0)
+	h_last.resize(HD.SHOT_POOL)
 
 
 ## Draws this frame's effects. `sprites` holds where each ghost is drawn. Attaches the
@@ -111,6 +120,7 @@ func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
 	n = 0
 	_slashes(sim, sprites)
 	_trails(sim)
+	_hostile(sim)
 	_pool()
 	if n > 0:
 		mm.buffer = buf
@@ -221,6 +231,36 @@ func _trails(sim: Sim) -> void:
 		var col: Color = look[0]
 		col.a *= FX.TRAIL_ALPHA
 		emit(Shape.STREAK, shots.pos[b] - d * half, d * half, side, d.cross(side).normalized() * 0.01, col, 0.0, 0.0, 0.0)
+
+
+## A crimson-gold streak behind every enemy bolt (as long as HOSTILE_TRAIL_TIME of its flight,
+## never longer than it has flown), and a gold burst where one ended since the last frame
+## (it hit the necromancer, struck the ground or ran out). The burst is spawned before this
+## frame's pool is drawn, so it shows at once.
+func _hostile(sim: Sim) -> void:
+	var hs: HostileShots = sim.hostile_shots
+	for b in HD.SHOT_POOL:
+		if hs.life[b] <= 0.0:
+			if h_born[b] >= 0.0:
+				_spawn(Shape.DOT, h_last[b], Vector3.ZERO, FX.HOSTILE_HIT_SIZE_START, FX.HOSTILE_HIT_SIZE_END, 1.0, FX.HOSTILE_HIT_TIME, FX.HOSTILE_HIT_COLOR)
+				h_born[b] = -1.0
+			continue
+		if h_born[b] < 0.0:
+			h_born[b] = view_t
+		h_last[b] = hs.pos[b]
+		var v: Vector3 = hs.vel[b]
+		var spd: float = v.length()
+		if spd < 0.01:
+			continue
+		var d: Vector3 = v / spd
+		var half: float = 0.5 * spd * minf(FX.HOSTILE_TRAIL_TIME, view_t - h_born[b])
+		if half < 0.05:
+			continue
+		var side: Vector3 = d.cross(cam_pos - hs.pos[b])
+		if side.length_squared() < 0.0001:
+			continue  # flying straight at the camera
+		side = side.normalized() * FX.HOSTILE_TRAIL_WIDTH
+		emit(Shape.STREAK, hs.pos[b] - d * half, d * half, side, d.cross(side).normalized() * 0.01, FX.HOSTILE_TRAIL_COLOR, 0.0, 0.0, 0.0)
 
 
 ## One crescent per warrior ghost that slashed within SLASH_TIME, at its drawn position,

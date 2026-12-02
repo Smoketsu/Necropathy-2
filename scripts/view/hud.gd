@@ -3,7 +3,8 @@
 ## Reckoning starts), gold and kills, the weapon and tome slots with their levels,
 ## the speedometer, hop chain and Grave Step, a map-object prompt, a controls
 ## line, a DEBUG tag once the debug menu was used, MapHud (the Boss Gate marker and the
-## relics) and the boss bar. It only reads the Sim. A new HUD element is its own Control script added
+## relics), the boss bar and the red edge when the necromancer is hurt (HurtVignette).
+## It only reads the Sim. A new HUD element is its own Control script added
 ## in _ready() with one add_child() line and refreshed in update().
 class_name Hud
 extends Control
@@ -44,6 +45,8 @@ var help_label: Label
 var map_hud: MapHud
 ## The boss's (or miniboss's) health bar.
 var boss_bar: BossBar
+## The red screen edge that pulses when the necromancer is hurt.
+var hurt: HurtVignette
 ## "DEBUG" beside the level once the debug menu changed this run (Sim.cheated).
 var debug_tag: Label
 
@@ -99,6 +102,8 @@ func _ready() -> void:
 	add_child(map_hud)
 	boss_bar = BossBar.new()
 	add_child(boss_bar)
+	hurt = HurtVignette.new()
+	add_child(hurt)
 	help_label.text = "WASD move · mouse look (click to capture, Esc frees) · Space hop · C / Ctrl slide · Shift Grave Step · E interact"
 
 
@@ -135,6 +140,7 @@ func update(sim: Sim) -> void:
 	prompt_label.text = prompt
 	map_hud.update(sim)
 	boss_bar.update(sim)
+	hurt.update(sim)
 
 
 func _label(size: int, color: Color, pos: Vector2, parent: Control = self) -> Label:

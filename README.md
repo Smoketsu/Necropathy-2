@@ -158,6 +158,7 @@ scripts/view/debug_menu.gd         the debug overlay (F1 / backquote): tabs of a
 scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts, shot trails, Shadow Blast rings, death puffs,
                                     cast flashes): one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
+scripts/view/hurt_vignette.gd       the red screen edge that pulses when the necromancer is hurt
 scripts/view/map_hud.gd             Boss Gate marker, relic row, new-relic line
 scripts/view/boss_bar.gd            the boss's (or miniboss's) health bar
 scripts/view/hazard_marks.gd        the enemies' telegraphs: charge lanes, slam discs, shockwave rings, aim lines
@@ -292,7 +293,8 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   `mesh_get_surface_count` error; the autotest and the real renderer do not.
 - Only six figures are 3D models (the necromancer, the Covenant Recruit, the Crimson Footman and its Shielded elite,
   the Skeleton Warrior's ghosts and Death Knights, Sir Alaric; GDD §15.0); everything else is still a billboard. The models only walk (no
-  attack, hit or death animation; hits, deaths and slashes read through the WorldFx effects instead), stand upright on
+  authored attack, hit or death animation: hits flash white, deaths fall over and sink, contact jabs and slashes are
+  procedural, GDD §15.0 "Reactions on the models"), stand upright on
   slopes, and the baked crowds have no LODs: ~250 recruits add ~340k triangles. Measured under
   xvfb with Mesa llvmpipe (software GL, 1280×720, so CPU-bound and pessimistic): 256 recruits alive,
   131 on screen: 124 ms/frame, 107 draw calls, 403k primitives with the models against 71 ms,
@@ -303,8 +305,12 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - Combat effects (GDD §15.0 "Cheap combat effects") are one additive MultiMesh (≤ 660 quads: 40 slash arcs,
   320 pooled bursts / puffs / rings / flashes, 300 trails), one draw call, no textures. Measured under xvfb +
   llvmpipe at 1280×720 with ~300 enemies: ~0.2 ms of script per frame; 104 ms/frame with effects against 93 ms
-  without (software blending, so pessimistic). Not measured on a real GPU or the Web build. Left out: hit flashes
-  on the necromancer, enemy-shot effects, Bone Hounds' flight trails, per-instance randomness.
+  without (software blending, so pessimistic). Not measured on a real GPU or the Web build. Enemy bolts add up to 200
+  trails and a burst each where they end (same MultiMesh). Left out: Bone Hounds' flight trails, per-instance randomness.
+- Model reactions (GDD §15.0 "Reactions on the models") are read from the sim's plain data between frames (a slot's HP
+  dropping, a slot emptying, the contact reach, `damage_taken` rising); nothing new is recorded by the sim. Corpses: at
+  most 64 baked ones at once (oldest dropped), one extra draw call per crowd model, dithered fade (no blending); Sir
+  Alaric's body is his own instance and fades with plain blending. The red HUD edge is a gradient texture with alpha.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).

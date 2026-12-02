@@ -1,7 +1,9 @@
 ## FxData: numbers of the view's cheap combat effects (GDD §11, §15.0 "Skeleton Warrior
 ## rework" and "Cheap combat effects"): the Skeleton Warrior's slash arc and its procedural
 ## swing, impact bursts, shot trails, Shadow Blast rings, death puffs, cast flashes, their
-## colours per weapon and the caps. Read by WorldFx, WorldSprites and FxEvents (its cap).
+## colours per weapon and the caps, the models' reactions (hit flash, corpses, jabs, the
+## necromancer's hurt flash and the HUD's red edge) and the enemy shots' trails and bursts.
+## Read by WorldFx, WorldSprites, WorldModels, HurtVignette and FxEvents (its cap).
 ## View only: nothing here changes the simulation, and effect timing runs on view or tick
 ## time, never the sim's RNG. Data only, no logic.
 class_name FxData
@@ -108,6 +110,72 @@ const CAST_AHEAD: float = 0.45  # TUNING (not in GDD)
 ## ... and up, m (about the staff's head).
 const CAST_UP: float = 0.5  # TUNING (not in GDD)
 
+# --- Reactions on the models (WorldModels, HurtVignette; drawn from the sim's data) ---------
+
+## Seconds an enemy model flashes after it takes damage (seen as its HP dropping between frames).
+const HIT_FLASH_TIME: float = 0.09  # TUNING (not in GDD), owner brief ~0.08-0.1 s
+## Colour of an enemy's hit flash at its peak (added as emission, so it brightens the lit model).
+const HIT_FLASH_COLOR: Color = Color(1.0, 1.0, 1.0)  # TUNING (not in GDD)
+## Strength of the hit flash at its peak, × HIT_FLASH_COLOR (0..2).
+const HIT_FLASH_STRENGTH: float = 0.7  # TUNING (not in GDD)
+## Seconds a model enemy's corpse takes to fall over, sink and fade.
+const CORPSE_TIME: float = 0.45  # TUNING (not in GDD), owner brief ~0.4-0.5 s
+## How far a corpse tips backward (away from the necromancer it faced), rad (~80°).
+const CORPSE_FALL: float = 1.4  # TUNING (not in GDD)
+## Share of the corpse's time it takes to fall over, 0..1 (it falls fast, then sinks).
+const CORPSE_FALL_SHARE: float = 0.55  # TUNING (not in GDD)
+## How far a corpse sinks into the ground by the end, m.
+const CORPSE_SINK: float = 0.5  # TUNING (not in GDD)
+## How much a corpse shrinks by the end, share of its size (0..1).
+const CORPSE_SHRINK: float = 0.25  # TUNING (not in GDD)
+## Share of the corpse's time after which it starts to fade out, 0..1.
+const CORPSE_FADE_FROM: float = 0.4  # TUNING (not in GDD)
+## Most baked corpses falling at once, count (a new one replaces the oldest).
+const CORPSE_CAP: int = 64  # TUNING (not in GDD)
+## Seconds Sir Alaric's body takes to sink and fade (slower than fodder: he is the boss).
+const BOSS_CORPSE_TIME: float = 1.6  # TUNING (not in GDD)
+## How far Sir Alaric tips back as he sinks, rad.
+const BOSS_CORPSE_FALL: float = 0.35  # TUNING (not in GDD)
+## How far Sir Alaric sinks by the end, m (his model is 4 m tall).
+const BOSS_CORPSE_SINK: float = 2.5  # TUNING (not in GDD)
+## Seconds of one jab of a recruit or footman touching the necromancer (it repeats while in contact).
+const JAB_PERIOD: float = 0.55  # TUNING (not in GDD)
+## How far a jab lunges toward the necromancer at its peak, m.
+const JAB_LUNGE: float = 0.3  # TUNING (not in GDD)
+## How far a jab leans forward at its peak, rad.
+const JAB_LEAN: float = 0.3  # TUNING (not in GDD)
+## Extra distance beyond the sim's contact reach at which the jab still shows, m (enemies jostle at the edge).
+const JAB_SLACK: float = 0.15  # TUNING (not in GDD)
+## How fast the jab fades in on contact and out after, 1/s (linear: 1 / rate s from none to full).
+const JAB_BLEND_RATE: float = 8.0  # TUNING (not in GDD)
+## Seconds the necromancer's red flash (and the HUD's red edge) lasts after he is hurt.
+const HURT_TIME: float = 0.18  # TUNING (not in GDD)
+## Least time between two hurt flashes, s (contact damage lands every tick: this makes it pulse).
+const HURT_REPEAT: float = 0.35  # TUNING (not in GDD)
+## Colour of the necromancer's hurt flash at its peak (added as emission).
+const HURT_COLOR: Color = Color(1.0, 0.12, 0.08)  # GDD §10 crimson = danger, value TUNING
+## Colour of the HUD's red edge at its peak (alpha = its strength at the screen's rim).
+const HURT_VIGNETTE_COLOR: Color = Color(0.85, 0.05, 0.05, 0.32)  # GDD §10 crimson = danger, value TUNING
+## Where the HUD's red edge starts, share of the way from the screen's centre to its corner (0..1).
+const HURT_VIGNETTE_INNER: float = 0.68  # TUNING (not in GDD)
+
+# --- Enemy shots (read from HostileShots each frame) ---------------------------------------
+
+## Trail colour behind an enemy bolt (crimson to gold: the Covenant's side, not the necromancer's).
+const HOSTILE_TRAIL_COLOR: Color = Color(1.0, 0.3, 0.12, 1.0)  # GDD §10 crimson = danger, value TUNING
+## Seconds of flight a hostile trail covers (length = bolt speed × this, m; bolts are slow, so longer than TRAIL_TIME).
+const HOSTILE_TRAIL_TIME: float = 0.2  # TUNING (not in GDD)
+## Hostile trail half-width, m.
+const HOSTILE_TRAIL_WIDTH: float = 0.2  # TUNING (not in GDD)
+## Colour of the burst where an enemy bolt ends (it hit, struck the ground or ran out).
+const HOSTILE_HIT_COLOR: Color = Color(1.0, 0.7, 0.25, 0.9)  # GDD §10 gold (the Covenant's holy light), value TUNING
+## Hostile burst radius at its start and its end, m.
+const HOSTILE_HIT_SIZE_START: float = 0.3  # TUNING (not in GDD)
+## See HOSTILE_HIT_SIZE_START.
+const HOSTILE_HIT_SIZE_END: float = 0.9  # TUNING (not in GDD)
+## Seconds a hostile burst lasts.
+const HOSTILE_HIT_TIME: float = 0.2  # TUNING (not in GDD)
+
 # --- Caps (view cost) -------------------------------------------------------------------
 
 ## Most slash arcs drawn at once (one per warrior ghost at most), count.
@@ -116,5 +184,7 @@ const ARC_CAP: int = 40  # TUNING (not in GDD), = HostData.ARMY_CAP
 const POOL_CAP: int = 320  # TUNING (not in GDD)
 ## Most shot trails drawn at once, count (= CombatData.SHOT_POOL: one per shot).
 const TRAIL_CAP: int = 300  # TUNING (not in GDD), GDD §13 shot pool
+## Most enemy-bolt trails drawn at once, count (= HostileData.SHOT_POOL: one per bolt).
+const HOSTILE_TRAIL_CAP: int = 200  # TUNING (not in GDD), = HostileData.SHOT_POOL
 ## Most events the sim records before the view drains them (newest dropped beyond it).
 const EVENT_CAP: int = 512  # TUNING (not in GDD)

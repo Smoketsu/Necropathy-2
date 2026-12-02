@@ -11,6 +11,12 @@
 ## A figure that stands does not freeze mid-stride: a skinned one finishes its step into the
 ## walk's feet-together pose and breathes (a centimetre of swell and lean, view time); a baked
 ## ghost that stands holds the feet-together frame.
+## Reactions, all made from the sim's plain data between frames: an enemy model whose HP dropped
+## flashes white (custom data on the crowd, emission on a skinned one); one whose slot emptied
+## leaves a corpse that tips backward, sinks, shrinks and fades (pooled, CORPSE_CAP, drawn from
+## the feet-together frame's mesh with the dithered crowd_corpse shader; Sir Alaric sinks slowly
+## as his own instance); a crowd enemy touching the necromancer (the sim's contact reach) jabs at
+## him; the necromancer flashes red when his damage taken rises.
 ## WorldSprites hands it every figure (put_player / put_enemy / put_ghost answer false for one
 ## that stays a billboard) between begin() and finish(). View only: it reads the Sim's data,
 ## never writes it, and uses no RNG (phases are a fixed hash of the slot index).
@@ -22,14 +28,18 @@ const V := preload("res://scripts/data/view_data.gd")
 const E := preload("res://scripts/data/enemy_data.gd")
 const C := preload("res://scripts/data/combat_data.gd")
 const H := preload("res://scripts/data/host_data.gd")
+const FX := preload("res://scripts/data/fx_data.gd")
 
 ## A baked crowd model, per model path (+ ":ghost" for the ghost look): {"frames": Array of
 ## MultiMesh (one per pose), "used": Array of int (instances filled this frame per pose; an Array,
 ## not a packed one, so writes through a local variable reach the dictionary),
-## "length": float (walk length, s), "stand": int (the feet-together frame, 0..BAKE_FRAMES-1)}.
+## "length": float (walk length, s), "stand": int (the feet-together frame, 0..BAKE_FRAMES-1),
+## enemy crowds only: "corpse": MultiMesh (the stand frame's mesh, CORPSE_CAP instances, the corpse
+## shader) and "corpse_used": int (corpses filled this frame)}.
 var crowds: Dictionary = {}
 ## Skinned enemy instances per model path: Array of {"root": Node3D, "anim": AnimationPlayer,
-## "yaw": float rad, "prev": Vector3 m (last drawn position), "stand": float (breathing weight, 0..1)}.
+## "yaw": float rad, "prev": Vector3 m (last drawn position), "stand": float (breathing weight, 0..1),
+## "mat": StandardMaterial3D (its own copy, for the hit flash)}.
 var skinned: Dictionary = {}
 ## Instances of each skinned model drawn this frame, per model path.
 var skinned_used: Dictionary = {}
@@ -45,6 +55,47 @@ var player_anim: AnimationPlayer = null
 var player_yaw: float = 0.0
 ## The necromancer's breathing weight, 0..1 (1 = standing still for a moment).
 var player_stand: float = 0.0
+## The necromancer model's own material copy (its emission is the hurt flash).
+var player_mat: StandardMaterial3D = null
+## The sim's damage taken when last seen, HP (a rise means the necromancer was hurt).
+var last_taken: float = 0.0
+## View time of the necromancer's latest hurt flash, s.
+var hurt_at: float = -1e9
+## Generation of the model enemy drawn in each slot last frame (-1 = none; index = swarm slot).
+var seen_gen: PackedInt32Array = PackedInt32Array()
+## 1 for each slot drawn as a model enemy this frame (index = swarm slot).
+var seen_now: PackedByteArray = PackedByteArray()
+## HP of each slot's enemy when last drawn, HP (a drop is a hit).
+var seen_hp: PackedFloat32Array = PackedFloat32Array()
+## Where each slot's enemy was last drawn (feet), m.
+var seen_pos: PackedVector3Array = PackedVector3Array()
+## Kind of each slot's enemy when last drawn (index into EnemyData.KINDS).
+var seen_kind: PackedInt32Array = PackedInt32Array()
+## View time of each slot's latest hit flash, s.
+var flash_at: PackedFloat32Array = PackedFloat32Array()
+## Each slot's jab weight, 0..1 (eases in while it touches the necromancer).
+var jab_w: PackedFloat32Array = PackedFloat32Array()
+## Process frame of the last begin() (a gap means the models were switched off: forget the slots).
+var last_frame: int = -10
+## Crowd key of each pooled corpse ("" = a free slot; index = corpse slot, 0..CORPSE_CAP-1).
+var c_key: PackedStringArray = PackedStringArray()
+## Feet of each corpse when it died, m.
+var c_pos: PackedVector3Array = PackedVector3Array()
+## Yaw of each corpse, rad.
+var c_yaw: PackedFloat32Array = PackedFloat32Array()
+## Size of each corpse, × (its kind's scale).
+var c_size: PackedFloat32Array = PackedFloat32Array()
+## Tint of each corpse (its kind's).
+var c_tint: PackedColorArray = PackedColorArray()
+## Edge glow of each corpse, 0..2 (its kind's).
+var c_rim: PackedFloat32Array = PackedFloat32Array()
+## View time each corpse fell, s.
+var c_born: PackedFloat32Array = PackedFloat32Array()
+## Next corpse slot to fill (the oldest is replaced when all are taken).
+var c_head: int = 0
+## Sir Alaric's sinking body, per skinned model path: {"root": Node3D, "mat": StandardMaterial3D,
+## "born": float view time s, "pos": Vector3 m, "yaw": float rad, "size": float ×}.
+var boss_corpse: Dictionary = {}
 ## Drawn yaw of each enemy slot, rad (index = swarm slot, 0..ALIVE_CAP-1).
 var slot_yaw: PackedFloat32Array = PackedFloat32Array()
 ## Pool generation each slot's yaw belongs to (a new enemy in the slot snaps its yaw).
@@ -66,6 +117,21 @@ func _init() -> void:
 	slot_gen.resize(C.ALIVE_CAP)
 	slot_gen.fill(-1)
 	ghost_yaw.resize(H.ARMY_CAP)
+	seen_gen.resize(C.ALIVE_CAP)
+	seen_gen.fill(-1)
+	seen_now.resize(C.ALIVE_CAP)
+	seen_hp.resize(C.ALIVE_CAP)
+	seen_pos.resize(C.ALIVE_CAP)
+	seen_kind.resize(C.ALIVE_CAP)
+	flash_at.resize(C.ALIVE_CAP)
+	jab_w.resize(C.ALIVE_CAP)
+	c_key.resize(FX.CORPSE_CAP)
+	c_pos.resize(FX.CORPSE_CAP)
+	c_yaw.resize(FX.CORPSE_CAP)
+	c_size.resize(FX.CORPSE_CAP)
+	c_tint.resize(FX.CORPSE_CAP)
+	c_rim.resize(FX.CORPSE_CAP)
+	c_born.resize(FX.CORPSE_CAP)
 
 
 ## Bakes every crowd model up front, so the first recruit or ghost on screen does not hitch.
@@ -85,10 +151,21 @@ func begin(delta: float) -> void:
 	for key: String in crowds:
 		(crowds[key]["used"] as Array).fill(0)
 	skinned_used.clear()
+	var frame: int = Engine.get_process_frames()
+	if frame != last_frame + 1:
+		seen_gen.fill(-1)  # the models were off: what left meanwhile did not die in view
+	last_frame = frame
 
 
-## Ends a frame: shows what was filled, hides the rest.
+## Ends a frame: every model enemy not drawn this frame died (its slot emptied) and leaves a
+## corpse; draws the corpses; shows what was filled, hides the rest.
 func finish() -> void:
+	for i in C.ALIVE_CAP:
+		if seen_gen[i] >= 0 and seen_now[i] == 0:
+			_fall(i)
+			seen_gen[i] = -1
+	seen_now.fill(0)
+	_corpses()
 	for key: String in crowds:
 		var c: Dictionary = crowds[key]
 		var used: Array = c["used"]
@@ -105,11 +182,18 @@ func finish() -> void:
 ## Draws the necromancer at p (its interpolated view position), facing its last motion, walking
 ## at a rate from its ground speed; it holds its pose in the air or sliding, and standing it
 ## settles into the feet-together pose and breathes.
-func put_player(m: NecroMotor, p: Vector3) -> bool:
+## `taken` is the sim's damage taken so far (HP): a rise flashes the model red (at most every HURT_REPEAT).
+func put_player(m: NecroMotor, p: Vector3, taken: float) -> bool:
 	if player == null:
 		player = _instance(MD.PLAYER_MODEL)
 		player_anim = _anim(player)
+		player_mat = _glow_material(player)
 		player_yaw = _yaw_of(m.facing)
+		last_taken = taken
+	if taken > last_taken and view_t - hurt_at >= FX.HURT_REPEAT:
+		hurt_at = view_t
+	last_taken = taken
+	player_mat.emission = FX.HURT_COLOR * _fade(hurt_at, FX.HURT_TIME)
 	player_yaw = lerp_angle(player_yaw, _yaw_of(m.facing), turn_k)
 	var hs: float = Vector2(m.vel.x, m.vel.z).length()
 	var standing: bool = m.on_ground and not m.sliding and hs <= MD.STAND_SPEED
@@ -123,24 +207,135 @@ func put_player(m: NecroMotor, p: Vector3) -> bool:
 
 
 ## Draws enemy slot i at p if its kind is a model (false: it stays a billboard). Crowds face the
-## necromancer at `toward` (they always advance on it); a skinned one faces its own motion.
+## necromancer at `toward` (they always advance on it) and jab at it while touching it; a skinned
+## one faces its own motion. A drop in the slot's HP since the last frame flashes it; a new
+## enemy in a slot that held a model enemy means that one died (a corpse).
 func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3) -> bool:
 	var km: Array = kind_model[sw.kind[i]]
 	if km.is_empty():
 		return false
+	if seen_gen[i] != sw.gen[i]:
+		if seen_gen[i] >= 0:
+			_fall(i)  # the slot's last enemy died and a new one took it within the frame
+		seen_gen[i] = sw.gen[i]
+		flash_at[i] = -1e9
+		jab_w[i] = 0.0
+	elif sw.hp[i] < seen_hp[i]:
+		flash_at[i] = view_t
+	seen_hp[i] = sw.hp[i]
+	seen_pos[i] = p
+	seen_kind[i] = sw.kind[i]
+	seen_now[i] = 1
+	var flash: float = FX.HIT_FLASH_STRENGTH * _fade(flash_at[i], FX.HIT_FLASH_TIME)
 	var path: String = km[0]
 	var to: Vector2 = Vector2(toward.x - p.x, toward.z - p.z)
 	if km[1] == "skinned":
-		_put_skinned(path, p, to, km[2])
+		slot_yaw[i] = _put_skinned(path, p, to, km[2], flash)
 		return true
 	var want: float = _yaw_of(to) if to.length() > 0.01 else slot_yaw[i]
 	if slot_gen[i] != sw.gen[i]:
 		slot_gen[i] = sw.gen[i]
 		slot_yaw[i] = want
 	slot_yaw[i] = lerp_angle(slot_yaw[i], want, turn_k)
-	_put_crowd(path, false, C.ALIVE_CAP, p, Basis(Vector3.UP, slot_yaw[i]).scaled(Vector3.ONE * MD.MODEL_SCALE * float(km[2])),
-			_rate(sw.speed[i]), i, km[3], Color(0.0, float(km[4]), 1.0, 0.0))
+	# A jab while it touches the necromancer (the sim's contact test, with a little slack).
+	var reach: float = C.CONTACT_RANGE + sw.radius[i] - C.ENEMY_RADIUS + FX.JAB_SLACK
+	var touching: bool = to.length_squared() <= reach * reach and toward.y - p.y <= C.CONTACT_HEIGHT
+	jab_w[i] = move_toward(jab_w[i], 1.0 if touching else 0.0, dt * FX.JAB_BLEND_RATE)
+	var b := Basis(Vector3.UP, slot_yaw[i])
+	if jab_w[i] > 0.0:
+		var phase: float = fposmod(float(i) * 0.381966, 1.0)  # golden-ratio spread, so a crowd does not jab in step
+		var k: float = jab_w[i] * pow(maxf(0.0, sin(TAU * (view_t / FX.JAB_PERIOD + phase))), 2.0)
+		p += Vector3(to.x, 0.0, to.y).normalized() * FX.JAB_LUNGE * k if to.length() > 0.01 else Vector3.ZERO
+		b = b * Basis(Vector3.RIGHT, -FX.JAB_LEAN * k)
+	_put_crowd(path, false, C.ALIVE_CAP, p, b.scaled(Vector3.ONE * MD.MODEL_SCALE * float(km[2])),
+			_rate(sw.speed[i]), i, km[3], Color(flash, float(km[4]), 1.0, 0.0))
 	return true
+
+
+## Strength of a flash that began at view time `at` and lasts `life` s: 1 at once, falling to 0.
+func _fade(at: float, life: float) -> float:
+	return clampf(1.0 - (view_t - at) / life, 0.0, 1.0)
+
+
+## Slot i's enemy (as last drawn) died: a corpse of its kind falls where it stood.
+func _fall(i: int) -> void:
+	var km: Array = kind_model[seen_kind[i]]
+	var size: float = MD.MODEL_SCALE * float(km[2])
+	if km[1] == "skinned":
+		var bc: Dictionary = boss_corpse.get(km[0], {})
+		if bc.is_empty():
+			var root: Node3D = _instance(km[0])
+			_anim(root).speed_scale = 0.0
+			var mat: StandardMaterial3D = _glow_material(root)
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA  # one instance: plain blending (alpha hash renders black in the Compatibility renderer)
+			bc = {"root": root, "mat": mat}
+			boss_corpse[km[0]] = bc
+		_anim(bc["root"]).seek(float(stops[km[0]][0]), true)
+		bc["born"] = view_t
+		bc["pos"] = seen_pos[i]
+		bc["yaw"] = slot_yaw[i]
+		bc["size"] = size
+		return
+	var j: int = c_head
+	c_head = (c_head + 1) % FX.CORPSE_CAP
+	c_key[j] = km[0]
+	c_pos[j] = seen_pos[i]
+	c_yaw[j] = slot_yaw[i]
+	c_size[j] = size
+	c_tint[j] = km[3]
+	c_rim[j] = km[4]
+	c_born[j] = view_t
+
+
+## Draws every falling corpse: it tips backward over the first CORPSE_FALL_SHARE of its time,
+## sinks and shrinks throughout, flashes as it dies and fades out at the end.
+func _corpses() -> void:
+	for key: String in crowds:
+		crowds[key]["corpse_used"] = 0
+	for j in FX.CORPSE_CAP:
+		if c_key[j] == "":
+			continue
+		var u: float = (view_t - c_born[j]) / FX.CORPSE_TIME
+		if u >= 1.0:
+			c_key[j] = ""
+			continue
+		var c: Dictionary = crowds[c_key[j]]
+		var mm: MultiMesh = c["corpse"]
+		var n: int = c["corpse_used"]
+		var fall: float = 1.0 - pow(1.0 - minf(1.0, u / FX.CORPSE_FALL_SHARE), 2.0)  # fast, then settling
+		var b := (Basis(Vector3.UP, c_yaw[j]) * Basis(Vector3.RIGHT, FX.CORPSE_FALL * fall)).scaled(Vector3.ONE * c_size[j] * (1.0 - FX.CORPSE_SHRINK * u))
+		mm.set_instance_transform(n, Transform3D(b, c_pos[j] - Vector3(0.0, FX.CORPSE_SINK * u * u, 0.0)))
+		mm.set_instance_color(n, c_tint[j])
+		var alpha: float = 1.0 - smoothstep(FX.CORPSE_FADE_FROM, 1.0, u)
+		mm.set_instance_custom_data(n, Color(FX.HIT_FLASH_STRENGTH * _fade(c_born[j], FX.HIT_FLASH_TIME), c_rim[j], alpha, 0.0))
+		c["corpse_used"] = n + 1
+	for key: String in crowds:
+		var c2: Dictionary = crowds[key]
+		if c2.has("corpse"):
+			(c2["corpse"] as MultiMesh).visible_instance_count = c2["corpse_used"]
+	for path: String in boss_corpse:
+		var bc: Dictionary = boss_corpse[path]
+		var root: Node3D = bc["root"]
+		var u2: float = (view_t - float(bc["born"])) / FX.BOSS_CORPSE_TIME
+		root.visible = u2 < 1.0
+		if u2 >= 1.0:
+			continue
+		var b2 := (Basis(Vector3.UP, float(bc["yaw"])) * Basis(Vector3.RIGHT, FX.BOSS_CORPSE_FALL * u2)).scaled(Vector3.ONE * float(bc["size"]))
+		root.transform = Transform3D(b2, (bc["pos"] as Vector3) - Vector3(0.0, FX.BOSS_CORPSE_SINK * u2 * u2, 0.0))
+		var mat: StandardMaterial3D = bc["mat"]
+		mat.albedo_color.a = 1.0 - smoothstep(FX.CORPSE_FADE_FROM, 1.0, u2)
+		mat.emission = FX.HIT_FLASH_COLOR * FX.HIT_FLASH_STRENGTH * _fade(float(bc["born"]), FX.HIT_FLASH_TIME)
+
+
+## Gives a model instance its own copy of its material with emission on (black: no glow), for a
+## flash; returns the copy.
+static func _glow_material(root: Node) -> StandardMaterial3D:
+	var mi := root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mat := (mi.get_active_material(0) as StandardMaterial3D).duplicate() as StandardMaterial3D
+	mat.emission_enabled = true
+	mat.emission = Color.BLACK
+	mi.material_override = mat
+	return mat
 
 
 ## Draws ghost k of the summon class `weapon_id` at p facing `heading` (x, z), walking at a rate
@@ -222,16 +417,16 @@ func _put_crowd(path: String, ghost: bool, cap: int, p: Vector3, b: Basis, rate:
 
 ## One skinned enemy at p, drawn `size` × big: faces its motion since the last frame (a charge
 ## runs past the necromancer), else `to`; walks at its measured ground speed, and standing it
-## settles and breathes like the necromancer.
-func _put_skinned(path: String, p: Vector3, to: Vector2, size: float) -> void:
+## settles and breathes like the necromancer. `flash`: its hit flash, 0..2. Returns its yaw, rad.
+func _put_skinned(path: String, p: Vector3, to: Vector2, size: float, flash: float) -> float:
 	var pool: Array = skinned.get(path, [])
 	skinned[path] = pool
 	var n: int = int(skinned_used.get(path, 0))
 	if n >= MD.SKINNED_CAP:
-		return
+		return _yaw_of(to)
 	if n >= pool.size():
 		var root: Node3D = _instance(path)
-		pool.append({"root": root, "anim": _anim(root), "yaw": _yaw_of(to), "prev": p, "stand": 0.0})
+		pool.append({"root": root, "anim": _anim(root), "yaw": _yaw_of(to), "prev": p, "stand": 0.0, "mat": _glow_material(root)})
 	skinned_used[path] = n + 1
 	var s: Dictionary = pool[n]
 	var moved := Vector2(p.x - (s["prev"] as Vector3).x, p.z - (s["prev"] as Vector3).z)
@@ -246,6 +441,8 @@ func _put_skinned(path: String, p: Vector3, to: Vector2, size: float) -> void:
 	_settle(s["anim"], path, standing, _rate(spd))
 	s["stand"] = move_toward(float(s["stand"]), 1.0 if standing else 0.0, dt * MD.STAND_BLEND_RATE)
 	(s["root"] as Node3D).transform = Transform3D(_basis(float(s["yaw"]), MD.MODEL_SCALE * size, float(s["stand"]), 1.1), p)
+	(s["mat"] as StandardMaterial3D).emission = FX.HIT_FLASH_COLOR * flash
+	return float(s["yaw"])
 
 
 ## A model's scene, added as a child, its walk looping and playing. The first time a model is
@@ -382,7 +579,24 @@ func _bake(path: String, ghost: bool, cap: int) -> Dictionary:
 	used.resize(MD.BAKE_FRAMES)
 	used.fill(0)
 	var stand: int = roundi(float(stops[path][0]) / length * float(MD.BAKE_FRAMES)) % MD.BAKE_FRAMES
-	return {"frames": frames, "used": used, "length": length, "stand": stand}
+	var crowd: Dictionary = {"frames": frames, "used": used, "length": length, "stand": stand}
+	if not ghost:  # the corpses: the stand frame's mesh with the fading corpse shader
+		var cm := MultiMesh.new()
+		cm.transform_format = MultiMesh.TRANSFORM_3D
+		cm.use_colors = true
+		cm.use_custom_data = true
+		cm.mesh = (frames[stand] as MultiMesh).mesh
+		cm.instance_count = FX.CORPSE_CAP
+		cm.visible_instance_count = 0
+		var cmi := MultiMeshInstance3D.new()
+		cmi.multimesh = cm
+		cmi.material_override = _crowd_material(mi.get_active_material(0) as StandardMaterial3D, "res://shaders/crowd_corpse.gdshader")
+		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cmi.custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # corpses lie anywhere on the map
+		add_child(cmi)
+		crowd["corpse"] = cm
+		crowd["corpse_used"] = 0
+	return crowd
 
 
 ## A crowd material (`shader`: crowd_model or crowd_corpse) with the textures and factors of
