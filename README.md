@@ -30,7 +30,7 @@ godot                                              # play (opens scenes/main.tsc
 godot -- --bot                                     # watch the autotest bot play in the 3D view
 godot --headless -- --selfcheck                    # movement asserts; exit code 1 on any failure
 godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T]
-godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T]
+godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god]
 ```
 
 A run is one 10:00 depth. Death ends it with a results panel (time, level, kills, gold); Restart
@@ -122,7 +122,7 @@ scripts/sim/                        the simulation (headless)
   arsenal.gd                        weapons and tomes held; the one weapon dispatch; eligible_evolutions() / evolve()
   weapons/weapon.gd, spell.gd, summon_class.gd   weapon bases (levels, rarity gains; cast; ghost strikes / shots)
   weapons/shadow_bolt.gd, bone_spear.gd, shadow_blast.gd   the spells (homing bolt, piercing line, blast)
-  weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, ranged, pack)
+  weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, aimed arrows, pounce)
   debug_cheats.gd                   the debug menu's actions, each through the sim's own single paths; god / stop-spawning flags
   fx_events.gd                      append-only fight events (hit, death, blast, cast) for the view's effects; filled only when a view attaches it
   ghost_host.gd                     the Bone Ring for every class: posts, per-ghost state, ARMY_CAP
@@ -183,14 +183,22 @@ assets/fonts/                       Jersey 10 (OFL, licence beside it)
   the End (fans of bolts, faster every second) and footmen, more and tougher every second, until
   the necromancer dies. Sir Alaric's death calls `Sim.clear_depth()`, which ends the run as a clear.
 - **XP:** each kill drops a soul crystal (and sometimes gold); inside the Pickup Radius (3 m) they
-  fly to the necromancer. Level `L` → `L+1` needs `4 + 3(L-1) + 0.15(L-1)²` XP.
+  fly to the necromancer. Level `L` → `L+1` needs `4 + 3(L-1) + 0.05(L-1)²` XP (`XP_STEP_SQUARED`, was 0.15;
+  GDD §15.0 "Evolutions within reach").
 - **Cards:** 3 per level-up, from a new weapon (slot free), a new tome (slot free) and +1 level of
   anything held; a new tome and every +1 roll a rarity (70 / 22 / 7 / 1 %, Luck raises the rare
-  ones) that multiplies the gain ×1 / 1.5 / 2 / 3. The sim pauses; level-ups queue.
+  ones) that multiplies the gain ×1 / 1.5 / 2 / 3. The sim pauses; level-ups queue. Once a weapon is
+  Lv 5+, its own +1 card and its paired tome's card (new or +1) are drawn as 4 cards each
+  (`PAIR_TOME_FROM_LEVEL`, `PAIR_TOME_COPIES`, `PAIR_BOOSTS_WEAPON` in `run_data.gd`; copies 1 = off),
+  so a pairing in progress completes.
 - **Weapons:** 4 slots, levels 1-8; the run starts with Shadow Bolt, the Skeleton Warrior is a card.
   Ghost classes share the Bone Ring (melee on it, ranged and support inside and above), up to 40.
   The Skeleton Warrior is a small squad (1 ghost, 4 at Lv 8, 5 as the Death Knight) that never leaves
   its posts: each slashes every enemy in a cone in front of itself (reach 2.6 m × Strike Range, ±52°).
+  The Skeleton Archer is 1-3 archers (4 as the Gravebow) on the inner ring that turn and loose one heavy
+  arrow each at the nearest enemy within 18 m of the necromancer. The Bone Hounds are 2-5 hounds that
+  pounce from their posts on an enemy within 5 m (× Strike Range): out on an arc in 0.25 s, one bite on
+  everything within 1.0 m (× Area) of the landing point, back in 0.25 s.
 - **Tomes:** 4 slots, 5 levels, all twelve GDD §6 lines. Every modifier goes through `RunStats`:
   `(base + flat) × (1 + pct) × mult`. Move Speed multiplies `RUN_SPEED` only.
 - **Map:** generated from the seed (`map_gen.gd`, `map_data.gd`): the hill waves with seeded phases,
@@ -228,7 +236,8 @@ play (the bot then fights Sir Alaric: it circles him and steps out of his charge
 `--weapons=a,b` / `--tomes=a,b`: those are always on an offer while a slot is free, no other new
 weapon / tome is offered (offers fill with upgrades, then gold and heal), and the bot takes no other
 (for testing content). `--evolve-at=T`: from T s of play, every weapon that becomes eligible evolves
-at once (testing; in play coffins and the miniboss evolve). Before the run the evolution check asserts
+at once (testing; in play coffins and the miniboss evolve). `--god`: the necromancer cannot be hurt, to
+measure a whole run's level and card pacing (`pacing:` line). Before the run the evolution check asserts
 the rule on a fresh Sim; a failure makes the exit code 1.
 
 The bot commits to a build: it fills its weapon slots, takes only the held weapons' paired tomes
@@ -242,6 +251,7 @@ summary begin seed=… seconds=840 ticks=… weapons=… tomes=… evolve_at=…
 run: result=survived|dead|cleared time=… clock_left=… reckoning=…
 level: level=… first_level_up=… xp=…/… offers=… picks_by_rarity=[common, rare, epic, legendary]
 cards_offered: new_weapon=… weapon_up=… new_tome=… tome_up=… gold_heal=… first_weapon_lv8=…   cards on rolled level-up offers
+pacing: god=… level_at_5_7_10min=[…] first_eligible=… eligible=<id>@… s,…   levels at 5:00 / 7:00 / 10:00, when recipes were met
 weapons: <id> Lv… dmg=… kills=… [evo=<id>] | …   damage dealt and kills per weapon
 evolutions: <weapon>-><evolution>@… s by coffin|miniboss|autotest | … eligible_left=… check=PASS|FAIL
 tomes: <id> Lv… | …
@@ -322,6 +332,8 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   dropping, a slot emptying, the contact reach, `damage_taken` rising); nothing new is recorded by the sim. Corpses: at
   most 64 baked ones at once (oldest dropped), one extra draw call per crowd model, dithered fade (no blending); Sir
   Alaric's body is his own instance and fades with plain blending. The red HUD edge is a gradient texture with alpha.
+  without (software blending, so pessimistic). Not measured on a real GPU or the Web build. Left out: hit flashes
+  on the necromancer, enemy-shot effects, per-instance randomness. A Bone Hound's bite reuses the blast ring.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).

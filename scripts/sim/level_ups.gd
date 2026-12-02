@@ -2,8 +2,10 @@
 ## of CARDS_PER_LEVEL cards drawn with the run's seeded RNG from: a new weapon (if a
 ## weapon slot is free), a new tome (if a tome slot is free), and +1 level of each
 ## weapon or tome held below its top level; the gold and heal cards fill an offer
-## that runs short. A new tome and every +1 card roll a rarity (RARITY_ODDS, shifted
-## by Luck) that multiplies the gain (RARITY_MULT); a new weapon has none. Offers
+## that runs short. The paired tome of a weapon at PAIR_TOME_FROM_LEVEL or higher (and, with
+## PAIR_BOOSTS_WEAPON, that weapon's own +1) is drawn as if it were PAIR_TOME_COPIES cards (GDD §15.0 "Evolutions within reach"). A new tome and
+## every +1 card roll a rarity (RARITY_ODDS, shifted by Luck) that multiplies the gain
+## (RARITY_MULT); a new weapon has none. Offers
 ## queue: Sim pauses while `cards` is not empty and opens the next owed offer after
 ## each pick. Other systems (a Soul Font) can queue their own cards with queue();
 ## a card of type "stat" adds its stat gain through RunStats.
@@ -121,14 +123,25 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 	for id: String in ars.tomes:
 		if ars.tome_level(id) < R.TOME_MAX_LEVEL:
 			pool.append({"type": "tome_up", "id": id})
+	for w: Weapon in ars.weapons:  # extra copies of a ripe pairing's cards (none when PAIR_TOME_COPIES is 1)
+		if w.level < R.PAIR_TOME_FROM_LEVEL:
+			continue
+		for c: Dictionary in pool.duplicate():
+			if (c["id"] == w.row.get("tome", "") and String(c["type"]).begins_with("tome")) \
+					or (R.PAIR_BOOSTS_WEAPON and c["type"] == "weapon_up" and c["id"] == w.id):
+				for n in R.PAIR_TOME_COPIES - 1:
+					pool.append(c)
 	var out: Array[Dictionary] = []
 	for c: Dictionary in forced:
 		if out.size() < R.CARDS_PER_LEVEL:
 			out.append(c)
 	while out.size() < R.CARDS_PER_LEVEL and not pool.is_empty():
 		var j: int = sim.rng.randi_range(0, pool.size() - 1)
-		out.append(pool[j])
-		pool.remove_at(j)
+		var drawn: Dictionary = pool[j]
+		out.append(drawn.duplicate())  # its own copy: the card is filled in below
+		for m in range(pool.size() - 1, -1, -1):  # every copy of the drawn card leaves the draw
+			if pool[m] == drawn:
+				pool.remove_at(m)
 	for fill: String in ["gold", "heal"]:
 		if out.size() < R.CARDS_PER_LEVEL:
 			out.append({"type": fill, "id": fill})

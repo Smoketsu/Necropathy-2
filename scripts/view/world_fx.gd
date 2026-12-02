@@ -274,6 +274,8 @@ func _slashes(sim: Sim, sprites: WorldSprites) -> void:
 		if age >= FX.SLASH_TIME:
 			continue
 		var w := sim.arsenal.weapons[host.owner[g]] as SummonClass
+		if not w.stats.has("arc"):
+			continue  # an archer's shot: its arrow and trail are the effect
 		var r: float = w.reach(sim)
 		var yaw: float = host.slash_yaw[g]
 		var fwd := Vector3(cos(yaw), 0.0, sin(yaw))

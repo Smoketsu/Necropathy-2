@@ -21,9 +21,22 @@ const XP_FIRST: float = 4.0  # TUNING (not in GDD)
 ## Extra XP each later level needs over the one before (linear growth), XP per level.
 const XP_STEP: float = 3.0  # TUNING (not in GDD)
 ## Extra XP per level squared on top of the linear growth, XP per level² (0 = linear).
-const XP_STEP_SQUARED: float = 0.15  # TUNING (not in GDD)
+## Changed Dec 2, 2026 (GDD §15.0 "Evolutions within reach"): was 0.15; levels 28 -> 30 took about three
+## minutes, so evolutions sat one or two cards short at 10:00. Revert: 0.15.
+const XP_STEP_SQUARED: float = 0.05  # TUNING (not in GDD)
 
 # --- Slots and cards -------------------------------------------------------------------
+
+## Evolution pacing (GDD §15.0 "Evolutions within reach"): once a held weapon is at this level or
+## higher, the card for its paired tome (new, or +1 while below TOME_MAX_LEVEL) goes into the offer's
+## draw PAIR_TOME_COPIES times instead of once, so a committed pairing completes. Revert: copies 1.
+const PAIR_TOME_FROM_LEVEL: int = 5  # TUNING (not in GDD), added Dec 2, 2026: evolutions were rarely reached
+## Times a boosted paired-tome card is entered in the draw (1 = no boost; the old game exactly), count.
+const PAIR_TOME_COPIES: int = 4  # TUNING (not in GDD), added Dec 2, 2026: evolutions were rarely reached
+
+## True: a weapon at PAIR_TOME_FROM_LEVEL or higher also has its own +1 card entered PAIR_TOME_COPIES
+## times (the pairing in progress is offered more; false = only its tome card is boosted).
+const PAIR_BOOSTS_WEAPON: bool = true  # TUNING (not in GDD), added Dec 2, 2026: evolutions were rarely reached
 
 ## Weapons (spells plus summon classes) a run can hold.
 const WEAPON_SLOTS: int = 4  # GDD §5

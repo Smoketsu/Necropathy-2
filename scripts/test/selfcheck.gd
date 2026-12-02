@@ -14,6 +14,11 @@
 ##      the dash's speed, which then only decays; without slide the old speed comes back.
 ##  10. The Skeleton Warrior's slash cone (SkeletonWarrior.in_cone): an enemy in front within
 ##      reach is hit; one behind, one outside the arc and one beyond reach are not.
+##  11. The Skeleton Archer's target (SkeletonArcher.pick): the nearest enemy within range of
+##      the necromancer, none when every enemy is out of range.
+##  12. The Bone Hounds' bite (BoneHounds.bite_targets): enemies whose bodies reach into the
+##      bite radius around the landing point are bitten, ones beyond it are not; the pounce
+##      path (BoneHounds.pounce_pos) leaves the post, lands on the point and comes back.
 class_name SelfCheck
 extends RefCounted
 
@@ -36,6 +41,8 @@ static func run() -> int:
 	_rise_soft_cap()
 	_steep_friction()
 	_slash_cone()
+	_archer_pick()
+	_hound_bite()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -309,3 +316,43 @@ static func _slash_cone() -> void:
 	var on_post: bool = cone.call(o)
 	_check(ahead and aside and on_post and not behind and not wide and not far,
 			"warrior slash cone hits in front (ahead %s, aside %s, on post %s) and misses behind %s, wide %s, far %s" % [ahead, aside, on_post, behind, wide, far])
+
+
+## A swarm on flat ground holding one enemy (body radius 0.5 m, centre 0.9 m up) at each (x, z).
+static func _swarm(points: Array[Vector2]) -> EnemySwarm:
+	var g := Ground.plane(Vector2.ZERO)
+	var sw := EnemySwarm.new()
+	for q: Vector2 in points:
+		sw.spawn(0, q.x, q.y, 100.0, 0.0, 0.0, 0.5, 0.9, g)
+	sw.grid.build(sw.xs, sw.zs, sw.alive)
+	return sw
+
+
+static func _archer_pick() -> void:
+	var sw: EnemySwarm = _swarm([Vector2(9.0, 0.0), Vector2(0.0, -5.0), Vector2(30.0, 0.0)])
+	var c := Vector3(0.0, 0.9, 0.0)  # the necromancer's body centre
+	var near: int = SkeletonArcher.pick(sw, c, 18.0)
+	var short: int = SkeletonArcher.pick(sw, c, 4.0)
+	var lone: EnemySwarm = _swarm([Vector2(30.0, 0.0)])
+	var none: int = SkeletonArcher.pick(lone, c, 18.0)
+	_check(sw.zs[near] == -5.0 and short == -1 and none == -1,
+			"archer picks the nearest enemy in range (z %.1f), none when out of range (%d, %d)" % [sw.zs[near], short, none])
+
+
+static func _hound_bite() -> void:
+	# Landing at (0, 0.9, 0), bite radius 1.0 m: bodies (radius 0.5) reach in up to 1.5 m away.
+	var sw: EnemySwarm = _swarm([Vector2(0.0, 0.0), Vector2(1.2, 0.0), Vector2(0.0, -1.45), Vector2(1.6, 0.0), Vector2(-3.0, 0.0)])
+	var out := PackedInt32Array()
+	BoneHounds.bite_targets(sw, Vector3(0.0, 0.9, 0.0), 1.0, out)
+	var got: Array[float] = []
+	for i: int in out:
+		got.append(absf(sw.xs[i]) + absf(sw.zs[i]))
+	got.sort()
+	var bite_ok: bool = got.size() == 3 and is_zero_approx(got[0]) and is_equal_approx(got[1], 1.2) and is_equal_approx(got[2], 1.45)
+	var post := Vector3(2.0, 0.3, 0.0)
+	var at := Vector3(6.0, 0.9, 0.0)
+	var path_ok: bool = BoneHounds.pounce_pos(post, at, 0.0, 0.9).is_equal_approx(post) \
+			and BoneHounds.pounce_pos(post, at, 0.5, 0.9).is_equal_approx(at) \
+			and BoneHounds.pounce_pos(post, at, 1.0, 0.9).is_equal_approx(post) \
+			and BoneHounds.pounce_pos(post, at, 0.25, 0.9).y > lerpf(post.y, at.y, 0.5) + 0.8
+	_check(bite_ok and path_ok, "hound bite hits the bodies reaching the landing (%s) and not beyond; pounce path out, land, back %s" % [str(got), path_ok])

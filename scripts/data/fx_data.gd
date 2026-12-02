@@ -32,6 +32,14 @@ const SWING_TWIST: float = 0.6  # TUNING (not in GDD)
 ## Seconds the warrior keeps facing its latest slash before turning back to the necromancer's way.
 const SLASH_HOLD: float = 0.6  # TUNING (not in GDD)
 
+# --- Skeleton Archer shot and Bone Hounds pounce (GDD §15.0 "Skeleton Archer and Bone Hounds rework") ---
+
+## How far an archer jumps along its shot at the kick's peak, m (negative = it recoils back
+## from the target as the arrow leaves, then settles on its post over SWING_TIME).
+const SHOT_KICK: float = -0.25  # TUNING (not in GDD)
+## Height of a pouncing hound's leap above the straight line from its post to the landing, m.
+const POUNCE_HEIGHT: float = 0.9  # TUNING (not in GDD)
+
 # --- Colours per weapon -----------------------------------------------------------------
 
 ## Effect colour by weapon id: [base form, evolved form] (additive; alpha = peak strength).

@@ -14,7 +14,7 @@ const FX := preload("res://scripts/data/fx_data.gd")
 enum Kind {
 	HIT,    ## a hit on an enemy: pos = its body centre, a = 0
 	DEATH,  ## an enemy died: pos = its body centre, a = its body radius (m)
-	BLAST,  ## a Shadow Blast detonation: pos = its centre, a = its radius (m)
+	BLAST,  ## a Shadow Blast detonation or a Bone Hound's bite: pos = its centre, a = its radius (m)
 	CAST,   ## a spell fired: pos = the necromancer's body centre, a = 0
 }
 
