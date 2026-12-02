@@ -150,6 +150,7 @@ scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
 scripts/test/evolution_check.gd     asserts the evolution rule (run by the autotest before its run)
 scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use; hands model figures to WorldModels
+scripts/view/crowd_lod.gd           the crowds' far level of detail: vertex clustering at bake time (pure functions)
 scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits, footmen (and the gilded
                                     Shielded Footman) and Skeleton Warrior ghosts (the Death Knight bigger and blue) as baked walk
                                     frames (one MultiMesh per frame, per-instance scale / tint / glow); standing figures settle
@@ -295,7 +296,10 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   the Skeleton Warrior's ghosts and Death Knights, Sir Alaric; GDD §15.0); everything else is still a billboard. The models only walk (no
   authored attack, hit or death animation: hits flash white, deaths fall over and sink, contact jabs and slashes are
   procedural, GDD §15.0 "Reactions on the models"), stand upright on
-  slopes, and the baked crowds have no LODs: ~250 recruits add ~340k triangles. Measured under
+  slopes. The baked crowds have one far level of detail beyond 25 m of the camera (`CrowdLod`, vertex clustering,
+  ~30% of the triangles; GDD §15.0 "Crowd level of detail"): 260 recruits and footmen spread 12-60 m ahead went
+  from 508k to 273k primitives a frame and 132 to 100 ms/frame (xvfb + llvmpipe, 1280×720, sim paused; it adds 12
+  draw calls per crowd model). Earlier, before the LOD: ~250 recruits added ~340k triangles. Measured under
   xvfb with Mesa llvmpipe (software GL, 1280×720, so CPU-bound and pessimistic): 256 recruits alive,
   131 on screen: 124 ms/frame, 107 draw calls, 403k primitives with the models against 71 ms,
   96 draw calls, 65k primitives with billboards. Not yet measured on a real GPU or the Web build.

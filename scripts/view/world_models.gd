@@ -8,6 +8,8 @@
 ##     skeletons. Each instance picks its frame from view time and a fixed per-slot phase, and
 ##     carries its own scale, tint and edge glow (the Shielded Footman elite shares the Footman's
 ##     crowd, bigger and gilded; the Death Knight shares the warriors', bigger and cold blue).
+## Enemy crowds also bake a far level of detail of every pose (CrowdLod: about a third of the
+## triangles) and draw an instance from it beyond LOD_DISTANCE of the camera.
 ## A figure that stands does not freeze mid-stride: a skinned one finishes its step into the
 ## walk's feet-together pose and breathes (a centimetre of swell and lean, view time); a baked
 ## ghost that stands holds the feet-together frame.
@@ -34,7 +36,8 @@ const FX := preload("res://scripts/data/fx_data.gd")
 ## MultiMesh (one per pose), "used": Array of int (instances filled this frame per pose; an Array,
 ## not a packed one, so writes through a local variable reach the dictionary),
 ## "length": float (walk length, s), "stand": int (the feet-together frame, 0..BAKE_FRAMES-1),
-## enemy crowds only: "corpse": MultiMesh (the stand frame's mesh, CORPSE_CAP instances, the corpse
+## "far": Array of MultiMesh (the far level of detail per pose; empty for ghosts), "far_used": Array
+## of int (as "used", for "far"), enemy crowds only: "corpse": MultiMesh (the stand frame's mesh, CORPSE_CAP instances, the corpse
 ## shader) and "corpse_used": int (corpses filled this frame)}.
 var crowds: Dictionary = {}
 ## Skinned enemy instances per model path: Array of {"root": Node3D, "anim": AnimationPlayer,
@@ -102,6 +105,8 @@ var slot_yaw: PackedFloat32Array = PackedFloat32Array()
 var slot_gen: PackedInt32Array = PackedInt32Array()
 ## Drawn yaw of each ghost, rad (index = ghost, 0..ARMY_CAP-1).
 var ghost_yaw: PackedFloat32Array = PackedFloat32Array()
+## The camera's position this frame, m (crowd instances beyond LOD_DISTANCE of it draw the far level).
+var cam_pos: Vector3 = Vector3.ZERO
 ## View time, s (drives the crowds' walk frames; never read by the Sim).
 var view_t: float = 0.0
 ## This frame's length, s.
@@ -150,7 +155,11 @@ func begin(delta: float) -> void:
 	turn_k = 1.0 - exp(-delta * MD.TURN_RATE)
 	for key: String in crowds:
 		(crowds[key]["used"] as Array).fill(0)
+		(crowds[key]["far_used"] as Array).fill(0)
 	skinned_used.clear()
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam != null:
+		cam_pos = cam.global_position
 	var frame: int = Engine.get_process_frames()
 	if frame != last_frame + 1:
 		seen_gen.fill(-1)  # the models were off: what left meanwhile did not die in view
@@ -172,6 +181,10 @@ func finish() -> void:
 		var frames: Array = c["frames"]
 		for f in frames.size():
 			(frames[f] as MultiMesh).visible_instance_count = used[f]
+		var far_used: Array = c["far_used"]
+		var far: Array = c["far"]
+		for f in far.size():
+			(far[f] as MultiMesh).visible_instance_count = far_used[f]
 	for path: String in skinned:
 		var pool: Array = skinned[path]
 		var n: int = int(skinned_used.get(path, 0))
@@ -407,6 +420,9 @@ func _put_crowd(path: String, ghost: bool, cap: int, p: Vector3, b: Basis, rate:
 		f = c["stand"]
 	var used: Array = c["used"]
 	var mm: MultiMesh = c["frames"][f]
+	if not (c["far"] as Array).is_empty() and p.distance_squared_to(cam_pos) > MD.LOD_DISTANCE * MD.LOD_DISTANCE:
+		used = c["far_used"]
+		mm = c["far"][f]
 	if used[f] >= mm.instance_count:
 		return
 	mm.set_instance_transform(used[f], Transform3D(b, p))
@@ -520,6 +536,16 @@ func _bake(path: String, ghost: bool, cap: int) -> Dictionary:
 	else:
 		mat = _crowd_material(mat as StandardMaterial3D, "res://shaders/crowd_model.gdshader")
 	var frames: Array = []
+	# The far level of detail (enemy crowds only; ghosts stay near the necromancer): the same
+	# poses with clustered, fewer triangles (CrowdLod), one MultiMesh per pose.
+	var far: Array = []
+	var cluster := PackedInt32Array()
+	var far_tris := PackedInt32Array()
+	var far_map := PackedInt32Array()
+	if not ghost:
+		cluster = CrowdLod.clusters(verts, MD.LOD_CELL)
+		far_tris = CrowdLod.far_triangles(src[Mesh.ARRAY_INDEX], cluster)
+		far_map = CrowdLod.remap(far_tris, verts.size())
 	for f in MD.BAKE_FRAMES:
 		ap.seek(length * float(f) / float(MD.BAKE_FRAMES), true)
 		var xf: Array[Transform3D] = []
@@ -558,45 +584,47 @@ func _bake(path: String, ghost: bool, cap: int) -> Dictionary:
 		arrays[Mesh.ARRAY_TANGENT] = pt if tangents.size() > 0 else null
 		arrays[Mesh.ARRAY_BONES] = null
 		arrays[Mesh.ARRAY_WEIGHTS] = null
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(0, mat)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true  # tint (a gilded elite, the Death Knight's blue)
-		mm.use_custom_data = true  # hit flash, edge glow, opacity
-		mm.mesh = mesh
-		mm.instance_count = cap
-		mm.visible_instance_count = 0
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # instances roam the whole map
-		add_child(mmi)
-		frames.append(mm)
+		frames.append(_multimesh(_mesh(arrays, mat), cap, null))
+		if far_tris.size() > 0:
+			far.append(_multimesh(_mesh(CrowdLod.far_arrays(arrays, far_tris, cluster, far_map), mat), cap, null))
 	root.queue_free()
 	var used: Array = []
 	used.resize(MD.BAKE_FRAMES)
 	used.fill(0)
 	var stand: int = roundi(float(stops[path][0]) / length * float(MD.BAKE_FRAMES)) % MD.BAKE_FRAMES
-	var crowd: Dictionary = {"frames": frames, "used": used, "length": length, "stand": stand}
+	var crowd: Dictionary = {"frames": frames, "used": used, "length": length, "stand": stand, "far": far, "far_used": used.duplicate()}
 	if not ghost:  # the corpses: the stand frame's mesh with the fading corpse shader
-		var cm := MultiMesh.new()
-		cm.transform_format = MultiMesh.TRANSFORM_3D
-		cm.use_colors = true
-		cm.use_custom_data = true
-		cm.mesh = (frames[stand] as MultiMesh).mesh
-		cm.instance_count = FX.CORPSE_CAP
-		cm.visible_instance_count = 0
-		var cmi := MultiMeshInstance3D.new()
-		cmi.multimesh = cm
-		cmi.material_override = _crowd_material(mi.get_active_material(0) as StandardMaterial3D, "res://shaders/crowd_corpse.gdshader")
-		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cmi.custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # corpses lie anywhere on the map
-		add_child(cmi)
-		crowd["corpse"] = cm
+		crowd["corpse"] = _multimesh((frames[stand] as MultiMesh).mesh, FX.CORPSE_CAP,
+				_crowd_material(mi.get_active_material(0) as StandardMaterial3D, "res://shaders/crowd_corpse.gdshader"))
 		crowd["corpse_used"] = 0
 	return crowd
+
+
+## A static mesh of one surface from `arrays`, drawn with `mat`.
+static func _mesh(arrays: Array, mat: Material) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, mat)
+	return mesh
+
+
+## A MultiMesh of `cap` instances of `mesh` with per-instance colour and custom data, in its own
+## MultiMeshInstance3D child (material `override` if not null), none shown yet.
+func _multimesh(mesh: Mesh, cap: int, override: Material) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true  # tint (a gilded elite, the Death Knight's blue)
+	mm.use_custom_data = true  # hit flash, edge glow, opacity
+	mm.mesh = mesh
+	mm.instance_count = cap
+	mm.visible_instance_count = 0
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = override
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # instances roam the whole map
+	add_child(mmi)
+	return mm
 
 
 ## A crowd material (`shader`: crowd_model or crowd_corpse) with the textures and factors of

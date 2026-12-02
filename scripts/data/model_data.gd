@@ -43,6 +43,12 @@ const ELITE_RIM_POWER: float = 2.5  # TUNING (not in GDD)
 const WALK_ANIM: StringName = &"walk"  # TUNING (not in GDD)
 ## Walk-cycle frames baked for a crowd model, count (one MultiMesh, so one draw call, per frame).
 const BAKE_FRAMES: int = 12  # TUNING (not in GDD)
+## Cube size of the far level of detail's vertex clustering, m (CrowdLod): 0.04 m keeps 29% of the
+## Footman's triangles and 32% of the Recruit's, and is under a pixel at LOD_DISTANCE at 1280×720.
+const LOD_CELL: float = 0.04  # TUNING (not in GDD), owner brief: about 25-35% of the triangles
+## Distance from the camera beyond which a crowd enemy draws its far level of detail, m (a 1.8 m
+## footman is about 37 px tall there at 1280×720 and 70° FOV).
+const LOD_DISTANCE: float = 25.0  # TUNING (not in GDD)
 ## Most instances of a skinned enemy model drawn at once (Sir Alaric is alone; a spare for safety).
 const SKINNED_CAP: int = 2  # TUNING (not in GDD)
 
