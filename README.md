@@ -332,8 +332,7 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   dropping, a slot emptying, the contact reach, `damage_taken` rising); nothing new is recorded by the sim. Corpses: at
   most 64 baked ones at once (oldest dropped), one extra draw call per crowd model, dithered fade (no blending); Sir
   Alaric's body is his own instance and fades with plain blending. The red HUD edge is a gradient texture with alpha.
-  without (software blending, so pessimistic). Not measured on a real GPU or the Web build. Left out: hit flashes
-  on the necromancer, enemy-shot effects, per-instance randomness. A Bone Hound's bite reuses the blast ring.
+  A Bone Hound's bite reuses the blast ring.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).
