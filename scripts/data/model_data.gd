@@ -32,6 +32,55 @@ const GHOST_MODELS: Dictionary = {
 	"skeleton_warrior": ["res://assets/models/skeleton_warrior_rigged.glb", 1.25, Color(0.45, 0.62, 1.0)],  # TUNING (not in GDD); Death Knight cold blue, like its slash
 }
 
+## Scripted props (GDD §15.0 "Props in the game"; `assets/models/props/`, authored at the billboards'
+## true size: origin at the ground centre, facing -Z, vertex colours, emissive glow parts).
+## Clutter kinds drawn as props, by their ViewData.CLUTTER_KINDS sprite path: the model paths a
+## hash of the clutter cell picks between (one MultiMesh per model, built once at startup).
+const CLUTTER_MODELS: Dictionary = {
+	"res://assets/sprites/clutter/gravestone_s.png": ["res://assets/models/props/gravestone_round.glb", "res://assets/models/props/gravestone_broken.glb"],  # TUNING (not in GDD)
+	"res://assets/sprites/clutter/grave_cross_s.png": ["res://assets/models/props/gravestone_cross.glb"],  # TUNING (not in GDD)
+	"res://assets/sprites/clutter/standing_stone_s.png": ["res://assets/models/props/standing_stone.glb"],  # TUNING (not in GDD)
+	"res://assets/sprites/clutter/dead_tree.png": ["res://assets/models/props/dead_tree_a.glb", "res://assets/models/props/dead_tree_b.glb"],  # TUNING (not in GDD)
+}
+## Map objects drawn as props, by their billboard sprite path (MapData.*_SPRITE): model path.
+const OBJECT_MODELS: Dictionary = {
+	"res://assets/sprites/objects/soul_font.png": "res://assets/models/props/soul_font.glb",  # TUNING (not in GDD)
+	"res://assets/sprites/objects/coffin.png": "res://assets/models/props/coffin.glb",  # TUNING (not in GDD)
+	"res://assets/sprites/objects/grave_mound.png": "res://assets/models/props/grave_mound.glb",  # TUNING (not in GDD)
+	"res://assets/sprites/objects/boss_gate.png": "res://assets/models/props/boss_gate.glb",  # TUNING (not in GDD)
+}
+## The map object whose door turns toward the necromancer's start (the others take a hashed yaw).
+const GATE_MODEL: String = "res://assets/models/props/boss_gate.glb"  # TUNING (not in GDD)
+## The soul crystal pickup's model (0.69 m tall, as its billboard).
+const CRYSTAL_MODEL: String = "res://assets/models/props/soul_crystal.glb"  # TUNING (not in GDD)
+## The gold pickup's model (a 0.51 m coin, as its billboard; it stands on edge).
+const COIN_MODEL: String = "res://assets/models/props/gold_coin.glb"  # TUNING (not in GDD)
+## Strength of the props' glow parts (font water, gate runes, crystals), × their authored emission
+## (at 1.0 the soul crystal rendered as a flat teal blob with no facets).
+const GLOW_ENERGY: float = 0.35  # TUNING (not in GDD)
+## Glow added to the gold coin so it reads as gold, not brown, in the graveyard's dim light.
+const COIN_GLOW: Color = Color(0.35, 0.24, 0.04)  # TUNING (not in GDD)
+## How far below the lowest ground under a prop's footprint it is set, m (no gap on a slope).
+const PROP_SINK: float = 0.03  # TUNING (not in GDD)
+## Side of the map squares the clutter props are grouped in, m (one MultiMesh per model and square,
+## so squares out of view are culled; smaller = fewer triangles drawn, more draw calls).
+const PROP_CHUNK: float = 50.0  # TUNING (not in GDD)
+## Distance from the camera to a square's centre beyond which its props are not drawn, m (fog
+## ExpFog 0.012 leaves ~30% at 100 m; a 1 m gravestone is a few pixels there).
+const PROP_RANGE: float = 100.0  # TUNING (not in GDD)
+## Radius of a clutter prop's footprint sampled for the lowest ground, m.
+const PROP_FOOT: float = 0.45  # TUNING (not in GDD)
+## Height of a pickup's bob, m (peak to peak).
+const PICKUP_BOB: float = 0.12  # TUNING (not in GDD)
+## One bob of a pickup, s.
+const PICKUP_BOB_PERIOD: float = 1.6  # TUNING (not in GDD)
+## How fast a soul crystal turns, rad/s.
+const CRYSTAL_SPIN: float = 1.2  # TUNING (not in GDD)
+## How fast a gold coin spins on edge, rad/s.
+const COIN_SPIN: float = 3.5  # TUNING (not in GDD)
+## How far a pickup's base sits below its sim position, m (the billboard's foot was 0.2 m below).
+const PICKUP_DROP: float = 0.2  # TUNING (not in GDD), = the billboards' offset in WorldSprites
+
 ## Size of every model against its true height in metres, × (the models are authored to scale:
 ## necromancer 2.0 m, warrior 1.85 m, recruit 2.0 m, Sir Alaric 3.0 m).
 const MODEL_SCALE: float = 1.0  # TUNING (not in GDD)

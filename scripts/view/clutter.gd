@@ -4,18 +4,27 @@
 ## chosen by a pure hash of the cell's integer coordinates, so the layout is the
 ## same every run and needs no saved data. One MultiMesh per sprite, built once at
 ## startup. No collision; the simulation never reads it.
+## Kinds with a prop in ModelData.CLUTTER_MODELS (gravestones, standing stones, dead trees) are
+## also built as 3D props at the same spots (GDD §15.0 "Props in the game"): one MultiMesh per
+## model under `props`, the model and a yaw picked by the same cell hash (never the sim RNG),
+## set on the lowest ground under the footprint. Their billboard layers are returned so the
+## view can show one or the other (the debug menu's models switch).
 class_name Clutter
 extends RefCounted
 
 const V := preload("res://scripts/data/view_data.gd")
+const MD := preload("res://scripts/data/model_data.gd")
 
 
-## Builds the clutter layers as children of parent, standing on ground.
-static func build(parent: Node3D, ground: Ground, shader: Shader) -> void:
+## Builds the clutter layers as children of parent, standing on ground, and the props of the
+## kinds that have one as children of `props`; returns the billboard layers those props replace.
+static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D) -> Array[Node3D]:
 	var kinds: int = V.CLUTTER_KINDS.size()
 	var spots: Array[PackedVector3Array] = []
+	var picks: Array[PackedVector2Array] = []  # per kind and spot: (yaw rad, model pick 0..1)
 	for k in kinds:
 		spots.append(PackedVector3Array())
+		picks.append(PackedVector2Array())
 	var cells: int = int(floor((WorldData.HALF_SIZE - WorldData.EDGE_MARGIN) * 2.0 / V.CLUTTER_CELL))
 	var origin: float = -float(cells) * V.CLUTTER_CELL * 0.5
 	for iz in cells:
@@ -35,8 +44,43 @@ static func build(parent: Node3D, ground: Ground, shader: Shader) -> void:
 			if Vector2(x, z).distance_to(WorldData.START) < V.CLUTTER_CLEAR_START:
 				continue
 			spots[k].append(Vector3(x, ground.height(x, z) - 0.03, z))  # sunk a hair so it sits in the grass
+			picks[k].append(Vector2(hash01(ix, iz, 3) * TAU, hash01(ix, iz, 4)))
+	var swapped: Array[Node3D] = []
 	for k in kinds:
-		_layer(parent, V.CLUTTER_KINDS[k], spots[k], shader)
+		var layer: Node3D = _layer(parent, V.CLUTTER_KINDS[k], spots[k], shader)
+		var models: Array = MD.CLUTTER_MODELS.get(String(V.CLUTTER_KINDS[k][0]), [])
+		if models.is_empty() or layer == null:
+			continue
+		swapped.append(layer)
+		# One MultiMesh per model and per PROP_CHUNK square of the map, so the camera culls the
+		# chunks out of view and beyond PROP_RANGE (a single map-wide MultiMesh drew every prop every frame).
+		var chunks: Dictionary = {}  # Vector3i(model, chunk x, chunk z) -> Array[Transform3D]
+		var order: Array[Vector3i] = []  # chunk keys in first-use order (no dictionary order reaches the build)
+		for i in spots[k].size():
+			var m: int = mini(int(picks[k][i].y * float(models.size())), models.size() - 1)
+			var q: Vector3 = spots[k][i]
+			var low: float = ground.height(q.x, q.z)
+			for j in 4:  # the lowest ground under the footprint, so no edge floats on a slope
+				var a: float = TAU * float(j) / 4.0
+				low = minf(low, ground.height(q.x + cos(a) * MD.PROP_FOOT, q.z + sin(a) * MD.PROP_FOOT))
+			var key := Vector3i(m, int(floor(q.x / MD.PROP_CHUNK)), int(floor(q.z / MD.PROP_CHUNK)))
+			if not chunks.has(key):
+				chunks[key] = []
+				order.append(key)
+			(chunks[key] as Array).append(Transform3D(Basis(Vector3.UP, picks[k][i].x), Vector3(q.x, low - MD.PROP_SINK, q.z)))
+		for key: Vector3i in order:
+			var xf: Array = chunks[key]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = WorldModels.prop_mesh(models[key.x])
+			mm.instance_count = xf.size()
+			for i in xf.size():
+				mm.set_instance_transform(i, xf[i])
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.visibility_range_end = MD.PROP_RANGE  # far squares are fog and a few pixels: not drawn
+			props.add_child(mi)
+	return swapped
 
 
 ## A stable 0..1 value for integer cell (ix, iz) and a salt (a different salt gives an unrelated value).
@@ -47,9 +91,10 @@ static func hash01(ix: int, iz: int, salt: int) -> float:
 	return float(h & 0xFFFFFF) / 16777216.0
 
 
-static func _layer(parent: Node3D, kind: Array, spots: PackedVector3Array, shader: Shader) -> void:
+## One billboard layer of a clutter kind at `spots` (null if there are none).
+static func _layer(parent: Node3D, kind: Array, spots: PackedVector3Array, shader: Shader) -> Node3D:
 	if spots.is_empty():
-		return
+		return null
 	var tex: Texture2D = load(String(kind[0]))
 	var quad := QuadMesh.new()
 	quad.size = tex.get_size() * V.PIXEL_SIZE * float(kind[2])
@@ -70,3 +115,4 @@ static func _layer(parent: Node3D, kind: Array, spots: PackedVector3Array, shade
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	parent.add_child(mi)
+	return mi

@@ -69,6 +69,10 @@ var marks: HazardMarks
 var debug: DebugMenu
 ## The rigged models (kept here so the debug menu can switch WorldSprites to billboards and back).
 var models_node: WorldModels
+## The clutter props (gravestones, standing stones, dead trees as 3D models).
+var prop_clutter: Node3D
+## The billboard clutter layers those props replace (shown only while models are off).
+var clutter_swapped: Array[Node3D] = []
 ## The seed of this run (the debug menu shows it).
 var run_seed: int = 0
 ## The combat effects (slash arcs, impacts, trails, blast rings, death puffs, cast flashes; one additive MultiMesh).
@@ -333,7 +337,11 @@ func _build_world() -> void:
 	terrain.mesh = mesh
 	terrain.material_override = mat
 	add_child(terrain)
-	Clutter.build(self, g, load("res://shaders/billboard.gdshader"))
+	prop_clutter = Node3D.new()  # the clutter kinds that are 3D props (shown while models are on)
+	add_child(prop_clutter)
+	clutter_swapped = Clutter.build(self, g, load("res://shaders/billboard.gdshader"), prop_clutter)
+	for swapped: Node3D in clutter_swapped:
+		swapped.visible = false
 
 
 func _build_hud() -> void:
@@ -367,5 +375,8 @@ func _build_hud() -> void:
 	debug.effects_toggled.connect(func(on: bool) -> void: fx.visible = on)
 	debug.models_toggled.connect(func(on: bool) -> void:
 		models_node.visible = on
+		prop_clutter.visible = on
+		for swapped: Node3D in clutter_swapped:
+			swapped.visible = not on
 		sprites.models = models_node if on else null)
 	root.add_child(debug)

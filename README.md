@@ -165,7 +165,8 @@ scripts/view/boss_bar.gd            the boss's (or miniboss's) health bar
 scripts/view/hazard_marks.gd        the enemies' telegraphs: charge lanes, slam discs, shockwave rings, aim lines
 scripts/view/card_screen.gd         the level-up cards
 scripts/view/results_panel.gd       the end-of-run panel
-scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per sprite), decoration only
+scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per sprite), decoration only; its gravestones, standing
+                                    stones and dead trees also as 3D props (one MultiMesh per model and 50 m square)
 scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
 shaders/                            upright billboard, additive soul-teal ghost, ghost model (teal rim), crowd model / corpse
@@ -292,6 +293,12 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - The Reckoning ends a worn-down bot in ~15 s.
 - Headless runs of the 3D view (`--bot` without a window) print a dummy-renderer
   `mesh_get_surface_count` error; the autotest and the real renderer do not.
+- Props (GDD §15.0 "Props in the game"): gravestones, standing stones and dead trees in the clutter, the Soul Font,
+  coffins, grave mounds, the Boss Gate (its door turned toward the start), soul crystals (bob and turn) and gold coins
+  (spin on edge) are the scripted models from `assets/models/props/`; grass, skulls and bones stay billboards. Clutter
+  props are grouped in 50 m squares and not drawn past 100 m (fog). In a start-of-run scene with 60 enemies and 150
+  pickups (xvfb + llvmpipe, sim paused): 179k → 230k primitives, 88 → 122 draw calls, 84 → 71 ms/frame (the
+  alpha-tested billboards cost llvmpipe more than the opaque props). The models switch in the debug menu covers them.
 - Only six figures are 3D models (the necromancer, the Covenant Recruit, the Crimson Footman and its Shielded elite,
   the Skeleton Warrior's ghosts and Death Knights, Sir Alaric; GDD §15.0); everything else is still a billboard. The models only walk (no
   authored attack, hit or death animation: hits flash white, deaths fall over and sink, contact jabs and slashes are

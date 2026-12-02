@@ -19,6 +19,10 @@
 ## the feet-together frame's mesh with the dithered crowd_corpse shader; Sir Alaric sinks slowly
 ## as his own instance); a crowd enemy touching the necromancer (the sim's contact reach) jabs at
 ## him; the necromancer flashes red when his damage taken rises.
+## Props (GDD §15.0 "Props in the game"): map objects (Soul Font, coffin, grave mound, Boss Gate)
+## and pickups (soul crystals bob and turn, gold coins spin on edge) are scripted prop models, one
+## MultiMesh per model (prop_mesh() merges a prop's parts and keeps its vertex-colour and glow
+## materials); the clutter props are built once by Clutter.
 ## WorldSprites hands it every figure (put_player / put_enemy / put_ghost answer false for one
 ## that stays a billboard) between begin() and finish(). View only: it reads the Sim's data,
 ## never writes it, and uses no RNG (phases are a fixed hash of the slot index).
@@ -31,6 +35,7 @@ const E := preload("res://scripts/data/enemy_data.gd")
 const C := preload("res://scripts/data/combat_data.gd")
 const H := preload("res://scripts/data/host_data.gd")
 const FX := preload("res://scripts/data/fx_data.gd")
+const R := preload("res://scripts/data/run_data.gd")
 
 ## A baked crowd model, per model path (+ ":ghost" for the ghost look): {"frames": Array of
 ## MultiMesh (one per pose), "used": Array of int (instances filled this frame per pose; an Array,
@@ -96,6 +101,10 @@ var c_rim: PackedFloat32Array = PackedFloat32Array()
 var c_born: PackedFloat32Array = PackedFloat32Array()
 ## Next corpse slot to fill (the oldest is replaced when all are taken).
 var c_head: int = 0
+## Prop MultiMeshes drawn per frame, per model path: {"mm": MultiMesh, "used": int}.
+var props: Dictionary = {}
+## Merged prop meshes, per model path (shared with Clutter's static props).
+static var prop_meshes: Dictionary = {}
 ## Sir Alaric's sinking body, per skinned model path: {"root": Node3D, "mat": StandardMaterial3D,
 ## "born": float view time s, "pos": Vector3 m, "yaw": float rad, "size": float ×}.
 var boss_corpse: Dictionary = {}
@@ -156,6 +165,8 @@ func begin(delta: float) -> void:
 	for key: String in crowds:
 		(crowds[key]["used"] as Array).fill(0)
 		(crowds[key]["far_used"] as Array).fill(0)
+	for key: String in props:
+		props[key]["used"] = 0
 	skinned_used.clear()
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam != null:
@@ -175,6 +186,8 @@ func finish() -> void:
 			seen_gen[i] = -1
 	seen_now.fill(0)
 	_corpses()
+	for key: String in props:
+		(props[key]["mm"] as MultiMesh).visible_instance_count = props[key]["used"]
 	for key: String in crowds:
 		var c: Dictionary = crowds[key]
 		var used: Array = c["used"]
@@ -263,6 +276,73 @@ func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3) -> bool:
 	_put_crowd(path, false, C.ALIVE_CAP, p, b.scaled(Vector3.ONE * MD.MODEL_SCALE * float(km[2])),
 			_rate(sw.speed[i]), i, km[3], Color(flash, float(km[4]), 1.0, 0.0))
 	return true
+
+
+## Draws live map object `o` as its prop if its billboard has one (false: it stays a billboard).
+## The Boss Gate's door turns toward the necromancer's start; the others take a yaw hashed from
+## their position.
+func put_object(o: MapObject) -> bool:
+	var path: String = MD.OBJECT_MODELS.get(o.sprite, "")
+	if path == "":
+		return false
+	var yaw: float = Clutter.hash01(int(floor(o.pos.x)), int(floor(o.pos.z)), 5) * TAU
+	if path == MD.GATE_MODEL:
+		yaw = _yaw_of(WorldData.START - Vector2(o.pos.x, o.pos.z))
+	_put_prop(path, V.OBJECT_CAP, Transform3D(Basis(Vector3.UP, yaw), o.pos - Vector3(0.0, MD.PROP_SINK, 0.0)))
+	return true
+
+
+## Draws pickup i of kind `kind` (Pickups.CRYSTAL / GOLD) at its sim position p: a crystal bobs
+## and turns, a coin stands on edge, bobs and spins (view time, phase per slot).
+func put_pickup(kind: int, i: int, p: Vector3) -> void:
+	var phase: float = fposmod(float(i) * 0.618034, 1.0)
+	var bob: float = 0.5 * MD.PICKUP_BOB * (1.0 + sin(TAU * (view_t / MD.PICKUP_BOB_PERIOD + phase)))
+	var base: Vector3 = p - Vector3(0.0, MD.PICKUP_DROP - bob, 0.0)
+	if kind == Pickups.GOLD:
+		var r: float = prop_mesh(MD.COIN_MODEL).get_aabb().size.x * 0.5  # stood on edge, its centre is a radius up
+		var b := Basis(Vector3.UP, view_t * MD.COIN_SPIN + phase * TAU) * Basis(Vector3.RIGHT, PI * 0.5)
+		_put_prop(MD.COIN_MODEL, R.PICKUP_POOL, Transform3D(b, base + Vector3(0.0, r, 0.0)))
+	else:
+		_put_prop(MD.CRYSTAL_MODEL, R.PICKUP_POOL, Transform3D(Basis(Vector3.UP, view_t * MD.CRYSTAL_SPIN + phase * TAU), base))
+
+
+## One instance of prop `path` (a MultiMesh of `cap`, made on first use) at transform `xf`.
+func _put_prop(path: String, cap: int, xf: Transform3D) -> void:
+	var pr: Dictionary = props.get(path, {})
+	if pr.is_empty():
+		pr = {"mm": _multimesh(prop_mesh(path), cap, null), "used": 0}
+		props[path] = pr
+	var n: int = pr["used"]
+	var mm: MultiMesh = pr["mm"]
+	if n >= mm.instance_count:
+		return
+	mm.set_instance_transform(n, xf)
+	mm.set_instance_color(n, Color.WHITE)  # the props' vertex colours are × the instance colour
+	pr["used"] = n + 1
+
+
+## A prop's parts merged into one mesh (one surface per part, each with a copy of its material:
+## vertex-colour albedo, emissive glow parts toned down to GLOW_ENERGY, the coin given COIN_GLOW),
+## cached per path. The parts sit at the scene root
+## with identity transforms (tools/models), so their vertices are used as they are.
+static func prop_mesh(path: String) -> ArrayMesh:
+	if prop_meshes.has(path):
+		return prop_meshes[path]
+	var root: Node = (load(path) as PackedScene).instantiate()
+	var mesh := ArrayMesh.new()
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(s))
+			var mat := (mi.mesh.surface_get_material(s) as StandardMaterial3D).duplicate() as StandardMaterial3D
+			if mat.emission_enabled:
+				mat.emission_energy_multiplier = MD.GLOW_ENERGY  # at 1 a glow part is a flat blob in the game's light
+			elif path == MD.COIN_MODEL:
+				mat.emission_enabled = true  # gold reads as brown under the dim graveyard light without a little glow
+				mat.emission = MD.COIN_GLOW
+			mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	root.free()
+	prop_meshes[path] = mesh
+	return mesh
 
 
 ## Strength of a flash that began at view time `at` and lasts `life` s: 1 at once, falling to 0.

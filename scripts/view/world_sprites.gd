@@ -122,12 +122,15 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 	for i in R.PICKUP_POOL:
 		if pk.alive[i] == 0:
 			continue
+		if models != null:
+			models.put_pickup(pk.kind[i], i, pk.pos[i])
+			continue
 		var spr3: String = V.GOLD_SPRITE if pk.kind[i] == Pickups.GOLD else V.CRYSTAL_SPRITE
 		_put("k:" + spr3, spr3, sprite_shader, R.PICKUP_POOL, V.PICKUP_SCALE, pk.pos[i] - Vector3(0.0, 0.2, 0.0), 1.0)
 
 	# Map objects.
 	for o: MapObject in sim.objects:
-		if o.alive and o.sprite != "":
+		if o.alive and o.sprite != "" and (models == null or not models.put_object(o)):
 			_put("o:" + o.sprite, o.sprite, sprite_shader, V.OBJECT_CAP, 1.0, o.pos, 1.0)
 
 	for key: String in layers:
