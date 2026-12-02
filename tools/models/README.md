@@ -59,3 +59,34 @@ the docs page), retargeted on the Skeleton Warrior's existing rig task (10 credi
 `reduce_tripo_rigged.py` with env `EXTRA_RAW=skeleton_warrior_slash_raw.glb EXTRA_NAME=slash EXTRA_START=21 EXTRA_END=117`. The
 preset is a long two-handed overhead chop (158 source frames): the trimmed clip is 4.0 s, the hit is at 1.25 s, the rest is recovery
 to an upright pose. `render_walk_sheet.py` takes `ACTION=slash` (sheet `skeleton_warrior_slash.png`).
+
+## Scripted world props (Dec 2026)
+
+Every world object and pickup the game still drew as a billboard, except tiny ground clutter, now has a scripted model in
+`assets/models/props/<name>.glb` (`props_graveyard.py`, `props_unique.py`, helpers in `props_common.py`; rebuild with
+`./run.sh props_graveyard.py [name]`, `./run.sh props_unique.py [name]`, previews `./run.sh render_props.py [lineup|small|<name>]`,
+or all of it with `build_all.py`). Look: hand-painted, slightly chunky, flat-faceted. Every part's colour is baked into vertex
+colours (darker toward the ground, lighter on up-facing faces, a deterministic speckle), all parts are joined into ONE mesh with ONE
+material (`prop`, vertex colours, no texture); parts named `glow_*` become a second mesh with an emissive material of their own (soul-teal
+water and gems, the coffin's violet gem) so the game can drive the glow. Metres, origin at the middle of the footprint on the ground,
+front on +Y in Blender (-Z in Godot). Sizes follow the billboards (1 sprite px = 0.036 m, pickups x1.6).
+
+| Object | File | Triangles | Size m (w x depth x h) | Replaces |
+|---|---|---|---|---|
+| Gravestone, rounded with a cross | `gravestone_round.glb` | 149 | 1.30 x 1.25 x 1.17 | `clutter/gravestone_s.png` (0.86 x 1.15) |
+| Grave cross (celtic ring) | `gravestone_cross.glb` | 209 | 1.18 x 1.01 x 1.57 | `clutter/grave_cross_s.png` (0.94 x 1.5) |
+| Broken gravestone | `gravestone_broken.glb` | 171 | 1.25 x 1.01 x 0.99 | a third look for `gravestone_s` |
+| Standing stone | `standing_stone.glb` | 126 | 0.99 x 0.90 x 1.19 | `clutter/standing_stone_s.png` (0.65 x 1.19) |
+| Dead tree, two mirrored variants | `dead_tree_a.glb`, `dead_tree_b.glb` | 273 each | 1.2 x 0.75 x 2.47 | `clutter/dead_tree.png` (1.31 x 2.43) |
+| Grave mound (soul-teal crystals) | `grave_mound.glb` | 251 | 1.35 x 1.26 x 0.91 | `objects/grave_mound.png` (1.4 x 1.4) |
+| Coffin, closed | `coffin.glb` | 272 | 0.86 x 1.75 x 0.72 | `objects/coffin.png` (1.08 x 1.44) |
+| Coffin, open (lid leaning aside) | `coffin_open.glb` | 248 | 1.54 x 1.75 x 0.78 | none (the game removes a used coffin; spare) |
+| Soul Font | `soul_font.glb` | 1,144 | 3.22 x 3.03 x 2.52 | `objects/soul_font.png` (3.2 x 3.3) |
+| Boss Gate | `boss_gate.glb` | 886 | 4.15 x 2.73 x 3.97 | `objects/boss_gate.png` (4.0 x 4.0) |
+| Soul crystal pickup | `soul_crystal.glb` | 24 | 0.58 x 0.50 x 0.69 | `pickups/xp_crystal_s.png` |
+| Gold coin pickup | `gold_coin.glb` | 52 | 0.51 x 0.50 x 0.09 | `pickups/gold.png` |
+
+Not modelled, left as billboards: grass tufts (3 kinds, flat and tiny, ~39% of all cells), skulls and bones (flat decals under 0.7 m
+that the camera sees from above). The coin lies flat (spin it in the view); the Boss Gate's door faces -Z in Godot, so rotate it
+toward the approach; its back is plain rock. The first-pass `gravestone.glb` and `coffin.glb` in `assets/models/` are kept untouched.
+Triangle budgets: decor under 300, set pieces under 1,200, pickups under 60.
