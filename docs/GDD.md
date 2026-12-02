@@ -227,7 +227,7 @@ others that did the same thing are folded into it. The folded weapons may return
 | Homing bolt | **Shadow Bolt** | Bolts seek the nearest or strongest enemy. | Void Barrage | Soul Caster, Paris's Arrow, Pack Leap |
 | Orbit | **Orb Shield** | Orbs circle you, hit on contact and catch shots. | Eclipse Ward | Forbidden Verse, Night Swarm, Scrap Swarm, Black Sun |
 | Emanating blast | **Shadow Blast** | A burst around you that wounds and slows. | Abyssal Detonation | Revelation, Barrow Grasp |
-| Piercing line | **Bone Spear** | Spears straight ahead through everything; damage scales with your speed. | Ossuary Lance | Gungnir, Hearse Run, Stampede, Wild Hunt |
+| Piercing line | **Bone Spear** | Spears at the nearest enemy within 1 rad of your direction of travel, through everything; damage scales with your speed. | Ossuary Lance | Gungnir, Hearse Run, Stampede, Wild Hunt |
 | Slash | **Flaming Sword** | A wide arc in front of you cuts every enemy in it. | Sword at the Gate | Moonfang |
 | Lightning | **Soul Chains** | Arcs from enemy to enemy, slowing each. | Chains of the Damned | Stolen Thunder, Valkyrie Spear |
 | Sweeping beam | **Death Ray** | A laser sweeps a full circle around you. | Event Horizon | Burning Eye |

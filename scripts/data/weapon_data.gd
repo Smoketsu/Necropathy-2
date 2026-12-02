@@ -130,7 +130,7 @@ const ROWS: Array[Dictionary] = [
 	{
 		"id": "bone_spear",
 		"name": "Bone Spear",
-		"desc": "Spears fly straight ahead through everything; faster means harder.",
+		"desc": "Spears fly at the nearest enemy in the way you move and through everything beyond; faster means harder.",
 		"kind": "spell",
 		"script": "res://scripts/sim/weapons/bone_spear.gd",
 		"icon": "res://assets/icons/bone_spear.png",
