@@ -71,14 +71,23 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		var prog: float = w.strike_progress(sim, g)
 		var heading: Vector2 = ring_facing  # a model ghost faces the necromancer's way, or its target mid-strike
 		var twist: float = -1e9  # not slashing: the model turns smoothly (see put_ghost)
-		if host.slash_tick[g] >= 0:  # a warrior's slash: face it, lunge toward it and twist through it
+		if host.slash_tick[g] >= 0:  # a warrior's slash (an archer's shot): face it, lunge toward it (recoil) and twist through it
 			var age: float = float(sim.ticks - host.slash_tick[g]) * MovementData.TICK
 			if age < FX.SLASH_HOLD:
 				heading = Vector2(cos(host.slash_yaw[g]), sin(host.slash_yaw[g]))
+				flip = _face_flip(heading, cam_right, flip)
 			if age < FX.SWING_TIME:
 				var u: float = age / FX.SWING_TIME
-				p += Vector3(heading.x, 0.0, heading.y) * FX.SWING_LUNGE * sin(PI * u)
+				var lunge: float = FX.SWING_LUNGE if w.stats.has("arc") else FX.SHOT_KICK
+				p += Vector3(heading.x, 0.0, heading.y) * lunge * sin(PI * u)
 				twist = FX.SWING_TWIST * sin(TAU * u)
+		if host.pounce_tick[g] >= 0:  # a hound's pounce: along its arc out to the landing and back
+			var pu: float = float(sim.ticks - host.pounce_tick[g]) * MovementData.TICK / (2.0 * float(w.stats["travel"]))
+			if pu < 1.0:
+				var at: Vector3 = host.pounce_at[g] - Vector3(0.0, 0.5, 0.0)  # feet a little under the prey's centre
+				heading = Vector2(at.x - p.x, at.z - p.z) * (1.0 if pu < 0.5 else -1.0)
+				flip = _face_flip(heading, cam_right, flip)
+				p = BoneHounds.pounce_pos(p, at, pu, FX.POUNCE_HEIGHT)
 		ghost_at[g] = p
 		if prog >= 0.0:
 			var e: Vector3 = sim.swarm.centre(host.target[g]) - Vector3(0.0, 0.6, 0.0)
@@ -135,6 +144,13 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 	used.clear()
 	if models != null:
 		models.finish()
+
+
+## A billboard's flip (±1) to look along `heading` (x, z): +1 when it points to the camera's
+## right; `keep` when it points straight at or away from the camera.
+func _face_flip(heading: Vector2, cam_right: Vector3, keep: float) -> float:
+	var side: float = heading.x * cam_right.x + heading.y * cam_right.z
+	return signf(side) if absf(side) > 0.01 else keep
 
 
 func _put(key: String, path: String, shader: Shader, cap: int, scale: float, p: Vector3, flip: float) -> void:

@@ -23,8 +23,7 @@
 ##   pull_inner    Shadow Blast: share of the radius the pull never drags an enemy inside, 0..1;
 ##   second        Shadow Blast: share of the blast's damage dealt again by a second detonation, 0..1;
 ##   second_delay  Shadow Blast: s between the blast and its second detonation;
-##   cleave        melee classes that strike one target (Bone Hounds): share of a hit dealt to every enemy within cleave_radius of the target, 0..1;
-##   cleave_radius melee classes: m around the target the cleave reaches (× the Area stat).
+##   (pierce is the only key no weapon row starts with; the others add to the row's own keys.)
 class_name EvolutionData
 extends RefCounted
 
@@ -78,21 +77,28 @@ const ROWS: Array[Dictionary] = [
 		"id": "gravebow",  # GDD §5
 		"weapon": "skeleton_archer",
 		"name": "Gravebow",
-		"desc": "Cursed arrows pierce through whole lines of enemies.",
+		"desc": "A fourth archer joins; cursed arrows pierce through whole lines of enemies.",
 		"icon": "res://assets/icons/gravebow.png",
 		"sprite": "res://assets/sprites/gravebow.png",
 		"shot_sprite": "res://assets/sprites/void_bolt.png",
+		# Changed Dec 2, 2026 (Skeleton Archer rework, GDD §15.0): damage ×1.5 -> ×1.4 (only 4 archers, but
+		# each arrow already heavy). Lv8 + Gravebow = 4 archers × 71 dmg / 1.0 s, pierce 4: ~285 DPS on one
+		# enemy (the old Gravebow: 8 × 39 / 1.1 s, pierce 4: ~284).
 		"gains": {"ghosts": 1, "pierce": 3},  # TUNING (not in GDD), N1 Gravebow: piercing arrows
-		"mult": {"damage": 1.5},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
 	},
 	{
 		"id": "hellhound",  # GDD §5
 		"weapon": "bone_hounds",
 		"name": "Hellhound",
-		"desc": "Burning hounds whose bites scorch the pack around their prey.",
+		"desc": "Burning hounds pounce faster, and each landing scorches a wide patch.",
 		"icon": "res://assets/icons/hellhound.png",
 		"sprite": "res://assets/sprites/hellhound.png",
-		"gains": {"ghosts": 2, "pack_cap": 2, "cleave": 0.35, "cleave_radius": 1.5},  # TUNING (not in GDD), N1 Hellhound's burning bites
+		# Changed Dec 2, 2026 (Bone Hounds rework, GDD §15.0): was ghosts +2, pack_cap +2, cleave 0.35 within
+		# 1.5 m. Now the pack stays at 5 and each landing burns a wider patch: Lv8 + Hellhound = 5 × 44.8 dmg /
+		# 0.64 s, bite 2.1 m: ~350 DPS on one enemy, ~700 on 2, ~1050 on 3 (the old Hellhound: 16 × 16.8 /
+		# 0.64 s ~420 + its cleave, ~710 on a pack of 3).
+		"gains": {"bite_radius": 0.8},  # TUNING (not in GDD), N1 Hellhound's burning bites
 		"mult": {"damage": 1.4, "interval": 0.8},  # TUNING (not in GDD)
 	},
 ]

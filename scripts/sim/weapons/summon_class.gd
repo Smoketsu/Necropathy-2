@@ -7,9 +7,10 @@
 ##   "ranged" : the ghost fires a shot (Shots) from its post at the nearest enemy
 ##              within reach, using the row's shot numbers (speed, life, hit_radius, turn).
 ## A class with another shape (stomp, dive, heal, the Skeleton Warrior's slash from its
-## post) overrides attack() and, if it flies out, land(). Evolved rows may add `pierce`
-## (ranged shots) and `cleave` (melee hits; see cleave()). Reach is measured from the
-## necromancer (GDD §4), except the Skeleton Warrior's slash, which reaches from its post.
+## post, the Skeleton Archer's recorded shot, the Bone Hounds' pounce) overrides attack()
+## and, if it flies out, land() (or step()). Evolved rows may add `pierce` (ranged shots).
+## Reach is measured from the necromancer (GDD §4), except the Skeleton Warrior's slash and
+## the Bone Hounds' pounce, which reach from the ghost's post.
 class_name SummonClass
 extends Weapon
 
@@ -85,18 +86,7 @@ func land(sim: Sim, k: int) -> void:
 	var h: GhostHost = sim.host
 	var e: int = h.target[k]
 	if e >= 0 and sim.swarm.alive[e] == 1 and sim.swarm.gen[e] == h.target_gen[k]:
-		var c: Vector3 = sim.swarm.centre(e)
-		var dmg: float = hit_damage(sim)
-		sim.damage_enemy(e, dmg, id)
-		cleave(sim, c, dmg)
-
-
-## An evolved melee class's cleave (`cleave`, `cleave_radius`): `cleave` × the hit to every
-## enemy within cleave_radius (× Area) of the struck point c, the target included.
-func cleave(sim: Sim, c: Vector3, dmg: float) -> void:
-	var share: float = float(stats.get("cleave", 0.0))
-	if share > 0.0:
-		sim.damage_area(c, float(stats["cleave_radius"]) * sim.stats.value(S.Stat.AREA), dmg * share, id)
+		sim.damage_enemy(e, hit_damage(sim), id)
 
 
 ## How far ghost k is through its strike flight, 0..1, or -1 while on its post (the view reads it).

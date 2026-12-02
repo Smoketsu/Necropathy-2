@@ -44,7 +44,7 @@ and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
    once). The recipe is the weapon row's `tome` at Lv 5 with the weapon at Lv 8; `Arsenal`
    checks and applies it (`eligible_evolutions()`, `evolve()`); in play a coffin or the miniboss's
    drop evolves it (`Coffin.grant_reward()`). A new rule the evolution brings
-   (pierce, cleave, a second hit) is a key your script reads with `stats.get(key, 0)`.
+   (pierce, a second hit, a wider bite) is a key your script reads with `stats.get(key, 0)`.
 
 Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes only it); add
 `--evolve-at=T` (and `--tomes=<its tome>`) to see the evolved form.
@@ -54,19 +54,21 @@ Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes onl
 1. `scripts/sim/weapons/<id>.gd`: `class_name <Name> extends SummonClass`.
    - Role `"melee"` (strike from the ring) or `"ranged"` (shots from an inner post) work with no
      code: set `"role"` and, for ranged, `shot_sprite` plus `speed`, `life`, `hit_radius`, `turn`.
-   - Another shape (stomp, dive, heal; the Skeleton Warrior's slash from its post is one): override `attack(sim, k) -> bool` for ghost `k` (your ghosts
+   - Another shape (stomp, dive, heal; the Skeleton Warrior's slash from its post, the Archer's
+     recorded shot and the Bone Hounds' pounce, which overrides `step()`, are examples): override `attack(sim, k) -> bool` for ghost `k` (your ghosts
      are `range(first, first + count)` in `sim.host`), and `land(sim, k)` if the ghost flies out
      (set `sim.host.strike_t[k] = 0.0` and `target` / `target_gen`; the base flies it for
      `stats["travel"]` s and calls `land`). Use `reach(sim)` (× Strike Range) for targeting.
    - `"role": "support"` stands on the inner ring and does whatever `attack()` does.
 2. One row in `WeaponData.ROWS` with `"kind": "summon"` and `base` keys `ghosts`, `damage`,
    `interval`, `range` (+ `travel` for melee). The ring and ARMY_CAP are handled by `GhostHost`.
-   Optional keys the base reads: `pierce` (ranged shots), `cleave` / `cleave_radius` (melee hits,
-   `SummonClass.cleave()`), `speed_scale` (any weapon: damage share per m/s of speed).
+   Optional keys the base reads: `pierce` (ranged shots), `speed_scale` (any weapon: damage share
+   per m/s of speed).
 3. Its evolution row, as for a spell.
 
 The view draws every ghost with the row's `sprite` in the soul-teal ghost shader, flying toward
-`target` while `strike_progress()` is ≥ 0.
+`target` while `strike_progress()` is ≥ 0; a recorded attack (`slash_tick` / `slash_yaw`) turns it
+that way, and a pounce (`pounce_tick` / `pounce_at`) carries it along `BoneHounds.pounce_pos()`.
 
 ## Add a tome
 

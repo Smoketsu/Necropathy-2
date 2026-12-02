@@ -122,7 +122,7 @@ scripts/sim/                        the simulation (headless)
   arsenal.gd                        weapons and tomes held; the one weapon dispatch; eligible_evolutions() / evolve()
   weapons/weapon.gd, spell.gd, summon_class.gd   weapon bases (levels, rarity gains; cast; ghost strikes / shots)
   weapons/shadow_bolt.gd, bone_spear.gd, shadow_blast.gd   the spells (homing bolt, piercing line, blast)
-  weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, ranged, pack)
+  weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, aimed arrows, pounce)
   debug_cheats.gd                   the debug menu's actions, each through the sim's own single paths; god / stop-spawning flags
   fx_events.gd                      append-only fight events (hit, death, blast, cast) for the view's effects; filled only when a view attaches it
   ghost_host.gd                     the Bone Ring for every class: posts, per-ghost state, ARMY_CAP
@@ -185,6 +185,10 @@ assets/fonts/                       Jersey 10 (OFL, licence beside it)
   Ghost classes share the Bone Ring (melee on it, ranged and support inside and above), up to 40.
   The Skeleton Warrior is a small squad (1 ghost, 4 at Lv 8, 5 as the Death Knight) that never leaves
   its posts: each slashes every enemy in a cone in front of itself (reach 2.6 m × Strike Range, ±52°).
+  The Skeleton Archer is 1-3 archers (4 as the Gravebow) on the inner ring that turn and loose one heavy
+  arrow each at the nearest enemy within 18 m of the necromancer. The Bone Hounds are 2-5 hounds that
+  pounce from their posts on an enemy within 5 m (× Strike Range): out on an arc in 0.25 s, one bite on
+  everything within 1.0 m (× Area) of the landing point, back in 0.25 s.
 - **Tomes:** 4 slots, 5 levels, all twelve GDD §6 lines. Every modifier goes through `RunStats`:
   `(base + flat) × (1 + pct) × mult`. Move Speed multiplies `RUN_SPEED` only.
 - **Map:** generated from the seed (`map_gen.gd`, `map_data.gd`): the hill waves with seeded phases,
@@ -299,7 +303,7 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   320 pooled bursts / puffs / rings / flashes, 300 trails), one draw call, no textures. Measured under xvfb +
   llvmpipe at 1280×720 with ~300 enemies: ~0.2 ms of script per frame; 104 ms/frame with effects against 93 ms
   without (software blending, so pessimistic). Not measured on a real GPU or the Web build. Left out: hit flashes
-  on the necromancer, enemy-shot effects, Bone Hounds' flight trails, per-instance randomness.
+  on the necromancer, enemy-shot effects, per-instance randomness. A Bone Hound's bite reuses the blast ring.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).

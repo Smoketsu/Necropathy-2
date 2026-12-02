@@ -30,19 +30,20 @@
 ##   turn        homing turn rate, rad/s (0 = straight);
 ##   hit_radius  distance from an enemy's body centre at which a shot hits, m;
 ##   range       target range from the necromancer, m (summons: × the Strike Range stat; the
-##               Skeleton Warrior: its slash reach from its own post);
+##               Skeleton Warrior: its slash reach from its own post; Bone Hounds: the leap's
+##               reach from the hound's post);
 ##   arc         Skeleton Warrior: half-angle of the slash cone around the warrior's facing, rad;
 ##   ghosts      ghosts in the host (int, + the Ghost Count stat);
-##   travel      s a striking ghost takes to reach its target (the hit lands at the end);
+##   travel      s a striking ghost takes to reach its target (the hit lands at the end; Bone
+##               Hounds: each half of the pounce, out to the landing and back to the post);
+##   bite_radius Bone Hounds: m around the landing point within which the bite hits (× the Area stat);
 ##   pierce      further enemies a shot passes through (int);
 ##   spread      Bone Spear: angle between two spears of one cast, rad;
 ##   cone        Bone Spear: half-angle ahead of the travel direction in which an enemy starts a cast, rad;
 ##   speed_scale extra damage share per m/s of the necromancer's horizontal speed (0.03 = +3% per m/s);
 ##   radius      Shadow Blast: blast radius, m (× the Area stat);
 ##   slow        Shadow Blast: share of walk speed taken from the enemies it hits, 0..1;
-##   slow_time   Shadow Blast: s the slow lasts (× the Duration stat);
-##   pack_bonus  Bone Hounds: extra damage share per other hound striking the same prey;
-##   pack_cap    Bone Hounds: most other hounds that count for pack_bonus (int).
+##   slow_time   Shadow Blast: s the slow lasts (× the Duration stat).
 ## Evolutions add more keys (EvolutionData).
 class_name WeaponData
 extends RefCounted
@@ -70,8 +71,7 @@ const LABELS: Dictionary = {
 	"radius": ["radius", " m"],
 	"slow": ["slow", ""],
 	"slow_time": ["slow time", " s"],
-	"pack_bonus": ["pack bonus", ""],
-	"pack_cap": ["pack size", ""],
+	"bite_radius": ["bite radius", " m"],
 }
 
 ## Every weapon, in card order.
@@ -172,7 +172,7 @@ const ROWS: Array[Dictionary] = [
 	{
 		"id": "skeleton_archer",
 		"name": "Skeleton Archer",
-		"desc": "Ghosts inside the ring loose arrows at the nearest enemy.",
+		"desc": "A few ghost archers on the inner ring turn and loose a heavy arrow at the nearest enemy.",
 		"kind": "summon",
 		"role": "ranged",
 		"script": "res://scripts/sim/weapons/skeleton_archer.gd",
@@ -181,21 +181,29 @@ const ROWS: Array[Dictionary] = [
 		"shot_sprite": "res://assets/sprites/arrow.png",
 		"tome": "damage",  # TUNING (not in GDD): N1 paired the Gravebow with a precision passive
 		"evolution": "gravebow",  # GDD §5
-		"base": {"ghosts": 3, "damage": 16.0, "interval": 1.3, "range": 18.0, "speed": 26.0, "life": 1.0, "hit_radius": 0.6, "turn": 3.0},  # GDD §4 range (RANGED_RANGE); the rest TUNING (not in GDD)
+		# Reworked Dec 2, 2026 (owner approved "fewer of them, clearer attacks" after the Skeleton Warrior
+		# rework; GDD §15.0 "Skeleton Archer and Bone Hounds rework"): was 3 ghosts × 16 dmg / 1.3 s, growing
+		# to 7 ghosts × 26 dmg / 1.1 s. Now 1-3 archers (4 as the Gravebow), each arrow far heavier, so the
+		# single-target DPS stays near the old one. On paper, old: Lv1 37, Lv3 62, Lv5 77 (+pierce 1), Lv7 120,
+		# Lv8 166; new: Lv1 31, Lv3 71, Lv5 80 (pierce 1 from Lv4), Lv7 102, Lv8 153. Measured (necromancer
+		# still, tough enemies walking in, 30 s; old -> new): Lv1 43 -> ~47, Lv3 67 -> ~80, Lv5 80 -> ~90,
+		# Lv8 173-197 -> ~175-215 (more arrows on screen meet a homing target, so measured runs above paper).
+		# ghosts 3 -> 1, damage 16 -> 34, interval 1.3 -> 1.1; range and the shot numbers unchanged.
+		"base": {"ghosts": 1, "damage": 34.0, "interval": 1.1, "range": 18.0, "speed": 26.0, "life": 1.0, "hit_radius": 0.6, "turn": 3.0},  # GDD §4 range (RANGED_RANGE); the rest TUNING (not in GDD)
 		"levels": [
-			{"ghosts": 1},  # Lv 2  # TUNING (not in GDD)
-			{"damage": 4.0},  # Lv 3  # TUNING (not in GDD)
-			{"ghosts": 1},  # Lv 4  # TUNING (not in GDD)
-			{"pierce": 1},  # Lv 5  # TUNING (not in GDD)
-			{"ghosts": 1},  # Lv 6  # TUNING (not in GDD)
-			{"damage": 6.0},  # Lv 7  # TUNING (not in GDD)
-			{"ghosts": 1, "interval": -0.2},  # Lv 8  # TUNING (not in GDD)
+			{"damage": 5.0},  # Lv 2  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +1
+			{"ghosts": 1},  # Lv 3  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was damage +4
+			{"pierce": 1},  # Lv 4  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +1
+			{"damage": 5.0},  # Lv 5  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was pierce +1
+			{"interval": -0.1},  # Lv 6  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +1
+			{"damage": 7.0},  # Lv 7  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was damage +6
+			{"ghosts": 1},  # Lv 8  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +1, interval -0.2
 		],
 	},
 	{
 		"id": "bone_hounds",
 		"name": "Bone Hounds",
-		"desc": "A pack of ghost hounds bites one prey, harder together and at speed.",
+		"desc": "A small pack of ghost hounds pounce from your side and bite everything where they land; faster means harder.",
 		"kind": "summon",
 		"role": "melee",
 		"script": "res://scripts/sim/weapons/bone_hounds.gd",
@@ -203,15 +211,27 @@ const ROWS: Array[Dictionary] = [
 		"sprite": "res://assets/sprites/bone_hound.png",
 		"tome": "ghost_count",  # TUNING (not in GDD): the many-ghosts class pairs with the Legion
 		"evolution": "hellhound",  # GDD §5
-		"base": {"ghosts": 6, "damage": 7.0, "interval": 0.9, "range": 8.0, "travel": 0.1, "pack_bonus": 0.12, "pack_cap": 4, "speed_scale": 0.02},  # GDD §4 range; the rest TUNING (not in GDD), GDD §5 "bite harder together; scale with speed"
+		# Reworked Dec 2, 2026 (owner approved "fewer of them, clearer attacks"; GDD §15.0 "Skeleton Archer
+		# and Bone Hounds rework"): was 6 ghosts × 7 dmg / 0.9 s flying at one shared prey from 8 m around
+		# the necromancer, pack bonus +12% per other hound mid-strike (up to 4, 6 at Lv 8), growing to 14
+		# hounds × 12 dmg / 0.8 s. Now 2-5 hounds that pounce from their posts (out and back, `travel` s
+		# each way) and bite everything within `bite_radius` of the landing. Old single-target DPS (pack
+		# bonus ~+7%): Lv1 50, Lv3 86, Lv5 120, Lv8 ~230; new, one enemy per bite: Lv1 49, Lv3 87, Lv5 98,
+		# Lv8 200 (two enemies in the bite: double). Measured (necromancer still, tough enemies walking in,
+		# 30 s; old -> new, sparse / dense crowd): Lv1 42 / 43 -> 44 / 76, Lv3 72 / 74 -> 69 / 108, Lv5 114 /
+		# 110 -> 87 / 161, Lv8 205 / 203 -> 149 / 287: lower on a lone enemy, higher in a crowd.
+		# ghosts 6 -> 2, damage 7 -> 22, range 8 (from the necromancer) -> 5 (the leap from the hound's
+		# post), travel 0.1 -> 0.25 (now each half of the leap), bite_radius new, pack_bonus / pack_cap
+		# removed (an invisible bonus; the bite's area replaces it); interval and speed_scale unchanged.
+		"base": {"ghosts": 2, "damage": 22.0, "interval": 0.9, "range": 5.0, "travel": 0.25, "bite_radius": 1.0, "speed_scale": 0.02},  # TUNING (not in GDD), GDD §5 "scale with speed"
 		"levels": [
-			{"ghosts": 2},  # Lv 2  # TUNING (not in GDD)
-			{"damage": 2.0},  # Lv 3  # TUNING (not in GDD)
-			{"ghosts": 2},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 4.0},  # Lv 2  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +2
+			{"ghosts": 1},  # Lv 3  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was damage +2
+			{"bite_radius": 0.3},  # Lv 4  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +2
 			{"interval": -0.1},  # Lv 5  # TUNING (not in GDD)
-			{"ghosts": 2},  # Lv 6  # TUNING (not in GDD)
-			{"damage": 3.0},  # Lv 7  # TUNING (not in GDD)
-			{"ghosts": 2, "pack_cap": 2},  # Lv 8  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 6  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +2
+			{"damage": 6.0},  # Lv 7  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was damage +3
+			{"ghosts": 1},  # Lv 8  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +2, pack_cap +2
 		],
 	},
 ]

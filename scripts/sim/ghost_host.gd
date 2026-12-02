@@ -30,11 +30,16 @@ var strike_t: PackedFloat32Array = PackedFloat32Array()
 var target: PackedInt32Array = PackedInt32Array()
 ## The target slot's EnemySwarm.gen when it was claimed (a changed gen = it died).
 var target_gen: PackedInt32Array = PackedInt32Array()
-## Sim tick of each ghost's latest slash (Skeleton Warrior; -1 = none since the last layout).
-## Written by the class for the view to draw; the sim never reads it back.
+## Sim tick of each ghost's latest slash (Skeleton Warrior) or arrow (Skeleton Archer; -1 =
+## none since the last layout). Written by the class for the view to draw; the sim never reads it back.
 var slash_tick: PackedInt32Array = PackedInt32Array()
-## World facing of each ghost's latest slash on the ground plane, rad (atan2(z, x), as post angles).
+## World facing of each ghost's latest slash or arrow on the ground plane, rad (atan2(z, x), as post angles).
 var slash_yaw: PackedFloat32Array = PackedFloat32Array()
+## Sim tick each Bone Hound last leapt (-1 = none since the last layout); its pounce lasts
+## 2 × its `travel` s from then. The hound reads it to time its bite; the view draws the arc.
+var pounce_tick: PackedInt32Array = PackedInt32Array()
+## Landing point of each Bone Hound's latest pounce (the prey's body centre when it leapt), m.
+var pounce_at: PackedVector3Array = PackedVector3Array()
 ## Ghosts per Arsenal slot as last laid out (0 for spells and empty slots).
 var counts: PackedInt32Array = PackedInt32Array()
 ## Outer ring radius for the current host size, m.
@@ -65,11 +70,12 @@ func sync(sim: Sim) -> void:
 		_layout(sim, want)
 
 
-## Fills `claimed` with the targets of ghosts already mid-strike. Called once a tick before the classes step.
+## Fills `claimed` with the targets of ghosts already mid-strike (or a hound mid-leap, before
+## its bite). Called once a tick before the classes step.
 func begin_tick() -> void:
 	claimed.clear()
 	for k in size():
-		if strike_t[k] >= 0.0:
+		if target[k] >= 0:
 			claimed.append(target[k])
 
 
@@ -95,6 +101,8 @@ func _layout(sim: Sim, want: PackedInt32Array) -> void:
 	target_gen.resize(total)
 	slash_tick.resize(total)
 	slash_yaw.resize(total)
+	pounce_tick.resize(total)
+	pounce_at.resize(total)
 	radius = lerpf(H.RING_RADIUS_MIN, H.RING_RADIUS_MAX, float(total) / float(H.ARMY_CAP))
 	# Contiguous index runs per class, in slot order.
 	var first := PackedInt32Array()
@@ -115,6 +123,8 @@ func _layout(sim: Sim, want: PackedInt32Array) -> void:
 				target_gen[k + j] = 0
 				slash_tick[k + j] = -1
 				slash_yaw[k + j] = 0.0
+				pounce_tick[k + j] = -1
+				pounce_at[k + j] = Vector3.ZERO
 		k += want[s]
 	# Posts: classes interleaved round-robin around the outer (melee) and inner rings.
 	for inner_ring in [false, true]:
