@@ -57,6 +57,7 @@ godot --headless --fixed-fps 60 -- --autotest --seed=N     # the 10:00 depth + u
 #   options: --seconds=S (shorter run), --weapons=a,b / --tomes=a,b (always offered, no others; the bot takes only these)
 #            --evolve-at=T (evolves every eligible weapon from T s; in play coffins and the miniboss do it)
 #            --boss-at=T (opens the Boss Gate at T s: Sir Alaric arrives, the bot fights him)
+#            --god (the necromancer cannot be hurt: measures a whole run's level and card pacing)
 ```
 
 **"Done" means:** the import is clean; the self-check passes; the autotest exits 0 with
