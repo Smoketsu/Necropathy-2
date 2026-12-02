@@ -86,7 +86,7 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 			p = p.lerp(e, prog)
 			var side: float = (e - m.pos).dot(cam_right)
 			flip = signf(side) if absf(side) > 0.01 else flip
-		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length(), twist):
+		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length(), w.evolved, twist):
 			continue
 		_put("g:" + String(w.row["sprite"]), w.row["sprite"], ghost_shader, H.ARMY_CAP, 1.0, p, flip)
 

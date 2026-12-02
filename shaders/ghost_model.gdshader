@@ -8,7 +8,8 @@ render_mode unshaded, blend_mix, depth_draw_always, cull_back;
 
 // The model's colour texture, for a little surface detail in the glow.
 uniform sampler2D tex : source_color, filter_linear_mipmap;
-// Ghost colour; alpha is the ghost's opacity at its centre.
+// Ghost opacity at its centre (alpha); its colour comes from the instance colour (COLOR: soul-teal,
+// or the evolved form's own colour), so one crowd draws both forms.
 uniform vec4 tint : source_color = vec4(0.35, 1.0, 0.85, 0.5);
 // Glow everywhere before the texture's brightness is added, share (0..1).
 uniform float base = 0.25;
@@ -20,6 +21,6 @@ uniform float rim_power = 2.0;
 void fragment() {
 	float lum = dot(texture(tex, UV).rgb, vec3(0.3, 0.5, 0.2));
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
-	ALBEDO = tint.rgb * (base + lum + rim * edge);
+	ALBEDO = COLOR.rgb * (base + lum + rim * edge);
 	ALPHA = clamp(tint.a + rim * edge * 0.5, 0.0, 1.0);
 }

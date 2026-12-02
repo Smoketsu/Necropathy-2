@@ -150,8 +150,10 @@ scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
 scripts/test/evolution_check.gd     asserts the evolution rule (run by the autotest before its run)
 scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use; hands model figures to WorldModels
-scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits, footmen and Skeleton Warrior ghosts
-                                    as baked walk frames (one MultiMesh per frame)
+scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits, footmen (and the gilded
+                                    Shielded Footman) and Skeleton Warrior ghosts (the Death Knight bigger and blue) as baked walk
+                                    frames (one MultiMesh per frame, per-instance scale / tint / glow); standing figures settle
+                                    into the feet-together pose (skinned ones breathe)
 scripts/view/debug_menu.gd         the debug overlay (F1 / backquote): tabs of actions built from the data tables, readouts
 scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts, shot trails, Shadow Blast rings, death puffs,
                                     cast flashes): one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
@@ -164,7 +166,8 @@ scripts/view/results_panel.gd       the end-of-run panel
 scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per sprite), decoration only
 scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
-shaders/                            upright billboard, additive soul-teal ghost, ghost model (teal rim) and terrain shaders
+shaders/                            upright billboard, additive soul-teal ghost, ghost model (teal rim), crowd model / corpse
+                                    (lit, per-instance tint, flash, rim, dithered fade) and terrain shaders
 assets/models/                      the rigged models (`*_rigged.glb`, one `walk` each) and the earlier model tests
 assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Covenant kinds, Sir Alaric, bolts, crystal; objects/:
                                     font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the 15 relics)
@@ -287,14 +290,16 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - The Reckoning ends a worn-down bot in ~15 s.
 - Headless runs of the 3D view (`--bot` without a window) print a dummy-renderer
   `mesh_get_surface_count` error; the autotest and the real renderer do not.
-- Only four figures are 3D models (the necromancer, the Covenant Recruit, the Skeleton Warrior's
-  ghosts, Sir Alaric; GDD §15.0); everything else is still a billboard. The models only walk (no
+- Only six figures are 3D models (the necromancer, the Covenant Recruit, the Crimson Footman and its Shielded elite,
+  the Skeleton Warrior's ghosts and Death Knights, Sir Alaric; GDD §15.0); everything else is still a billboard. The models only walk (no
   attack, hit or death animation; hits, deaths and slashes read through the WorldFx effects instead), stand upright on
   slopes, and the baked crowds have no LODs: ~250 recruits add ~340k triangles. Measured under
   xvfb with Mesa llvmpipe (software GL, 1280×720, so CPU-bound and pessimistic): 256 recruits alive,
   131 on screen: 124 ms/frame, 107 draw calls, 403k primitives with the models against 71 ms,
   96 draw calls, 65k primitives with billboards. Not yet measured on a real GPU or the Web build.
-  Sir Alaric's 3.0 m model is drawn at ×1.333 (`ModelData.BOSS_SCALE`): 4.0 m, twice the necromancer.
+  Sir Alaric's 3.0 m model is drawn at ×1.333 (his `ModelData.ENEMY_MODELS` row's scale): 4.0 m, twice the necromancer.
+  The Shielded Footman elite is the Footman's model ×1.2 with a gold tint and rim; the Death Knight is the warrior's ×1.25 in
+  cold blue (both share their base form's baked crowd).
 - Combat effects (GDD §15.0 "Cheap combat effects") are one additive MultiMesh (≤ 660 quads: 40 slash arcs,
   320 pooled bursts / puffs / rings / flashes, 300 trails), one draw call, no textures. Measured under xvfb +
   llvmpipe at 1280×720 with ~300 enemies: ~0.2 ms of script per frame; 104 ms/frame with effects against 93 ms
