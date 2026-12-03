@@ -95,3 +95,15 @@ Triangle budgets: decor under 300, set pieces under 1,200, pickups under 60.
 
 `self_rig.py` gives a static Tripo mesh (default: `covenant_recruit_tripo`) the 53-bone skeleton of a rigged donor (`footman_rigged`), skin weights and the donor's `walk`, then `selfrig_anims.py` authors `attack` (0.42 s one-handed horizontal swing of the weapon hand) and `idle` (2 s loop) by script. Output (a test, not under `assets/`): `docs/models/selfrig/covenant_recruit_selfrig.glb`; sheets `walk_compare.png` (Tripo's rig on the top row of each pair, ours below), `attack.png`, `idle.png` from `render_selfrig.py`. Run: `ORACLE=covenant_recruit_rigged ./run.sh self_rig.py` (ORACLE only prints the joint error against Tripo's own rig) then `./run.sh render_selfrig.py [metric]`. About a minute, no credits.
 Binding results on the Recruit: bone heat fails ("failed to find solution", every vertex unweighted: the mesh is open and split along UV seams), envelope weights leave 1,082 of 1,775 vertices unweighted, donor weight transfer works (nearest surface of the warped donor, gated by bone distance, smoothed, 4 influences). Tear metric (worst / 99.5th percentile stretch of neighbouring vertices over the walk): Tripo 3.00 / 2.75, ours 3.41 / 2.03.
+
+## Authored `idle` and `attack` for the five characters (Dec 2026)
+
+`author_char_anims.py NAME --write` (NAME: skeleton_warrior, covenant_recruit, footman, sir_alaric, necromancer) adds `idle` and `attack` beside `walk` in `assets/models/<NAME>_rigged.glb`. The poses come from `charanim.py` (named parameters in world axes, analytic two-bone IK for arms and legs so the feet stay planted, a weapon hand aimed along the held item's axis, a two-handed grip that blends on) and the per-character numbers in `charanim_specs.py`; every frame is keyed. `glb_splice.py` appends the two animations to the ORIGINAL file's binary chunk (source: git revision `BASE_REV`), so the mesh, skin, textures, `walk` and the Skeleton Warrior's `slash` keep their bytes; `python3 glb_splice.py check <file> <reference>` re-reads both and reports it. Sheets: `render_char_anims.py` reads the exported files back (`docs/models/anim_<name>_attack.png` / `_idle.png`).
+| Character | attack | length | hit | idle |
+|---|---|---|---|---|
+| Skeleton Warrior | one-handed horizontal slash, right to left | 0.50 s (12 frames) | 0.208 s | 2.42 s |
+| Covenant Recruit | spear thrust along the facing | 0.50 s | 0.208 s | 2.42 s |
+| Footman | sword stab from behind the shield | 0.50 s | 0.208 s | 2.42 s |
+| Sir Alaric | two-handed overhead hammer slam | 1.00 s (24 frames) | 0.708 s | 3.00 s |
+| Necromancer | one-handed cast (free hand, staff stays planted) | 0.33 s (8 frames) | 0.167 s | 3.00 s |
+All clips are 24 fps, start and end on the rest pose; the idles loop exactly (last key = first).
