@@ -90,3 +90,8 @@ Not modelled, left as billboards: grass tufts (3 kinds, flat and tiny, ~39% of a
 that the camera sees from above). The coin lies flat (spin it in the view); the Boss Gate's door faces -Z in Godot, so rotate it
 toward the approach; its back is plain rock. The first-pass `gravestone.glb` and `coffin.glb` in `assets/models/` are kept untouched.
 Triangle budgets: decor under 300, set pieces under 1,200, pickups under 60.
+
+## Self-rig test (Dec 2026): rigging a static Tripo mesh for free
+
+`self_rig.py` gives a static Tripo mesh (default: `covenant_recruit_tripo`) the 53-bone skeleton of a rigged donor (`footman_rigged`), skin weights and the donor's `walk`, then `selfrig_anims.py` authors `attack` (0.42 s one-handed horizontal swing of the weapon hand) and `idle` (2 s loop) by script. Output (a test, not under `assets/`): `docs/models/selfrig/covenant_recruit_selfrig.glb`; sheets `walk_compare.png` (Tripo's rig on the top row of each pair, ours below), `attack.png`, `idle.png` from `render_selfrig.py`. Run: `ORACLE=covenant_recruit_rigged ./run.sh self_rig.py` (ORACLE only prints the joint error against Tripo's own rig) then `./run.sh render_selfrig.py [metric]`. About a minute, no credits.
+Binding results on the Recruit: bone heat fails ("failed to find solution", every vertex unweighted: the mesh is open and split along UV seams), envelope weights leave 1,082 of 1,775 vertices unweighted, donor weight transfer works (nearest surface of the warped donor, gated by bone distance, smoothed, 4 influences). Tear metric (worst / 99.5th percentile stretch of neighbouring vertices over the walk): Tripo 3.00 / 2.75, ours 3.41 / 2.03.
