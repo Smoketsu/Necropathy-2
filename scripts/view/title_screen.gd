@@ -1,7 +1,7 @@
 ## TitleScreen: the small title screen (GDD §15.0 "Save, title screen, Arsenal and unlocks"):
-## the game's name, Play, Arsenal and the seed of the next run, nothing else. Plain Controls in
+## the game's name, Play, Arsenal, Settings and the seed of the next run, nothing else. Plain Controls in
 ## the HUD's look (Jersey 10, violet base, gold title); keyboard, mouse and gamepad focus move
-## between Play, Arsenal and the seed field. Main shows it at launch and after "Title" on the
+## between Play, Arsenal, Settings and the seed field. Main shows it at launch and after "Title" on the
 ## results panel; `?bot` on the Web, `-- --bot`, the autotest and a Restart skip it. View only.
 class_name TitleScreen
 extends Control
@@ -12,6 +12,8 @@ const U := preload("res://scripts/data/ui_data.gd")
 signal play_pressed(seed_value: int)
 ## Arsenal was pressed.
 signal arsenal_pressed
+## Settings was pressed.
+signal settings_pressed
 
 ## The seed field (an integer; anything else plays the default seed).
 var seed_edit: LineEdit
@@ -43,6 +45,8 @@ func _ready() -> void:
 	play_button.pressed.connect(_play)
 	var ars: Button = _button(v, "Arsenal")
 	ars.pressed.connect(func() -> void: arsenal_pressed.emit())
+	var st: Button = _button(v, "Settings")
+	st.pressed.connect(func() -> void: settings_pressed.emit())
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_theme_constant_override("separation", 12)

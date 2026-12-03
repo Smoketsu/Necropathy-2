@@ -3,7 +3,8 @@
 ## Web. Plain Controls built in code, in tabs: weapons (+1 / take, force-evolve, evolve all
 ## eligible), tomes (+1), relics (take), player and run (levels, heal, god mode, gold, skip
 ## the clock, the Boss Gate, the Reckoning, restart with a typed seed), enemies (spawn 1 / 10 /
-## 50 of any kind, kill all, stop spawning) and view switches (effects, models), with
+## 50 of any kind, kill all, stop spawning) and View (opens the Settings screen, which holds the
+## effects and 3D model switches since the settings pass), with
 ## readouts (FPS, frame time, enemies, shots, effects, seed). Lists are built from the data
 ## tables, so new weapons, tomes, relics and kinds appear by themselves. The Run tab also holds
 ## the save's Unlock all and Reset save (asks first). While it is open Main
@@ -20,10 +21,8 @@ const E := preload("res://scripts/data/enemy_data.gd")
 
 ## Asks Main to restart the run on this seed.
 signal restart_requested(seed_value: int)
-## Asks Main to show (true) or hide the combat effects.
-signal effects_toggled(on: bool)
-## Asks Main to draw the rigged models (true) or billboards for every figure.
-signal models_toggled(on: bool)
+## Asks Main to open the Settings screen over the run (the effects and models switches live there).
+signal settings_requested
 
 ## True while the menu is open (Main pauses the sim and frees the mouse).
 var is_open: bool = false
@@ -290,15 +289,8 @@ func _enemies_tab(tabs: TabContainer) -> void:
 
 func _view_tab(tabs: TabContainer) -> void:
 	var v: VBoxContainer = _page(tabs, "View")
-	var fx_box := CheckBox.new()
-	fx_box.text = "Combat effects"
-	fx_box.button_pressed = true
-	fx_box.focus_mode = Control.FOCUS_NONE
-	fx_box.toggled.connect(func(on: bool) -> void: effects_toggled.emit(on))
-	v.add_child(fx_box)
-	var model_box := CheckBox.new()
-	model_box.text = "3D models (off = billboards)"
-	model_box.button_pressed = true
-	model_box.focus_mode = Control.FOCUS_NONE
-	model_box.toggled.connect(func(on: bool) -> void: models_toggled.emit(on))
-	v.add_child(model_box)
+	var b := Button.new()
+	b.text = "Settings (volume, look, field of view, effects, 3D models)"
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func() -> void: settings_requested.emit())
+	v.add_child(b)

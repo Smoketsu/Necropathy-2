@@ -36,12 +36,12 @@ godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapon
 godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god]
 ```
 
-The game opens on a small **title screen** (Play, Arsenal, the seed of the next run; GDD §15.0 "Save, title
+The game opens on a small **title screen** (Play, Arsenal, Settings, the seed of the next run; GDD §15.0 "Save, title
 screen, Arsenal and unlocks"); `-- --bot`, `?bot` on the Web and the autotest go straight into a run.
 A run is one 10:00 depth. Death ends it with a results panel (time, level, kills, gold, any new unlocks);
 Restart (or R) starts a new run on the next seed, Title goes back to the title screen. At 0:00 the Reckoning floods the map with escalating,
 near-unbeatable enemies. Sir Alaric arrives when the Boss Gate opens (`--boss-at=T` opens it at T s,
-also with `-- --bot` in the 3D view); killing him clears the depth. No menus beyond that.
+also with `-- --bot` in the 3D view); killing him clears the depth. No menus beyond that and the Settings screen.
 
 ## Sound
 
@@ -60,13 +60,13 @@ changed (same-seed summaries identical).
   arrow, hops (a pitch ladder up the hop chain, GDD §12), hard landings, Grave Step, crystals and gold collected,
   level-up, damage taken, Sir Alaric's arrival, a new charge lane or slam disc (telegraph), the Reckoning, death,
   the clear. Main adds the unlock banner and the card pick; every Button and Slider gets hover / click / back
-  sounds by itself (`SceneTree.node_added`); the debug menu opens / closes with a panel sound.
+  sounds by itself (`SceneTree.node_added`); the debug menu and Settings open / close with a panel sound.
 - **Movement loops**, generated at startup from filtered noise (fixed seed, no file): **wind** whose volume
   (-34 → -6 dB) and pitch (×0.6 → ×1.8) follow horizontal speed from 6 to 30 m/s, +4 dB during a Grave Step; and a
   **slide scrape** while sliding on the ground, rising with speed.
 - **Music**: the title plays N1's "Barrow Frost" quietly; a run plays N1's graveyard song "Where the Bells Rot"; it
   crossfades (1.5 s) to N1's "The Crimson March" while Sir Alaric lives or the Reckoning runs; each loops from the end
-  of its intro and ducks 9 dB under the card screen and the debug menu.
+  of its intro and ducks 9 dB under the card screen, the debug menu and Settings.
 - **Web**: nothing plays before the first click or key (the browser's audio gesture); `?bot` with no click stays
   silent without errors. `-- --sfx-log` prints, every 30 s and on exit, each sound's starts / drops and its most
   voices at once against its cap; `--quit-at=S` quits after S real seconds, stopping the audio first (a playback
@@ -83,6 +83,25 @@ Sci-Fi Sounds, Interface Sounds, RPG Audio, Digital Audio, Foley Sounds, Music J
 `warrior_bash` (+`_2`), `xp_pickup` (+`_2`, `_3`). The songs in `assets/audio/music/` (`graveyard.ogg`,
 `crimson_march.ogg`, `barrow_fields.ogg`) were composed by N1's `tools/audio/compose.py` and rendered with the
 GeneralUser GS soundfont (free licence, as in N1). Loop points from N1's `SongData.LOOPS`.
+
+## Settings
+
+**Settings** on the title screen, and in a run from the debug menu's *View* tab (there is no pause menu; the debug menu
+pauses the run). Saved by `SaveGame` in its own versioned `[settings]` section (`scripts/data/settings_data.gd`:
+defaults, ranges; a missing, corrupt or other-version section gives the defaults, a wrong type its default, a number out
+of range is clamped), applied at launch and live while the screen is open, saved when it closes. The autotest never
+reads them.
+
+| Setting | Range (default) |
+|---|---|
+| Master volume / Music / Sound effects | 0-100% (100 / 70 / 80) |
+| Mouse sensitivity | ×0.25-×3 of `MOUSE_SENSITIVITY` (×1) |
+| Invert look up / down | mouse and stick (off) |
+| Field of view | 60-85° resting (70); the speed widening and the Grave Step kick go on top |
+| Fullscreen | desktop: restored at launch; Web: follows the browser's real state, never restored (needs a click) |
+| Combat effects, 3D models | moved here from the debug menu (on) |
+
+![Settings](docs/models/menu_settings.png)
 
 ## Save, Arsenal and unlocks
 
@@ -125,7 +144,7 @@ autotest and the self-check never read or write it and play with everything unlo
 | Dash-slide: keep Grave Step's speed | Hold slide as the dash ends (or press it within 0.1 s) | Hold B |
 | Interact (wake a Soul Font, open a coffin or the Boss Gate) | E | X |
 | Pick a level-up card | Click it, or 1 / 2 / 3 (the mouse is freed while the cards show) | |
-| Menus (title, Arsenal, results) | Mouse, or Tab / arrows and Enter; Esc leaves the Arsenal | D-pad and A; B leaves the Arsenal |
+| Menus (title, Arsenal, Settings, results) | Mouse, or Tab / arrows and Enter (left / right moves a slider); Esc leaves the Arsenal and Settings | D-pad and A; B leaves the Arsenal and Settings |
 | Debug menu (testing; pauses the run, frees the mouse) | F1 or ` (backquote; F1 may open the browser's help on the Web) | |
 
 **Debug menu** (every build, the live Web build too; GDD §15.0 "Debug menu"): a paused overlay in
@@ -134,8 +153,8 @@ recipe or not), Evolve all eligible (the normal recipe). *Tomes*: take / +1. *Re
 *Run*: +1 / +10 levels (one card offer each when play resumes), heal to full, god mode (no damage
 taken), +100 gold, skip the clock 1:00, start the Reckoning now, open the Boss Gate, restart on a
 typed seed. *Enemies*: spawn 1 / 10 / 50 of any kind 7-11 m around you (Sir Alaric's row opens the
-Boss Gate), kill all, stop / resume the spawn timeline. *View*: combat effects on / off, 3D models
-on / off (billboards). The top line reads FPS, frame time, enemies, shots, effects and the seed. Any
+Boss Gate), kill all, stop / resume the spawn timeline. *View*: opens the Settings screen over the run
+(volumes, look, field of view, and the combat effects and 3D models switches that used to be here). The top line reads FPS, frame time, enemies, shots, effects and the seed. Any
 cheat puts an orange DEBUG tag beside the level on the HUD (nothing is saved, so there is no record
 to protect). Actions run between ticks through the sim's own paths (`scripts/sim/debug_cheats.gd`);
 a run that never opens the menu is unchanged.
@@ -228,9 +247,11 @@ scripts/sim/                        the simulation (headless)
 scripts/data/unlock_data.gd         the original weapons, the locks (achievement, target, condition, text), save path and version
 scripts/sim/unlocks.gd              the one "is this offered?" answer, the run's blocked set, the run counters the conditions read
 scripts/meta/save_game.gd           the save file's one owner: achievements, best counters, weapon switches
-scripts/view/title_screen.gd        Play, Arsenal, seed
+scripts/view/title_screen.gd        Play, Arsenal, Settings, seed
+scripts/view/settings_menu.gd       the Settings screen (rows from SettingsData)
 scripts/view/sfx.gd                 the sound: buses, pooled one-shots with caps, events and detected moments, wind / slide loops, music
 scripts/data/sound_data.gd          the sample table, event-to-sound maps, music tracks, loop numbers
+scripts/data/settings_data.gd       settings defaults, ranges, labels, version
 scripts/view/arsenal_menu.gd        the Arsenal: Weapons / Tomes / Relics, originals, switches, locked rows with progress
 scripts/view/unlock_banner.gd       the in-run "Unlocked: ..." line
 scripts/test/autotest.gd            full-depth headless run, summary lines, exit code
@@ -466,10 +487,10 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).
 - Running ignores slope steepness, so the steep backs of the ramps can be run straight up.
-- Menus are the title screen, the Arsenal, the results panel and the debug overlay (no settings yet). The save holds
-  only the unlock state. Sounds are not panned
+- Menus are the title screen, the Arsenal, Settings, the results panel and the debug overlay; no pause menu (Settings in
+  a run is reached through the debug menu). The save holds the unlock state and the settings. Sounds are not panned
   (only quieter with distance); a sound's choice of sample is a first pick made without listening (every value is a
-  row in `sound_data.gd`). The title screen has a plain background (no 3D scene behind it). The corrupt-save
+  row in `sound_data.gd`). The corrupt-settings self-check prints a second expected ConfigFile parse ERROR. The title screen has a plain background (no 3D scene behind it). The corrupt-save
   self-check makes the engine print one expected ConfigFile parse ERROR (labelled in the output).
 - The clutter is built once for the whole 300 m map at startup (~8,000 quads); a bigger map would
   want it built per chunk around the player.

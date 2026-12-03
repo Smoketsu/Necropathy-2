@@ -9,11 +9,14 @@
 ## the HUD, the card screen (the mouse is released while it shows and recaptured
 ## after), the results panel with Restart and Title and the debug menu (F1 / backquote; it pauses
 ## the run); it steps the Sim at the fixed 60 Hz. At launch, and after Title, it shows the title
-## screen (Play, Arsenal, seed) instead; `-- --bot` / `?bot` and a Restart go straight into a run.
+## screen (Play, Arsenal, Settings, seed) instead; `-- --bot` / `?bot` and a Restart go straight into a run.
 ## It owns the save (SaveGame): a run's blocked set comes from it before the run starts, and new
 ## unlocks are earned, bannered and saved as their conditions come true (never in a cheated run)
 ## physics tick. It owns the sound (Sfx: made only in the view, never in the autotest or the
-## self-check). The view only reads the Sim and hands it one PlayerInput per tick
+## self-check) and applies the save's settings (SettingsData) at launch and live while the Settings
+## screen (from the title, or the debug menu in a run) changes them: volumes, look sensitivity and
+## invert, the resting field of view, fullscreen (desktop only at launch), effects and models.
+## The view only reads the Sim and hands it one PlayerInput per tick
 ## or a card pick (GDD §13: simulation separate from view); the debug menu acts on it only
 ## through DebugCheats, between ticks.
 extends Node3D
@@ -21,6 +24,7 @@ extends Node3D
 const V := preload("res://scripts/data/view_data.gd")
 const U := preload("res://scripts/data/ui_data.gd")
 const UD := preload("res://scripts/data/unlock_data.gd")
+const SET := preload("res://scripts/data/settings_data.gd")
 
 ## The simulation being shown.
 var sim: Sim
@@ -108,6 +112,10 @@ var earned_lines := PackedStringArray()
 var run_recorded: bool = false
 ## The sound (music, effects, the movement loops); made in _ready outside the autotest and self-check.
 var sfx: Sfx
+## The Settings screen while it shows (null otherwise).
+var settings_menu: SettingsMenu = null
+## The HUD's root Control (the Settings screen opens on it in a run).
+var hud_root: Control
 
 
 func _ready() -> void:
@@ -143,6 +151,9 @@ func _ready() -> void:
 	save = SaveGame.load_from()
 	sfx = Sfx.new()
 	add_child(sfx)
+	_apply_settings()
+	if not OS.has_feature("web") and bool(save.settings["fullscreen"]):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)  # the Web never restores it (needs a click)
 	if restart_seed >= 0:
 		seed_value = restart_seed
 	start_weapons = weapons
@@ -191,6 +202,7 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	fx = WorldFx.new()
 	add_child(fx)
 	_build_hud()
+	_apply_settings()
 	restart_seed = seed_value + 1
 
 
@@ -219,7 +231,44 @@ func _show_title(seed_value: int) -> void:
 			title.visible = true
 			title.play_button.grab_focus())
 		root.add_child(menu))
+	title.settings_pressed.connect(func() -> void:
+		title.visible = false
+		_open_settings(root, U.TITLE_BACK, func() -> void:
+			title.visible = true
+			title.play_button.grab_focus()))
 	root.add_child(title)
+
+
+## Opens the Settings screen on `parent` over `backdrop`; `on_close` runs after it closes and saves.
+func _open_settings(parent: Control, backdrop: Color, on_close: Callable) -> void:
+	settings_menu = SettingsMenu.new()
+	settings_menu.save = save
+	settings_menu.backdrop = backdrop
+	settings_menu.changed.connect(_apply_settings)
+	settings_menu.closed.connect(func() -> void:
+		save.save()
+		settings_menu.queue_free()
+		settings_menu = null
+		on_close.call())
+	parent.add_child(settings_menu)
+
+
+## Applies the save's settings that live outside the per-frame reads (volumes, fullscreen when it
+## changed on the screen, effects and models in a run); sensitivity, invert and FOV are read where used.
+func _apply_settings() -> void:
+	var st: Dictionary = save.settings
+	sfx.set_volumes(float(st["master"]), float(st["music"]), float(st["sfx"]))
+	if settings_menu != null and bool(st["fullscreen"]) != SettingsMenu.is_fullscreen():
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if bool(st["fullscreen"]) else DisplayServer.WINDOW_MODE_WINDOWED)
+	if sim == null or fx == null:
+		return
+	fx.visible = bool(st["effects"])
+	var on: bool = bool(st["models"])
+	models_node.visible = on
+	prop_clutter.visible = on
+	for swapped: Node3D in clutter_swapped:
+		swapped.visible = not on
+	sprites.models = models_node if on else null
 
 
 ## Earns every achievement this run's counters meet (not in a run that used a debug cheat), saves,
@@ -256,8 +305,9 @@ static func _target_name(row: Dictionary) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mm := event as InputEventMouseMotion
-		yaw -= mm.relative.x * V.MOUSE_SENSITIVITY
-		pitch = clampf(pitch - mm.relative.y * V.MOUSE_SENSITIVITY, V.CAM_PITCH_MIN, V.CAM_PITCH_MAX)
+		var sens: float = V.MOUSE_SENSITIVITY * float(save.settings["sensitivity"])
+		yaw -= mm.relative.x * sens
+		pitch = clampf(pitch - mm.relative.y * sens * _invert(), V.CAM_PITCH_MIN, V.CAM_PITCH_MAX)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and sim != null and sim.state == Sim.State.PLAYING \
 			and not debug.is_open:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -269,8 +319,8 @@ func _physics_process(delta: float) -> void:
 	if sim == null:
 		return
 	tick_start_pos = sim.motor.pos  # before this tick's step (stays equal to pos while the sim is paused)
-	if debug.is_open:
-		return  # the debug menu pauses the run
+	if debug.is_open or settings_menu != null:
+		return  # the debug menu (and the Settings screen opened from it) pauses the run
 	if sim.state == Sim.State.CARDS:
 		if bot != null:
 			sim.pick(bot.choose(sim))
@@ -293,7 +343,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	yaw -= look.x * V.STICK_LOOK_SPEED * delta
-	pitch = clampf(pitch - look.y * V.STICK_LOOK_SPEED * delta, V.CAM_PITCH_MIN, V.CAM_PITCH_MAX)
+	pitch = clampf(pitch - look.y * V.STICK_LOOK_SPEED * delta * _invert(), V.CAM_PITCH_MIN, V.CAM_PITCH_MAX)
 	inp.move = Input.get_vector("move_left", "move_right", "move_back", "move_forward")
 	inp.yaw = yaw
 	inp.jump_held = Input.is_action_pressed("jump")
@@ -305,10 +355,15 @@ func _physics_process(delta: float) -> void:
 	_check_unlocks()
 
 
+## -1 with Invert look set, else 1 (multiplies the vertical look).
+func _invert() -> float:
+	return -1.0 if bool(save.settings["invert_y"]) else 1.0
+
+
 func _process(delta: float) -> void:
 	if sim == null:
 		if sfx != null:  # null in the autotest and the self-check (they quit from _ready)
-			sfx.update(null, Vector3.ZERO, [], false, false, delta)
+			sfx.update(null, Vector3.ZERO, [], settings_menu != null, settings_menu != null, delta)
 		return
 	var m: NecroMotor = sim.motor
 	var cam_right := Vector3(cos(yaw), 0.0, -sin(yaw))
@@ -326,7 +381,8 @@ func _process(delta: float) -> void:
 		player_flip = signf(side)
 	sprites.update(sim, delta, cam_right, player_flip)
 	marks.update(sim)
-	sfx.update(sim, view_pos, marks.list, debug.is_open or sim.state == Sim.State.CARDS, debug.is_open, delta)  # before fx drains the events
+	var menu_open: bool = debug.is_open or settings_menu != null
+	sfx.update(sim, view_pos, marks.list, menu_open or sim.state == Sim.State.CARDS, menu_open, delta)  # before fx drains the events
 	fx.update(sim, sprites, delta)
 	hud.update(sim)
 	cards.update(sim)
@@ -375,7 +431,7 @@ func _camera(m: NecroMotor, cam_right: Vector3, delta: float) -> void:
 	var side: float = clampf(m.vel.dot(cam_right) / V.CAM_ROLL_REF, -1.0, 1.0)
 	roll = lerpf(roll, -side * V.CAM_ROLL_MAX, 1.0 - exp(-delta / V.CAM_ROLL_SMOOTH))
 	cam.rotate_object_local(Vector3(0.0, 0.0, 1.0), roll)
-	cam.fov = lerpf(V.CAM_FOV, V.CAM_FOV_FAST, speed_fx) + V.CAM_FOV_STEP_KICK * step_fx
+	cam.fov = float(save.settings["fov"]) + (V.CAM_FOV_FAST - V.CAM_FOV) * speed_fx + V.CAM_FOV_STEP_KICK * step_fx  # the speed widening on top of the chosen resting FOV
 
 	# Streaks fly out from where the motion is heading on screen (screen centre if behind).
 	var size: Vector2 = get_viewport().get_visible_rect().size
@@ -465,6 +521,7 @@ func _build_hud() -> void:
 	streaks = SpeedStreaks.new()
 	layer.add_child(streaks)  # first, so it draws under the HUD
 	var root := Control.new()
+	hud_root = root
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var theme := Theme.new()
@@ -494,11 +551,9 @@ func _build_hud() -> void:
 		restart_seed = seed_value
 		skip_title = true
 		get_tree().reload_current_scene())
-	debug.effects_toggled.connect(func(on: bool) -> void: fx.visible = on)
-	debug.models_toggled.connect(func(on: bool) -> void:
-		models_node.visible = on
-		prop_clutter.visible = on
-		for swapped: Node3D in clutter_swapped:
-			swapped.visible = not on
-		sprites.models = models_node if on else null)
+	debug.settings_requested.connect(func() -> void:
+		if settings_menu == null:
+			var bd: Color = U.TITLE_BACK
+			bd.a = SET.RUN_BACKDROP_ALPHA
+			_open_settings(root, bd, func() -> void: pass))
 	root.add_child(debug)

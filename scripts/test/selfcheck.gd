@@ -39,6 +39,9 @@
 ##      offer it when it is not blocked.
 ##  20. SaveGame: a save written and read back is the same; a corrupt file, another version and a
 ##      missing file all give the defaults without a crash (a scratch file outside user://).
+##  21. Settings in the save: a fresh save holds SettingsData.DEFAULTS; changed settings written and
+##      read back are the same; a number out of range is clamped, a wrong type gives its default, a
+##      settings section of another version gives the defaults, and so does a corrupt file.
 class_name SelfCheck
 extends RefCounted
 
@@ -71,6 +74,7 @@ static func run() -> int:
 	_unlock_rules()
 	_offer_filter()
 	_save_round_trip()
+	_settings_round_trip()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -544,3 +548,39 @@ static func _save_round_trip() -> void:
 	var missing_ok: bool = e.earned.is_empty() and not FileAccess.file_exists(p)
 	_check(same and corrupt_ok and version_ok and missing_ok,
 			"save: round trip %s, corrupt file -> defaults %s, other version -> defaults %s, missing -> defaults %s" % [same, corrupt_ok, version_ok, missing_ok])
+
+
+static func _settings_round_trip() -> void:
+	const SET := preload("res://scripts/data/settings_data.gd")
+	var p: String = OS.get_cache_dir().path_join("necropathy2_selfcheck_settings.cfg")
+	var fresh_ok: bool = SaveGame.new().settings == SET.DEFAULTS
+	var a := SaveGame.new()
+	a.path = p
+	a.settings["music"] = 0.25
+	a.settings["sensitivity"] = 2.5
+	a.settings["invert_y"] = true
+	a.settings["fov"] = 64.0
+	a.settings["models"] = false
+	var wrote: bool = a.save()
+	var b: SaveGame = SaveGame.load_from(p)
+	var same: bool = wrote and b.settings == a.settings
+	var cf := ConfigFile.new()
+	cf.set_value("settings", "version", SET.VERSION)
+	cf.set_value("settings", "fov", 500.0)
+	cf.set_value("settings", "sfx", -3)
+	cf.set_value("settings", "invert_y", "yes")
+	cf.save(p)
+	var c: SaveGame = SaveGame.load_from(p)
+	var clamp_ok: bool = is_equal_approx(float(c.settings["fov"]), float(SET.RANGES["fov"][1])) and float(c.settings["sfx"]) == 0.0 \
+			and c.settings["invert_y"] == SET.DEFAULTS["invert_y"] and c.settings["music"] == SET.DEFAULTS["music"]
+	cf.set_value("settings", "version", SET.VERSION + 1)
+	cf.save(p)
+	var version_ok: bool = SaveGame.load_from(p).settings == SET.DEFAULTS
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string("[settings\nversion = = ][[ \u0000")
+	f.close()
+	print("(the next ConfigFile parse ERROR is expected: the corrupt settings check)")
+	var corrupt_ok: bool = SaveGame.load_from(p).settings == SET.DEFAULTS
+	SaveGame.erase(p)
+	_check(fresh_ok and same and clamp_ok and version_ok and corrupt_ok,
+			"settings: defaults %s, round trip %s, clamp / wrong type %s, other version -> defaults %s, corrupt -> defaults %s" % [fresh_ok, same, clamp_ok, version_ok, corrupt_ok])

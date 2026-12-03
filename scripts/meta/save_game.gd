@@ -1,6 +1,8 @@
 ## SaveGame: the one owner of the save file (GDD §15.0 "Save, title screen, Arsenal and unlocks"):
 ## achievements earned, the best value each condition counter reached in one run (the Arsenal's
-## progress), and which unlockable weapons are switched off. A ConfigFile at UnlockData.SAVE_PATH
+## progress), which unlockable weapons are switched off, and the player's settings (its own
+## versioned [settings] section, SettingsData: read even when the rest of the file is another
+## version; each value type-checked and clamped, defaults for anything missing or wrong). A ConfigFile at UnlockData.SAVE_PATH
 ## (user://; on the Web the browser's storage) with a version number; a missing, unreadable or
 ## other-version file gives the defaults, never a crash. Nothing else reads or writes user://. The
 ## autotest and the self-check never load the real file (the self-check's round trip uses its own
@@ -10,6 +12,7 @@ class_name SaveGame
 extends RefCounted
 
 const UD := preload("res://scripts/data/unlock_data.gd")
+const SET := preload("res://scripts/data/settings_data.gd")
 
 ## Path this save reads and writes (UnlockData.SAVE_PATH in play; a scratch path in the self-check).
 var path: String = UD.SAVE_PATH
@@ -19,6 +22,8 @@ var earned: Dictionary = {}
 var best: Dictionary = {}
 ## Unlockable weapon ids the player switched off in the Arsenal, as keys (value true); originals are never stored.
 var weapon_off: Dictionary = {}
+## The player's settings, SettingsData key -> value (always every key, defaults where unset).
+var settings: Dictionary = SET.DEFAULTS.duplicate()
 
 
 ## Reads the save at `p`; a missing, corrupt or other-version file gives an empty (default) save.
@@ -28,6 +33,7 @@ static func load_from(p: String = UD.SAVE_PATH) -> SaveGame:
 	var cf := ConfigFile.new()
 	if not FileAccess.file_exists(p) or cf.load(p) != OK:
 		return s
+	s.settings = read_settings(cf)
 	if int(cf.get_value("meta", "version", -1)) != UD.SAVE_VERSION:
 		return s
 	if cf.has_section("earned"):
@@ -56,7 +62,29 @@ func save() -> bool:
 		cf.set_value("best", k, int(best[k]))
 	for k: String in weapon_off:
 		cf.set_value("weapons_off", k, true)
+	cf.set_value("settings", "version", SET.VERSION)
+	for k: String in settings:
+		cf.set_value("settings", k, settings[k])
 	return cf.save(path) == OK
+
+
+## The settings in `cf`'s [settings] section: defaults if the section is missing or of another
+## version; a value of the wrong type is its default, a number out of range is clamped.
+static func read_settings(cf: ConfigFile) -> Dictionary:
+	var out: Dictionary = SET.DEFAULTS.duplicate()
+	if int(cf.get_value("settings", "version", -1)) != SET.VERSION:
+		return out
+	for k: String in SET.DEFAULTS:
+		if not cf.has_section_key("settings", k):
+			continue
+		var v: Variant = cf.get_value("settings", k)
+		if typeof(SET.DEFAULTS[k]) == TYPE_BOOL:
+			if typeof(v) == TYPE_BOOL:
+				out[k] = v
+		elif typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
+			var r: Array = SET.RANGES[k]
+			out[k] = clampf(float(v), float(r[0]), float(r[1]))
+	return out
 
 
 ## The ids a run started now must not offer (Unlocks.blocked_set over the lock rows).
@@ -91,7 +119,7 @@ func unlock_all() -> void:
 		earned[row["id"]] = true
 
 
-## Back to the defaults (the debug menu's "Reset save"); the caller saves.
+## Back to the defaults (the debug menu's "Reset save"; the settings are kept); the caller saves.
 func reset() -> void:
 	earned.clear()
 	best.clear()
