@@ -73,6 +73,8 @@ var player_yaw: float = 0.0
 var player_tree: AnimationTree = null
 ## The necromancer's idle (0) .. walk (1) blend.
 var player_loco: float = 0.0
+## The necromancer's locomotion (0) .. slide pose (1) blend.
+var player_slide: float = 0.0
 ## View time of the necromancer's latest cast animation, s.
 var cast_at: float = -1e9
 ## The necromancer model's own material copy (its emission is the hurt flash).
@@ -219,7 +221,7 @@ func finish() -> void:
 
 
 ## Draws the necromancer at p (its interpolated view position), facing its last motion: idle when
-## standing, walking at a rate from its ground speed, holding the walk's pose in the air or sliding.
+## standing, walking at a rate from its ground speed, holding the walk's pose in the air, its slide pose while sliding.
 ## `taken` is the sim's damage taken so far (HP): a rise flashes the model red (at most every
 ## HURT_REPEAT). `cast`: a spell fired since the last frame (the cast plays on his upper body).
 func put_player(m: NecroMotor, p: Vector3, taken: float, cast: bool = false) -> bool:
@@ -240,6 +242,8 @@ func put_player(m: NecroMotor, p: Vector3, taken: float, cast: bool = false) -> 
 	player_loco = move_toward(player_loco, 0.0 if standing else 1.0, dt / MD.ANIM_BLEND)
 	player_tree.set("parameters/loco/blend_amount", player_loco)
 	player_tree.set("parameters/walk_rate/scale", _rate(hs) if grounded else 0.0)  # mid-air or sliding: hold the pose
+	player_slide = move_toward(player_slide, 1.0 if m.on_ground and m.sliding else 0.0, dt / MD.ANIM_BLEND)
+	player_tree.set("parameters/slide_mix/blend_amount", player_slide)
 	if cast and view_t - cast_at >= MD.CAST_MIN_GAP:
 		cast_at = view_t
 		player_tree.set("parameters/seek/seek_request", 0.0)
@@ -634,7 +638,16 @@ func _tree(root: Node3D, upper: bool) -> AnimationTree:
 	bt.connect_node("loco", 0, String(MD.IDLE_ANIM))
 	bt.connect_node("loco", 1, "walk_rate")
 	bt.connect_node("seek", 0, String(MD.ATTACK_ANIM))
-	bt.connect_node("shot", 0, "loco")
+	if ap.has_animation(MD.SLIDE_ANIM):  # the necromancer: the slide pose blended over idle / walk
+		var slide := AnimationNodeAnimation.new()
+		slide.animation = MD.SLIDE_ANIM
+		bt.add_node(String(MD.SLIDE_ANIM), slide)
+		bt.add_node("slide_mix", AnimationNodeBlend2.new())
+		bt.connect_node("slide_mix", 0, "loco")
+		bt.connect_node("slide_mix", 1, String(MD.SLIDE_ANIM))
+		bt.connect_node("shot", 0, "slide_mix")
+	else:
+		bt.connect_node("shot", 0, "loco")
 	bt.connect_node("shot", 1, "seek")
 	bt.connect_node("output", 0, "shot")
 	var tree := AnimationTree.new()
@@ -654,8 +667,9 @@ func _instance(path: String) -> Node3D:
 	add_child(root)
 	var ap: AnimationPlayer = _anim(root)
 	ap.get_animation(MD.WALK_ANIM).loop_mode = Animation.LOOP_LINEAR  # imported as non-looping
-	if ap.has_animation(MD.IDLE_ANIM):
-		ap.get_animation(MD.IDLE_ANIM).loop_mode = Animation.LOOP_LINEAR
+	for looped: StringName in [MD.IDLE_ANIM, MD.SLIDE_ANIM]:
+		if ap.has_animation(looped):
+			ap.get_animation(looped).loop_mode = Animation.LOOP_LINEAR
 	ap.play(MD.WALK_ANIM)
 	if not stops.has(path):
 		var skel := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D

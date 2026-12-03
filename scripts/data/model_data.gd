@@ -95,6 +95,9 @@ const WALK_ANIM: StringName = &"walk"  # TUNING (not in GDD)
 const IDLE_ANIM: StringName = &"idle"  # TUNING (not in GDD)
 ## See WALK_ANIM.
 const ATTACK_ANIM: StringName = &"attack"  # TUNING (not in GDD)
+## The necromancer's looping slide pose (owner, Dec 3, 2026: "We'll need a slide as well"); a model
+## without this action (every other one) keeps its idle / walk blend alone.
+const SLIDE_ANIM: StringName = &"slide"  # TUNING (not in GDD)
 ## Walk-cycle frames baked for a crowd model, count (one MultiMesh, so one draw call, per frame).
 const BAKE_FRAMES: int = 12  # TUNING (not in GDD)
 ## Attack frames baked for a crowd model, count (sampled from its first to its last pose, ends included).
