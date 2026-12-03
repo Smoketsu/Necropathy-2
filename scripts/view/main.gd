@@ -2,7 +2,7 @@
 ## [--tomes=a,b] [--evolve-at=T] [--boss-at=T]` or `-- --selfcheck` it runs that headless and quits with its exit
 ## code. With `-- --bot` (or `?bot` on the Web) the bot plays in the 3D view, picking
 ## its own cards (`--boss-at=T`, `--weapons=` and `--tomes=` work here too, and `--gold=N` starts the view's
-## run with N gold, for testing). Otherwise it builds the 3D view of the run: the terrain mesh from
+## run with N gold, for testing; `--quit-at=S` quits after S real seconds with the audio stopped first). Otherwise it builds the 3D view of the run: the terrain mesh from
 ## Ground, the hashed clutter, the orbit camera with its speed effects (FOV,
 ## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites) and the
 ## rigged models (WorldModels),
@@ -12,7 +12,8 @@
 ## screen (Play, Arsenal, seed) instead; `-- --bot` / `?bot` and a Restart go straight into a run.
 ## It owns the save (SaveGame): a run's blocked set comes from it before the run starts, and new
 ## unlocks are earned, bannered and saved as their conditions come true (never in a cheated run)
-## physics tick. The view only reads the Sim and hands it one PlayerInput per tick
+## physics tick. It owns the sound (Sfx: made only in the view, never in the autotest or the
+## self-check). The view only reads the Sim and hands it one PlayerInput per tick
 ## or a card pick (GDD §13: simulation separate from view); the debug menu acts on it only
 ## through DebugCheats, between ticks.
 extends Node3D
@@ -105,6 +106,8 @@ var banner: UnlockBanner
 var earned_lines := PackedStringArray()
 ## True once this run's end was recorded in the save.
 var run_recorded: bool = false
+## The sound (music, effects, the movement loops); made in _ready outside the autotest and self-check.
+var sfx: Sfx
 
 
 func _ready() -> void:
@@ -138,6 +141,8 @@ func _ready() -> void:
 		return
 	InputSetup.ensure()
 	save = SaveGame.load_from()
+	sfx = Sfx.new()
+	add_child(sfx)
 	if restart_seed >= 0:
 		seed_value = restart_seed
 	start_weapons = weapons
@@ -150,6 +155,9 @@ func _ready() -> void:
 		_start_run(seed_value, want_bot)
 	else:
 		_show_title(seed_value)
+	for a: String in args:
+		if a.begins_with("--quit-at="):  # testing: quit after S real seconds, letting the audio stop first
+			get_tree().create_timer(float(a.get_slice("=", 1)), true, false, true).timeout.connect(sfx.quit_cleanly)
 	if args.has("--capture-mouse"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -198,6 +206,7 @@ func _show_title(seed_value: int) -> void:
 	theme.default_font_size = U.SIZE_BODY
 	root.theme = theme
 	title_layer.add_child(root)
+	sfx.set_music("title")
 	var title := TitleScreen.new()
 	title.default_seed = seed_value
 	title.play_pressed.connect(func(s: int) -> void: _start_run(s, false))
@@ -225,6 +234,7 @@ func _check_unlocks() -> void:
 		var line: String = "Unlocked: %s  (%s)" % [_target_name(row), row["name"]]
 		earned_lines.append(line)
 		banner.show_unlock(line)
+		sfx.play("unlock")
 	var over: bool = sim.state == Sim.State.DEAD or sim.state == Sim.State.CLEARED
 	if over:
 		save.record(c)
@@ -297,6 +307,8 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if sim == null:
+		if sfx != null:  # null in the autotest and the self-check (they quit from _ready)
+			sfx.update(null, Vector3.ZERO, [], false, false, delta)
 		return
 	var m: NecroMotor = sim.motor
 	var cam_right := Vector3(cos(yaw), 0.0, -sin(yaw))
@@ -314,6 +326,7 @@ func _process(delta: float) -> void:
 		player_flip = signf(side)
 	sprites.update(sim, delta, cam_right, player_flip)
 	marks.update(sim)
+	sfx.update(sim, view_pos, marks.list, debug.is_open or sim.state == Sim.State.CARDS, debug.is_open, delta)  # before fx drains the events
 	fx.update(sim, sprites, delta)
 	hud.update(sim)
 	cards.update(sim)
@@ -326,6 +339,7 @@ func _process(delta: float) -> void:
 
 ## A card was picked on the card screen: hand it to the sim, recapture the mouse if it was captured.
 func _on_card(i: int) -> void:
+	sfx.play_ui("card_pick")
 	sim.pick(i)
 	if sim.state == Sim.State.PLAYING and mouse_was_captured:
 		mouse_was_captured = false

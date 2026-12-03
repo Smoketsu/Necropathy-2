@@ -43,6 +43,47 @@ Restart (or R) starts a new run on the next seed, Title goes back to the title s
 near-unbeatable enemies. Sir Alaric arrives when the Boss Gate opens (`--boss-at=T` opens it at T s,
 also with `-- --bot` in the 3D view); killing him clears the depth. No menus beyond that.
 
+## Sound
+
+`Sfx` (`scripts/view/sfx.gd`, numbers and the whole event-to-sound table in `scripts/data/sound_data.gd`; GDD §15.0
+"Sound") lives only in the view: the autotest and the self-check never make it, and nothing under `scripts/sim/`
+changed (same-seed summaries identical).
+
+- **Buses** Master / Music / SFX, the two extra ones appended with `AudioServer.set_bus_count()` (never `add_bus()`:
+  on Godot 4.3's Web player it inserts the bus before Master and mutes everything, N1's lesson).
+- **One-shots** through a pool of 24 players; each sound has its own cooldown (ms), voice cap and priority, a random
+  take and a small random pitch (the view's own RNG, never the sim's); far sounds are quieter and culled past 60 m from
+  the necromancer. Fed by the sim's `FxEvents` (read before `WorldFx` drains them): casts (Shadow Bolt and others
+  `bolt_cast`, Bone Spear `spear_cast`), hits (per weapon: `bolt_hit`, `spear_hit`, `orb_hit`, else `enemy_hit`),
+  deaths, blasts (Shadow Blast, a Bone Hound's bite, Orb Shield / Eclipse bursts, the Shroud of the Step, holy
+  ground, banner pulses), Soul Chains links. Detected from the sim's plain data: a warrior's slash, an archer's
+  arrow, hops (a pitch ladder up the hop chain, GDD §12), hard landings, Grave Step, crystals and gold collected,
+  level-up, damage taken, Sir Alaric's arrival, a new charge lane or slam disc (telegraph), the Reckoning, death,
+  the clear. Main adds the unlock banner and the card pick; every Button and Slider gets hover / click / back
+  sounds by itself (`SceneTree.node_added`); the debug menu opens / closes with a panel sound.
+- **Movement loops**, generated at startup from filtered noise (fixed seed, no file): **wind** whose volume
+  (-34 → -6 dB) and pitch (×0.6 → ×1.8) follow horizontal speed from 6 to 30 m/s, +4 dB during a Grave Step; and a
+  **slide scrape** while sliding on the ground, rising with speed.
+- **Music**: the title plays N1's "Barrow Frost" quietly; a run plays N1's graveyard song "Where the Bells Rot"; it
+  crossfades (1.5 s) to N1's "The Crimson March" while Sir Alaric lives or the Reckoning runs; each loops from the end
+  of its intro and ducks 9 dB under the card screen and the debug menu.
+- **Web**: nothing plays before the first click or key (the browser's audio gesture); `?bot` with no click stays
+  silent without errors. `-- --sfx-log` prints, every 30 s and on exit, each sound's starts / drops and its most
+  voices at once against its cap; `--quit-at=S` quits after S real seconds, stopping the audio first (a playback
+  alive at quit is reported as a leak).
+
+**Audio files** (copied unchanged from Necropathy 1, `Vampire-Survivors-Clone-Lol/assets/audio/`, same owner): the
+sound effects in `assets/audio/sfx/` were built by N1's `tools/audio/build_sfx.py` from Kenney's packs (Impact Sounds,
+Sci-Fi Sounds, Interface Sounds, RPG Audio, Digital Audio, Foley Sounds, Music Jingles; https://kenney.nl, CC0 1.0):
+`abom_stomp` (+`_2`), `boss_arrive`, `boss_impact`, `boss_telegraph`, `bolt_cast` (+`_2`, `_3`), `bolt_hit` (+`_2`,
+`_3`), `card_select`, `chest_open`, `corpse_burst` (+`_2`), `death_nova`, `enemy_death` (+`_2`..`_4`), `enemy_hit`
+(+`_2`..`_4`), `frost_bolt` (+`_2`), `level_up`, `orb_block`, `orb_hit` (+`_2`, `_3`), `panel_close`, `panel_open`,
+`player_death`, `player_hurt` (+`_2`), `priest_ward`, `reckoning`, `rogue_dash` (+`_2`), `shadow_blast`, `siphon_hit`
+(+`_2`), `spear_cast` (+`_2`), `spear_hit` (+`_2`, `_3`), `ui_back`, `ui_confirm`, `ui_hover`, `ult_decree`,
+`warrior_bash` (+`_2`), `xp_pickup` (+`_2`, `_3`). The songs in `assets/audio/music/` (`graveyard.ogg`,
+`crimson_march.ogg`, `barrow_fields.ogg`) were composed by N1's `tools/audio/compose.py` and rendered with the
+GeneralUser GS soundfont (free licence, as in N1). Loop points from N1's `SongData.LOOPS`.
+
 ## Save, Arsenal and unlocks
 
 One small class, `SaveGame` (`scripts/meta/save_game.gd`), owns the save: a ConfigFile at
@@ -188,6 +229,8 @@ scripts/data/unlock_data.gd         the original weapons, the locks (achievement
 scripts/sim/unlocks.gd              the one "is this offered?" answer, the run's blocked set, the run counters the conditions read
 scripts/meta/save_game.gd           the save file's one owner: achievements, best counters, weapon switches
 scripts/view/title_screen.gd        Play, Arsenal, seed
+scripts/view/sfx.gd                 the sound: buses, pooled one-shots with caps, events and detected moments, wind / slide loops, music
+scripts/data/sound_data.gd          the sample table, event-to-sound maps, music tracks, loop numbers
 scripts/view/arsenal_menu.gd        the Arsenal: Weapons / Tomes / Relics, originals, switches, locked rows with progress
 scripts/view/unlock_banner.gd       the in-run "Unlocked: ..." line
 scripts/test/autotest.gd            full-depth headless run, summary lines, exit code
@@ -225,6 +268,7 @@ assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Co
                                     relic icons relic_leapers_skull (N1 pack_leap), relic_step_shroud (grave_step), relic_sled_ribs
                                     (sharpened_bones), relic_lodestone (powerup_magnet)
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
+assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and three of its songs (see Sound)
 ```
 
 ### The run (M1)
@@ -417,13 +461,15 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   `content_banner_bearer.png`, `content_card.png`. Known: the Banner Bearer's haste is an extra step toward the
   necromancer, not a speed change, so it stacks with slows; Radiant Inquisitors often die to a strong Shadow
   Bolt (20 m) before they come within their 16 m throw (a forced Shadow Bolt run on seed 1 saw 29 and no zone);
-  the orbs pass over enemies while the necromancer is near a hop's apex (they ride his height); no sounds.
+  the orbs pass over enemies while the necromancer is near a hop's apex (they ride his height).
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).
 - Running ignores slope steepness, so the steep backs of the ramps can be run straight up.
-- Menus are the title screen, the Arsenal, the results panel and the debug overlay (no settings, no audio). The
-  save holds only the unlock state. The title screen has a plain background (no 3D scene behind it). The corrupt-save
+- Menus are the title screen, the Arsenal, the results panel and the debug overlay (no settings yet). The save holds
+  only the unlock state. Sounds are not panned
+  (only quieter with distance); a sound's choice of sample is a first pick made without listening (every value is a
+  row in `sound_data.gd`). The title screen has a plain background (no 3D scene behind it). The corrupt-save
   self-check makes the engine print one expected ConfigFile parse ERROR (labelled in the output).
 - The clutter is built once for the whole 300 m map at startup (~8,000 quads); a bigger map would
   want it built per chunk around the player.
