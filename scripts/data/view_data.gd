@@ -137,3 +137,8 @@ const GOLD_SPRITE: String = "res://assets/sprites/pickups/gold.png"  # TUNING (n
 const PICKUP_SCALE: float = 1.6  # TUNING (not in GDD)
 ## Most map objects of one sprite drawn at once.
 const OBJECT_CAP: int = 256  # TUNING (not in GDD)
+
+## Most weapon bodies (Orb Shield's orbs, Weapon.bodies()) drawn per sprite, count.
+const BODY_CAP: int = 16  # TUNING (not in GDD), 7 orbs at most today
+## Height a weapon body's sprite is lowered by so its middle sits on the body, m (half an 18 px orb).
+const BODY_SPRITE_DROP: float = 0.32  # TUNING (not in GDD)

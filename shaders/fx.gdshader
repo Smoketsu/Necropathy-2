@@ -4,9 +4,11 @@
 // camera or lays it on the ground); its colour (alpha = strength, fade included) comes
 // from the instance colour, its shape from INSTANCE_CUSTOM:
 //   x  shape: 0 soft dot (flash, spark, puff), 1 ring (band at the rim), 2 crescent
-//      (a swept arc ahead, +y), 3 streak (a trail along +x, brightest at the head);
+//      (a swept arc ahead, +y), 3 streak (a trail along +x, brightest at the head),
+//      4 bolt (a jagged lightning line along x, end to end; its jags from z);
 //   y  age, 0..1 of the effect's life (the crescent's sweep);
 //   z  ring / crescent: band width as a share of the radius; crescent: z = inner edge;
+//      bolt: the jag seed (re-jagged once mid-life);
 //   w  crescent: half-angle of the arc, rad; else unused.
 // Reads no screen (no screen texture, no back buffer).
 shader_type spatial;
@@ -41,10 +43,19 @@ void fragment() {
 		float trail = behind < 0.0 ? 0.0 : exp(-behind * 1.6);
 		float edge = 0.55 + 0.45 * smoothstep(cd.z, 1.0, r);  // brightest at the blade's outer edge
 		a = band * trail * edge * step(abs(ang), half_arc);
-	} else {
+	} else if (cd.x < 3.5) {
 		float head = clamp(p.x * 0.5 + 0.5, 0.0, 1.0);  // 0 at the tail, 1 at the head
 		float across = 1.0 - smoothstep(0.0, 1.0, abs(p.y));
 		a = across * head * head * (1.0 - smoothstep(0.85, 1.0, p.x));
+	} else {
+		float s = cd.z + floor(cd.y * 2.0) * 13.0;  // a new jag pattern halfway through
+		float x = p.x;
+		float taper = 1.0 - x * x;  // pinned at both ends
+		float yc = taper * 0.6 * (0.5 * sin(x * 9.0 + s * 1.7) + 0.3 * sin(x * 23.0 + s * 4.1) + 0.2 * sin(x * 47.0 + s * 7.3));
+		float dy = abs(p.y - yc);
+		float core = 1.0 - smoothstep(0.06, 0.16, dy);
+		float glow = 0.45 * exp(-dy * 5.0);
+		a = (1.3 * core + glow) * (1.0 - smoothstep(0.94, 1.0, abs(x)));
 	}
 	ALBEDO = COLOR.rgb;
 	ALPHA = clamp(a * COLOR.a, 0.0, 1.0);

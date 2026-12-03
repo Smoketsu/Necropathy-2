@@ -33,6 +33,14 @@
 ##                         max_radius (m), width (ring band, m), damage (HP, once),
 ##                         jump_clear (feet this high above the ground pass over it, m), cooldown (s);
 ##   split     Dictionary  on death it bursts into `count` enemies of kind `kind`;
+## Optional keys read by their own behaviours:
+##   zone      Dictionary  HolyGroundKit (the Radiant Inquisitor): range (m, it throws within it),
+##                         interval (s between throws), windup (s the target disc fills),
+##                         aim_slow (share of walking speed kept while winding up, 0..1),
+##                         radius (m), life (s the ground burns), dps (HP/s to grounded feet in it),
+##                         jump_clear (feet this high above the ground are safe, m), cap (zones at once);
+##   aura      Dictionary  BannerKit (the Banner Bearer): radius (m), haste (extra share of walking
+##                         speed for every other enemy in it, 0+), pulse (s between its view rings);
 ##   elite     bool        an elite (GDD §7: a tougher variant, gold outline, always drops gold);
 ##   miniboss  bool        the depth's miniboss (the HUD shows its health bar);
 ##   boss      bool        a depth boss (spawned by the Boss Gate, never by the timeline).
@@ -113,5 +121,21 @@ const KINDS: Array[Dictionary] = [
 		"radius": 0.55, "centre": 1.1, "sprite": "res://assets/sprites/inquisitor.png",  # TUNING (not in GDD), N1's inquisitor sprite
 		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",
 		"shot": {"range": 30.0, "interval": 2.5, "windup": 0.6, "aim_slow": 0.7, "speed": 18.0, "life": 2.5, "damage": 8.0, "radius": 0.35, "count": 3, "spread": 0.18},  # TUNING (not in GDD)
+	},
+	{
+		"id": "radiant_inquisitor", "name": "Radiant Inquisitor",  # N1's Sanctum kind ("holy zones"), GDD §7 ranged
+		"hp": 45.0, "speed": 3.8, "contact_dps": 6.0, "xp": 4.0, "gold_chance": 0.10, "gold": 2,  # TUNING (not in GDD)
+		"radius": 0.5, "centre": 1.0, "sprite": "res://assets/sprites/radiant_inquisitor.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/holy_ground_kit.gd",
+		# Consecrated ground where the necromancer stood: hop over it, Grave Step through it or go around; a slide burns.
+		"zone": {"range": 16.0, "interval": 5.0, "windup": 1.1, "aim_slow": 0.3, "radius": 2.4, "life": 6.0, "dps": 14.0, "jump_clear": 0.5, "cap": 12},  # TUNING (not in GDD)
+	},
+	{
+		"id": "banner_bearer", "name": "Banner Bearer",  # N1's Crimson March kind, GDD §7 (a support kind)
+		"hp": 120.0, "speed": 3.6, "contact_dps": 8.0, "xp": 6.0, "gold_chance": 0.25, "gold": 3,  # TUNING (not in GDD)
+		"radius": 0.5, "centre": 1.1, "sprite": "res://assets/sprites/banner_bearer.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/banner_kit.gd",
+		# Every other enemy within 7 m closes 40% faster until the bearer dies: outrun the pack or cut the bearer down.
+		"aura": {"radius": 7.0, "haste": 0.4, "pulse": 2.0},  # TUNING (not in GDD)
 	},
 ]

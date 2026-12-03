@@ -16,6 +16,8 @@ const STREAMS: Array[Dictionary] = [
 	{"kind": "templar", "from": 300.0, "to": 600.0, "rate": Vector2(0.05, 0.2)},  # TUNING (not in GDD)
 	{"kind": "elite_footman", "from": 210.0, "to": 600.0, "rate": Vector2(0.015, 0.03)},  # TUNING (not in GDD), an elite every ~65 s at first, ~33 s at the end
 	{"kind": "elite_purifier", "from": 330.0, "to": 600.0, "rate": Vector2(0.015, 0.03)},  # TUNING (not in GDD)
+	{"kind": "radiant_inquisitor", "from": 150.0, "to": 600.0, "rate": Vector2(0.05, 0.22)},  # TUNING (not in GDD), added Dec 3, 2026 (on top of the rest): one every ~20 s at first, ~5 s at the end
+	{"kind": "banner_bearer", "from": 270.0, "to": 600.0, "rate": Vector2(0.025, 0.07)},  # TUNING (not in GDD), added Dec 3, 2026: one every ~40 s at first, ~14 s at the end
 ]
 
 ## One-off packs. Each row spawns `count` of `kind` at once when elapsed reaches `at`, s.
@@ -25,6 +27,8 @@ const WAVES: Array[Dictionary] = [
 	{"kind": "footman", "at": 330.0, "count": 30},  # TUNING (not in GDD)
 	{"kind": "purifier", "at": 450.0, "count": 40},  # TUNING (not in GDD)
 	{"kind": "footman", "at": 540.0, "count": 50},  # TUNING (not in GDD)
+	{"kind": "banner_bearer", "at": 330.0, "count": 2},  # TUNING (not in GDD), added Dec 3, 2026: banners drive the 5:30 footman wave
+	{"kind": "banner_bearer", "at": 540.0, "count": 3},  # TUNING (not in GDD), added Dec 3, 2026: and the 9:00 one
 	{"kind": "cathedral_guardian", "at": 240.0, "count": 1},  # GDD §7: the miniboss roams from 4:00 elapsed
 ]
 

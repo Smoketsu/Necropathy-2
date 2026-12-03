@@ -51,6 +51,13 @@ const WEAPON_COLORS: Dictionary = {
 	"skeleton_archer": [Color(0.6, 1.0, 0.9, 0.7), Color(0.65, 0.5, 1.0, 0.9)],  # TUNING (not in GDD); Gravebow violet
 	"skeleton_warrior": [Color(0.35, 1.0, 0.85, 0.8), Color(0.7, 0.85, 1.0, 1.0)],  # GDD §11 soul-teal, value TUNING; Death Knight pale blue
 	"bone_hounds": [Color(0.35, 1.0, 0.85, 0.6), Color(1.0, 0.5, 0.15, 0.9)],  # TUNING (not in GDD); Hellhound fire
+	"orb_shield": [Color(0.75, 0.45, 1.0, 0.85), Color(0.4, 1.0, 0.8, 1.0)],  # TUNING (not in GDD); Eclipse Ward the eclipse orb's teal rim
+	"soul_chains": [Color(0.75, 0.6, 1.0, 1.0), Color(0.4, 1.0, 0.55, 1.0)],  # TUNING (not in GDD); Chains of the Damned grave green
+	"holy_ground": [Color(1.0, 0.78, 0.3, 0.9), Color(1.0, 0.78, 0.3, 0.9)],  # GDD §10 gold (the Covenant's holy light): a Radiant Inquisitor's ground igniting
+	"banner_bearer": [Color(1.0, 0.35, 0.2, 0.5), Color(1.0, 0.35, 0.2, 0.5)],  # GDD §10 crimson = danger: a Banner Bearer's pulse
+	"relic_step_shroud": [Color(0.6, 0.4, 1.0, 0.8), Color(0.6, 0.4, 1.0, 0.8)],  # TUNING (not in GDD)
+	"relic_leapers_skull": [Color(0.72, 0.4, 1.0, 0.9), Color(0.72, 0.4, 1.0, 0.9)],  # TUNING (not in GDD), Shadow Bolt's violet
+	"relic_sled_ribs": [Color(1.0, 0.95, 0.82, 0.8), Color(1.0, 0.95, 0.82, 0.8)],  # TUNING (not in GDD), bone
 }
 ## Effect colour of a source not in WEAPON_COLORS (relics, the Banner nova, ...).
 const DEFAULT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.6)  # TUNING (not in GDD)
@@ -184,6 +191,23 @@ const HOSTILE_HIT_SIZE_END: float = 0.9  # TUNING (not in GDD)
 ## Seconds a hostile burst lasts.
 const HOSTILE_HIT_TIME: float = 0.2  # TUNING (not in GDD)
 
+# --- Soul Chains lightning (FxEvents ARC) and Orb Shield orbs (WorldSprites.body_at) ------
+
+## Seconds one lightning link stays on screen (it re-jags once halfway).
+const ARC_TIME: float = 0.18  # TUNING (not in GDD), one clear flash like the warriors' slash
+## Half-width of a lightning link's quad, m (the jags swing up to 0.6 of it; the bright core ~0.05 m).
+const ARC_WIDTH: float = 0.45  # TUNING (not in GDD)
+## Radius of the glow on an orb, m (the orb sprite is ~0.65 m across).
+const ORB_GLOW_SIZE: float = 0.5  # TUNING (not in GDD)
+## Strength of the orb glow against the weapon colour's alpha, ×.
+const ORB_GLOW_ALPHA: float = 0.55  # TUNING (not in GDD)
+## Length of the streak trailing an orb along its orbit, m.
+const ORB_TRAIL_LENGTH: float = 1.1  # TUNING (not in GDD)
+## Half-width of the orb trail, m.
+const ORB_TRAIL_WIDTH: float = 0.16  # TUNING (not in GDD)
+## Strength of the orb trail against the weapon colour's alpha, ×.
+const ORB_TRAIL_ALPHA: float = 0.7  # TUNING (not in GDD)
+
 # --- Caps (view cost) -------------------------------------------------------------------
 
 ## Most slash arcs drawn at once (one per warrior ghost at most), count.
@@ -194,5 +218,7 @@ const POOL_CAP: int = 320  # TUNING (not in GDD)
 const TRAIL_CAP: int = 300  # TUNING (not in GDD), GDD §13 shot pool
 ## Most enemy-bolt trails drawn at once, count (= HostileData.SHOT_POOL: one per bolt).
 const HOSTILE_TRAIL_CAP: int = 200  # TUNING (not in GDD), = HostileData.SHOT_POOL
+## Most orb glows and trails drawn at once (two per weapon body), count.
+const BODY_FX_CAP: int = 32  # TUNING (not in GDD), = 2 × ViewData.BODY_CAP
 ## Most events the sim records before the view drains them (newest dropped beyond it).
 const EVENT_CAP: int = 512  # TUNING (not in GDD)

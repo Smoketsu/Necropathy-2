@@ -104,6 +104,10 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	print("stats: %s" % (" ".join(sl) if not sl.is_empty() else "base"))
 	print("host: ghosts=%d attacks=%d ring_radius=%.2f m" % [sim.host.size(), sim.host.attacks, sim.host.radius])
 	print("shots: fired=%d" % sim.shots.fired)
+	var orbs := sim.arsenal.weapon("orb_shield") as OrbShieldSpell
+	print("orb_shield: %s" % ("not held" if orbs == null else "caught_bolts=%d" % orbs.caught))
+	var chains := sim.arsenal.weapon("soul_chains") as SoulChainsSpell
+	print("soul_chains: %s" % ("not held" if chains == null else "casts=%d links=%d avg_chain=%.2f" % [chains.casts, chains.links, float(chains.links) / float(maxi(1, chains.casts))]))
 	print("pickups: crystals=%d xp=%.1f gold=%d gold_held=%d lying=%d" % [sim.crystals, sim.xp_total, sim.gold_picked, sim.gold, sim.pickups.count])
 	var kl := PackedStringArray()
 	var spawned: int = 0
@@ -158,7 +162,11 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 	for i in RD.ROWS.size():
 		if sim.relics.counts[i] > 0:
 			rl.append("%s x%d" % [RD.ROWS[i]["id"], sim.relics.counts[i]])
-	print("relics: total=%d banner_novas=%d banner_dmg=%.0f healed=%.1f held: %s" % [sim.relics.total, sim.relics.novas, float(sim.damage_by.get("relic_black_banner", 0.0)), sim.relics.healed, ", ".join(rl) if not rl.is_empty() else "none"])
+	var r: Relics = sim.relics
+	print("relics: total=%d banner_novas=%d banner_dmg=%.0f healed=%.1f skull_volleys=%d skull_dmg=%.0f step_bursts=%d step_dmg=%.0f sled_cuts=%d sled_dmg=%.0f held: %s" % [
+		r.total, r.novas, float(sim.damage_by.get("relic_black_banner", 0.0)), r.healed,
+		r.volleys, float(sim.damage_by.get("relic_leapers_skull", 0.0)), r.step_bursts, float(sim.damage_by.get("relic_step_shroud", 0.0)),
+		r.sled_cuts, float(sim.damage_by.get("relic_sled_ribs", 0.0)), ", ".join(rl) if not rl.is_empty() else "none"])
 
 
 ## The boss, elite / miniboss, hostile shot and Reckoning summary lines.
@@ -192,6 +200,15 @@ static func _enemy_lines(sim: Sim) -> void:
 		if kit != null and kit.volleys + kit.charges + kit.slams > 0:
 			att.append("%s v%d c%d s%d dmg=%.0f" % [E.KINDS[kit.kind]["id"], kit.volleys, kit.charges, kit.slams, kit.dealt])
 	print("hostile_shots: fired=%d hits=%d damage=%.1f dropped=%d | attacks: %s" % [sim.hostile_shots.fired, sim.hostile_shots.hits, sim.hostile_shots.dealt, sim.hostile_shots.dropped, ", ".join(att) if not att.is_empty() else "none"])
+	var zl := "none"
+	var bl := "none"
+	for b: EnemyBehavior in sim.spawner.behaviours:
+		if b is HolyGroundKit:
+			zl = "zones=%d dmg=%.1f burning_end=%d" % [(b as HolyGroundKit).zones, (b as HolyGroundKit).dealt, (b as HolyGroundKit).zone_x.size()]
+		elif b is BannerKit:
+			bl = "hurried_enemy_s=%.0f peak=%d" % [float((b as BannerKit).hurried_ticks) * MovementData.TICK, (b as BannerKit).hurried_peak]
+	print("holy_ground: %s" % zl)
+	print("banners: %s" % bl)
 	if sim.reckoning.active:
 		print("reckoning: started_at=%.1f s lasted=%.1f s spawned=%d mult_end=%.1f" % [sim.reckoning.started_at, sim.reckoning.lasted(sim), sim.reckoning.spawned, sim.reckoning.mult])
 	else:

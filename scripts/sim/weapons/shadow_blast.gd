@@ -14,14 +14,8 @@ const RING_SHARDS: int = 14  # TUNING (not in GDD), look only
 ## Seconds the visible ring takes to reach the blast radius.
 const RING_TIME: float = 0.25  # TUNING (not in GDD), look only
 
-## Enemy slots slowed by this spell right now.
-var slow_i: PackedInt32Array = PackedInt32Array()
-## Each slowed slot's EnemySwarm.gen when it was slowed (a changed gen = it died or was reused).
-var slow_gen: PackedInt32Array = PackedInt32Array()
-## Seconds of slow left for each slowed slot.
-var slow_left: PackedFloat32Array = PackedFloat32Array()
-## Factor each slowed slot's walk speed was multiplied by, 0..1 (divided back out on expiry).
-var slow_factor: PackedFloat32Array = PackedFloat32Array()
+## The slows this spell has put on enemies (SlowList: they never stack, they expire).
+var slows: SlowList = SlowList.new()
 ## Seconds until the pending second detonation (< 0 = none pending).
 var second_left: float = -1.0
 ## Centre of the pending second detonation, m.
@@ -31,7 +25,7 @@ var hits: PackedInt32Array = PackedInt32Array()
 
 
 func step(sim: Sim, dt: float) -> void:
-	_step_slows(sim, dt)
+	slows.step(sim, dt)
 	if second_left >= 0.0:
 		second_left -= dt
 		if second_left < 0.0:
@@ -86,31 +80,4 @@ func _detonate(sim: Sim, c: Vector3, dmg: float, first_blast: bool) -> void:
 
 ## Slows slot i (or refreshes its slow; slows never stack).
 func _slow(sim: Sim, i: int) -> void:
-	var t: float = float(stats["slow_time"]) * sim.stats.value(S.Stat.DURATION)
-	var n: int = slow_i.find(i)
-	if n >= 0 and slow_gen[n] == sim.swarm.gen[i]:
-		slow_left[n] = t
-		return
-	var f: float = clampf(1.0 - float(stats["slow"]), 0.0, 1.0)
-	sim.swarm.speed[i] *= f
-	slow_i.append(i)
-	slow_gen.append(sim.swarm.gen[i])
-	slow_left.append(t)
-	slow_factor.append(f)
-
-
-## Counts the slows down; an expired slow on a living, same-gen slot gives its speed back.
-func _step_slows(sim: Sim, dt: float) -> void:
-	var n: int = slow_i.size() - 1
-	while n >= 0:
-		slow_left[n] -= dt
-		var i: int = slow_i[n]
-		var gone: bool = sim.swarm.alive[i] == 0 or sim.swarm.gen[i] != slow_gen[n]
-		if gone or slow_left[n] <= 0.0:
-			if not gone and slow_factor[n] > 0.0:
-				sim.swarm.speed[i] /= slow_factor[n]
-			slow_i.remove_at(n)
-			slow_gen.remove_at(n)
-			slow_left.remove_at(n)
-			slow_factor.remove_at(n)
-		n -= 1
+	slows.slow(sim, i, float(stats["slow"]), float(stats["slow_time"]) * sim.stats.value(S.Stat.DURATION))

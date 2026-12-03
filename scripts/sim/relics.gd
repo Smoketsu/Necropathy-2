@@ -1,7 +1,9 @@
 ## Relics: the relics a run holds (GDD §6), stacking without limit. grant() adds one
 ## copy: a stat relic's lines go straight into RunStats (the one stat path), once per
 ## copy; a triggered relic is run by step() once a tick with its copy count as its
-## strength, only through the single paths (Sim.heal(), Sim.damage_area(), RunStats.add()).
+## strength, only through the single paths (Sim.heal(), Sim.damage_area() / damage_enemy(),
+## RunStats.add(), Shots.fire() for the Leaper's Skull's bolts). The movement relics read the
+## motor's own counters and flags (hops_total, steps_used, sliding) and never change the motor.
 ## roll() draws a relic with the run's seeded RNG (RELIC_RARITY_ODDS, Luck raising the
 ## rarer ones, then uniform among that rarity in row order). Coffins call grant_random();
 ## a boss or any later source can call grant() / grant_random() the same way.
@@ -11,6 +13,7 @@ extends RefCounted
 const RD := preload("res://scripts/data/relic_data.gd")
 const R := preload("res://scripts/data/run_data.gd")
 const S := preload("res://scripts/data/stat_data.gd")
+const C := preload("res://scripts/data/combat_data.gd")
 
 ## Copies held per relic, indexed like RelicData.ROWS (0 = none).
 var counts: PackedInt32Array = PackedInt32Array()
@@ -28,10 +31,34 @@ var banner_left: float = 0.0
 var novas: int = 0
 ## Lich's Phylactery: HP healed this run (only HP actually restored counts), HP.
 var healed: float = 0.0
+## Leaper's Skull: the motor's hops_total last tick (a rise is a new chained hop).
+var hops_seen: int = 0
+## Leaper's Skull: volleys fired this run.
+var volleys: int = 0
+## Shroud of the Step: the motor's steps_used last tick (a rise is a new Grave Step).
+var steps_seen: int = 0
+## Shroud of the Step: where the necromancer's body centre was at the end of last tick, m (a dash begins there).
+var last_centre: Vector3 = Vector3.ZERO
+## Shroud of the Step: bursts left this run.
+var step_bursts: int = 0
+## Sled of Ribs: sim time at which each enemy slot may be cut again, s (index = swarm slot).
+var sled_next: PackedFloat32Array = PackedFloat32Array()
+## Sled of Ribs: each slot's EnemySwarm.gen when sled_next was set (a changed gen = a new enemy).
+var sled_gen: PackedInt32Array = PackedInt32Array()
+## Sled of Ribs: cuts this run.
+var sled_cuts: int = 0
+## Gravedigger's Lodestone: Pickup Radius multiplier currently applied through RunStats, × (1 = none).
+var lodestone_applied: float = 1.0
+## Leaper's Skull: scratch list of enemies a volley already aims at.
+var aimed: PackedInt32Array = PackedInt32Array()
+## Sled of Ribs: scratch list of enemy slots near the necromancer.
+var near: PackedInt32Array = PackedInt32Array()
 
 
 func _init() -> void:
 	counts.resize(RD.ROWS.size())
+	sled_next.resize(C.ALIVE_CAP)
+	sled_gen.resize(C.ALIVE_CAP)
 
 
 ## Row index of relic `id` (-1 if there is none).
@@ -117,3 +144,63 @@ func step(sim: Sim, dt: float) -> void:
 			var c: Vector3 = sim.motor.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0)
 			sim.damage_area(c, RD.BANNER_RADIUS * sim.stats.value(S.Stat.AREA),
 				RD.BANNER_DAMAGE * float(banner) * sim.stats.value(S.Stat.DAMAGE), "relic_black_banner")
+	var m: NecroMotor = sim.motor
+	var centre: Vector3 = m.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0)
+	var skull: int = count("leapers_skull")
+	if skull > 0:
+		for h in range(hops_seen + 1, m.hops_total + 1):
+			if h % RD.LEAPER_HOPS == 0:
+				_volley(sim, centre, RD.LEAPER_BOLTS * skull)
+	hops_seen = m.hops_total
+	var shroud: int = count("step_shroud")
+	if shroud > 0 and m.steps_used > steps_seen:
+		step_bursts += 1
+		var br: float = RD.STEP_BURST_RADIUS * sim.stats.value(S.Stat.AREA)
+		if sim.fx != null:
+			sim.fx.add(FxEvents.Kind.BLAST, last_centre, br, "relic_step_shroud")
+		sim.damage_area(last_centre, br, RD.STEP_BURST_DAMAGE * float(shroud) * sim.stats.value(S.Stat.DAMAGE), "relic_step_shroud")
+	steps_seen = m.steps_used
+	last_centre = centre
+	var sled: int = count("sled_ribs")
+	if sled > 0 and m.sliding and spd >= RD.SLED_MIN_SPEED:
+		_sled(sim, centre, RD.SLED_DAMAGE * float(sled) * sim.stats.value(S.Stat.DAMAGE))
+	var stone: int = count("lodestone")
+	var want_mult: float = 1.0 + (RD.LODESTONE_MULT - 1.0) * float(stone) if m.sliding else 1.0
+	if want_mult != lodestone_applied:
+		sim.stats.add(S.Stat.PICKUP_RADIUS, 0.0, 0.0, want_mult / lodestone_applied)
+		lodestone_applied = want_mult
+
+
+## Leaper's Skull: `n` homing soul bolts from c, each at a different one of the nearest enemies.
+func _volley(sim: Sim, c: Vector3, n: int) -> void:
+	var sw: EnemySwarm = sim.swarm
+	var first: int = sw.nearest(c, RD.LEAPER_RANGE)
+	if first < 0:
+		return
+	volleys += 1
+	aimed.clear()
+	var spr: int = sim.shots.sprite_id(RD.LEAPER_SPRITE)
+	var dmg: float = RD.LEAPER_DAMAGE * sim.stats.value(S.Stat.DAMAGE)
+	for k in n:
+		var e: int = first if k == 0 else sw.nearest(c, RD.LEAPER_RANGE, aimed)
+		if e < 0:
+			e = first
+		aimed.append(e)
+		sim.shots.fire("relic_leapers_skull", spr, c, sw.centre(e) - c, RD.LEAPER_SPEED, RD.LEAPER_LIFE,
+				dmg, RD.LEAPER_HIT_RADIUS, e, sw.gen[e], RD.LEAPER_TURN)
+
+
+## Sled of Ribs: cuts every enemy within reach of the sliding necromancer's body centre c (each at most every SLED_REHIT s).
+func _sled(sim: Sim, c: Vector3, dmg: float) -> void:
+	var sw: EnemySwarm = sim.swarm
+	var r: float = RD.SLED_RADIUS * sim.stats.value(S.Stat.AREA)
+	sw.grid.query(c.x, c.z, r + sw.max_radius, near)
+	for i: int in near.duplicate():  # damage_enemy() may reuse the grid's scratch list
+		if sw.alive[i] == 0 or sw.centre(i).distance_squared_to(c) > r * r:
+			continue
+		if sled_gen[i] == sw.gen[i] and sim.t < sled_next[i]:
+			continue
+		sled_gen[i] = sw.gen[i]
+		sled_next[i] = sim.t + RD.SLED_REHIT
+		sled_cuts += 1
+		sim.damage_enemy(i, dmg, "relic_sled_ribs")

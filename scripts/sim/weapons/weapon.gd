@@ -61,6 +61,13 @@ func evolve(evo: Dictionary) -> void:
 	evolved = true
 
 
+## Appends where this weapon's visible bodies are, as offsets from the necromancer's feet, m
+## (override; the view draws the row's sprite at each, around the necromancer's drawn position,
+## so an orbit keeps up with him between ticks). Default: none (shots and ghosts are drawn elsewhere).
+func bodies(_sim: Sim, _out: PackedVector3Array) -> void:
+	pass
+
+
 ## Advances the weapon one tick (override).
 func step(_sim: Sim, _dt: float) -> void:
 	pass

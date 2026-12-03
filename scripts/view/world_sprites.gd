@@ -1,6 +1,6 @@
 ## WorldSprites: draws everything in the Sim that is a billboard (GDD §11, §13): the
-## necromancer, every enemy kind, the ghosts of every summon class, every shot
-## sprite, the enemies' bolts, soul crystals, gold and map objects. One MultiMesh per sprite (made the
+## necromancer, every enemy kind, the ghosts of every summon class, the bodies a weapon
+## shows around the necromancer (Orb Shield's orbs), every shot sprite, the enemies' bolts, soul crystals, gold and map objects. One MultiMesh per sprite (made the
 ## first time that sprite is needed), filled from the front each frame and cut with
 ## visible_instance_count, so a new kind, class, shot or object needs no change
 ## here: it only names its sprite in its data. The ghost ring is drawn around a
@@ -34,6 +34,13 @@ var ghost_shader: Shader
 var models: WorldModels = null
 ## Where each ghost was drawn this frame (feet, m; index = ghost): WorldFx puts the slash arcs there.
 var ghost_at: PackedVector3Array = PackedVector3Array()
+## Where each weapon body (Weapon.bodies(): Orb Shield's orbs) was drawn this frame (its centre, m):
+## WorldFx puts their glow and trails there.
+var body_at: PackedVector3Array = PackedVector3Array()
+## Weapon id of each body in body_at.
+var body_src: PackedStringArray = PackedStringArray()
+## Scratch list of one weapon's body offsets.
+var body_off: PackedVector3Array = PackedVector3Array()
 
 
 func _init() -> void:
@@ -98,6 +105,18 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length(), w.evolved, twist):
 			continue
 		_put("g:" + String(w.row["sprite"]), w.row["sprite"], ghost_shader, H.ARMY_CAP, 1.0, p, flip)
+
+	# Weapon bodies (Orb Shield's orbs): offsets from the necromancer, around where he is drawn.
+	body_at.clear()
+	body_src.clear()
+	for w: Weapon in sim.arsenal.weapons:
+		body_off.clear()
+		w.bodies(sim, body_off)
+		for off: Vector3 in body_off:
+			var bp: Vector3 = player_pos + off
+			body_at.append(bp)
+			body_src.append(w.id)
+			_put("b:" + String(w.row["sprite"]), w.row["sprite"], sprite_shader, V.BODY_CAP, 1.0, bp - Vector3(0.0, V.BODY_SPRITE_DROP, 0.0), 1.0)
 
 	# Enemies by kind.
 	var sw: EnemySwarm = sim.swarm

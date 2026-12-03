@@ -19,6 +19,19 @@
 ##  12. The Bone Hounds' bite (BoneHounds.bite_targets): enemies whose bodies reach into the
 ##      bite radius around the landing point are bitten, ones beyond it are not; the pounce
 ##      path (BoneHounds.pounce_pos) leaves the post, lands on the point and comes back.
+##  13. Orb Shield (OrbShieldSpell.orb_pos / touches): orbs sit evenly on the ring; an orb hits a
+##      body it reaches on the ground plane within the height limit, and not one beyond either.
+##  14. Soul Chains (SoulChainsSpell.chain_targets): the chain starts at the nearest enemy in range,
+##      leaps to the nearest unstruck one within the leap, stops at the count or a gap, and is
+##      empty when nothing is in range.
+##  15. The Radiant Inquisitor's holy ground (HolyGroundKit.burns): feet on the ground inside it
+##      burn; feet in the air over it, or outside it, do not.
+##  16. The Banner Bearer's haste (BannerKit.haste_step): the extra step goes toward the
+##      necromancer by its length and never inside the stopping distance.
+##  17. The movement relics (Relics.step): Leaper's Skull fires its volley on the 5th chained hop
+##      (not the 4th); Shroud of the Step bursts once per Grave Step; Sled of Ribs cuts only while
+##      sliding fast and not the same enemy twice within its re-hit time; the Lodestone's Pickup
+##      Radius multiplier is on while sliding and fully off after.
 class_name SelfCheck
 extends RefCounted
 
@@ -43,6 +56,11 @@ static func run() -> int:
 	_slash_cone()
 	_archer_pick()
 	_hound_bite()
+	_orb_shield()
+	_soul_chains()
+	_holy_ground()
+	_banner_haste()
+	_movement_relics()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -356,3 +374,88 @@ static func _hound_bite() -> void:
 			and BoneHounds.pounce_pos(post, at, 1.0, 0.9).is_equal_approx(post) \
 			and BoneHounds.pounce_pos(post, at, 0.25, 0.9).y > lerpf(post.y, at.y, 0.5) + 0.8
 	_check(bite_ok and path_ok, "hound bite hits the bodies reaching the landing (%s) and not beyond; pounce path out, land, back %s" % [str(got), path_ok])
+
+
+static func _orb_shield() -> void:
+	var c := Vector3(0.0, 0.9, 0.0)
+	var o0: Vector3 = OrbShieldSpell.orb_pos(c, 2.0, 0.0, 0, 4)
+	var o1: Vector3 = OrbShieldSpell.orb_pos(c, 2.0, 0.0, 1, 4)
+	var ring_ok: bool = o0.is_equal_approx(Vector3(2.0, 0.9, 0.0)) and o1.is_equal_approx(Vector3(0.0, 0.9, 2.0))
+	var t := func(p: Vector3) -> bool: return OrbShieldSpell.touches(o0, p, 0.45, 0.55, 1.6)
+	var hit: bool = t.call(Vector3(2.9, 0.9, 0.0))  # 0.9 m off: within 0.55 + 0.45
+	var hit_low: bool = t.call(Vector3(2.0, -0.5, 0.3))  # 1.4 m below: inside the height limit
+	var miss_far: bool = t.call(Vector3(3.1, 0.9, 0.0))
+	var miss_high: bool = t.call(Vector3(2.0, 2.7, 0.0))  # 1.8 m above
+	_check(ring_ok and hit and hit_low and not miss_far and not miss_high,
+			"orb shield ring %s, hits a body in reach (%s, low %s), misses beyond (%s) and far above (%s)" % [ring_ok, hit, hit_low, miss_far, miss_high])
+
+
+static func _soul_chains() -> void:
+	var sw: EnemySwarm = _swarm([Vector2(3.0, 0.0), Vector2(6.0, 0.0), Vector2(9.5, 0.0), Vector2(20.0, 0.0), Vector2(-5.0, 0.0)])
+	var from := Vector3(0.0, 0.9, 0.0)
+	var out := PackedInt32Array()
+	SoulChainsSpell.chain_targets(sw, from, 14.0, 4.0, 10, out)
+	var xs: Array[float] = []
+	for i: int in out:
+		xs.append(sw.xs[i])
+	var gap_ok: bool = xs == [3.0, 6.0, 9.5]  # 9.5 -> 20 is too far; -5 is 8 m from the nearest struck one
+	SoulChainsSpell.chain_targets(sw, from, 14.0, 4.0, 2, out)
+	var count_ok: bool = out.size() == 2
+	SoulChainsSpell.chain_targets(sw, from, 2.0, 4.0, 10, out)
+	var none_ok: bool = out.is_empty()
+	_check(gap_ok and count_ok and none_ok, "soul chains leap nearest-first and stop at a gap (%s), at the count (%s), none out of range (%s)" % [str(xs), count_ok, none_ok])
+
+
+static func _holy_ground() -> void:
+	var b := func(p: Vector3) -> bool: return HolyGroundKit.burns(p, 0.0, 1.0, 1.0, 2.8, 0.5)
+	var inside: bool = b.call(Vector3(2.5, 0.0, 1.0))
+	var sliding: bool = b.call(Vector3(1.0, 0.1, 3.0))
+	var air: bool = b.call(Vector3(1.0, 1.2, 1.0))
+	var out: bool = b.call(Vector3(4.0, 0.0, 1.0))
+	_check(inside and sliding and not air and not out, "holy ground burns grounded feet inside (%s, edge %s), not a hop over it (%s) or outside (%s)" % [inside, sliding, air, out])
+
+
+static func _banner_haste() -> void:
+	var a: Vector2 = BannerKit.haste_step(Vector2(10.0, 0.0), Vector2.ZERO, 0.5, 0.6)
+	var b: Vector2 = BannerKit.haste_step(Vector2(0.9, 0.0), Vector2.ZERO, 0.5, 0.6)
+	var c: Vector2 = BannerKit.haste_step(Vector2(0.5, 0.0), Vector2.ZERO, 0.5, 0.6)
+	_check(a.is_equal_approx(Vector2(9.5, 0.0)) and b.is_equal_approx(Vector2(0.6, 0.0)) and c.is_equal_approx(Vector2(0.5, 0.0)),
+			"banner haste steps toward the necromancer (%s), stops at the stopping distance (%s), never pulls inside it (%s)" % [a, b, c])
+
+
+static func _movement_relics() -> void:
+	var RD := preload("res://scripts/data/relic_data.gd")
+	var S := preload("res://scripts/data/stat_data.gd")
+	var sim := Sim.new(1)
+	var p: Vector3 = sim.motor.pos
+	var k: int = sim.spawner.kind_index("footman")
+	sim.spawner.spawn_at(sim, k, Vector2(p.x + 0.8, p.z), 100.0)
+	sim.swarm.grid.build(sim.swarm.xs, sim.swarm.zs, sim.swarm.alive)
+	for id: String in ["leapers_skull", "step_shroud", "sled_ribs", "lodestone"]:
+		sim.relics.grant(sim, Relics.index_of(id))
+	var dt: float = MovementData.TICK
+	var fired0: int = sim.shots.fired
+	sim.motor.hops_total = 4
+	sim.relics.step(sim, dt)
+	var no_volley: bool = sim.shots.fired == fired0
+	sim.motor.hops_total = 5
+	sim.relics.step(sim, dt)
+	var volley: bool = sim.shots.fired == fired0 + RD.LEAPER_BOLTS and sim.relics.volleys == 1
+	sim.motor.steps_used = 1
+	sim.relics.step(sim, dt)
+	sim.relics.step(sim, dt)
+	var burst: bool = sim.relics.step_bursts == 1
+	var base_pick: float = sim.stats.value(S.Stat.PICKUP_RADIUS)
+	sim.motor.vel = Vector3(15.0, 0.0, 0.0)
+	sim.relics.step(sim, dt)  # fast, not sliding: no cut
+	var no_cut: bool = sim.relics.sled_cuts == 0
+	sim.motor.sliding = true
+	sim.relics.step(sim, dt)
+	sim.relics.step(sim, dt)  # same enemy within SLED_REHIT: one cut
+	var cut: bool = sim.relics.sled_cuts == 1
+	var magnet: bool = is_equal_approx(sim.stats.value(S.Stat.PICKUP_RADIUS), base_pick * RD.LODESTONE_MULT)
+	sim.motor.sliding = false
+	sim.relics.step(sim, dt)
+	var magnet_off: bool = is_equal_approx(sim.stats.value(S.Stat.PICKUP_RADIUS), base_pick)
+	_check(no_volley and volley and burst and no_cut and cut and magnet and magnet_off,
+			"movement relics: skull volley on the 5th hop (4th %s, 5th %s), one step burst %s, sled cuts only sliding (%s, %s), lodestone on %s / off %s" % [no_volley, volley, burst, no_cut, cut, magnet, magnet_off])

@@ -42,3 +42,17 @@ const AIM_WIDTH: float = 0.06  # TUNING (not in GDD)
 const MARK_LIFT: float = 0.08  # TUNING (not in GDD)
 ## Segments in a drawn ring or disc.
 const MARK_SEGMENTS: int = 48  # TUNING (not in GDD)
+## Colour of the rim of a Radiant Inquisitor's burning holy ground, RGBA.
+const ZONE_RING: Color = Color(1.0, 0.8, 0.35, 0.8)  # GDD §10 gold (the Covenant's holy light), value TUNING
+## Colour of the inside of that ground, RGBA (it burns grounded feet: reads as danger, but gold, not a telegraph's crimson).
+const ZONE_FILL: Color = Color(1.0, 0.62, 0.2, 0.2)  # TUNING (not in GDD)
+## Width of the holy ground's rim, m.
+const ZONE_RING_WIDTH: float = 0.25  # TUNING (not in GDD)
+## The holy ground fades out over its last 1 / this share of its life, × (4 = the last quarter).
+const ZONE_FADE: float = 4.0  # TUNING (not in GDD)
+## Colour of a Banner Bearer's aura circle (dashed, so it never reads as a shockwave ring), RGBA.
+const AURA_COLOR: Color = Color(0.95, 0.4, 0.25, 0.55)  # TUNING (not in GDD)
+## Colour of the faint tint inside a Banner Bearer's aura, RGBA.
+const AURA_FILL: Color = Color(0.95, 0.35, 0.2, 0.07)  # TUNING (not in GDD)
+## Width of the aura circle's dashes, m.
+const AURA_WIDTH: float = 0.2  # TUNING (not in GDD)

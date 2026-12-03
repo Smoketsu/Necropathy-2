@@ -23,7 +23,9 @@
 ##   pull_inner    Shadow Blast: share of the radius the pull never drags an enemy inside, 0..1;
 ##   second        Shadow Blast: share of the blast's damage dealt again by a second detonation, 0..1;
 ##   second_delay  Shadow Blast: s between the blast and its second detonation;
-##   (pierce is the only key no weapon row starts with; the others add to the row's own keys.)
+##   catch_burst   Orb Shield: share of the orb's damage a caught enemy bolt bursts for, 0+;
+##   catch_radius  Orb Shield: radius of that burst, m (× Area);
+##   (pierce, catch_burst and catch_radius are the keys no weapon row starts with; the others add to the row's own keys.)
 class_name EvolutionData
 extends RefCounted
 
@@ -99,6 +101,30 @@ const ROWS: Array[Dictionary] = [
 		# 0.64 s, bite 2.1 m: ~350 DPS on one enemy, ~700 on 2, ~1050 on 3 (the old Hellhound: 16 × 16.8 /
 		# 0.64 s ~420 + its cleave, ~710 on a pack of 3).
 		"gains": {"bite_radius": 0.8},  # TUNING (not in GDD), N1 Hellhound's burning bites
+		"mult": {"damage": 1.4, "interval": 0.8},  # TUNING (not in GDD)
+	},
+	{
+		"id": "eclipse_ward",  # GDD §5
+		"weapon": "orb_shield",
+		"name": "Eclipse Ward",
+		"desc": "Seven eclipse orbs sweep faster; every enemy bolt they catch bursts.",
+		"icon": "res://assets/icons/eclipse_ward.png",
+		"sprite": "res://assets/sprites/eclipse_orb.png",
+		# Added Dec 3, 2026. Lv8 + Eclipse Ward = 7 orbs × 42 dmg, spin 5.0 (pass gap 0.18 s, held to the 0.5 s
+		# re-hit time): 84 per enemy in the band, ~500 with 6 in it, plus 63-damage bursts on caught bolts
+		# (Death Knight ~1200-1800 on a pack, Void Barrage ~900).
+		"gains": {"orbs": 2, "hit_radius": 0.25, "catch_burst": 1.5, "catch_radius": 2.0},  # TUNING (not in GDD), N1 Eclipse Ward
+		"mult": {"damage": 1.5, "spin": 1.25},  # TUNING (not in GDD)
+	},
+	{
+		"id": "chains_of_the_damned",  # GDD §5
+		"weapon": "soul_chains",
+		"name": "Chains of the Damned",
+		"desc": "The chain drags through ten enemies, leaps farther and holds them slower.",
+		"icon": "res://assets/icons/chains_of_the_damned.png",
+		"sprite": "res://assets/sprites/orb.png",
+		# Added Dec 3, 2026. Lv8 + Chains of the Damned = 56 dmg × 10 enemies / 0.88 s ~636 on a pack of 10, slow 40%.
+		"gains": {"chains": 3, "jump": 1.5, "slow": 0.15},  # TUNING (not in GDD), N1 Chains of the Damned
 		"mult": {"damage": 1.4, "interval": 0.8},  # TUNING (not in GDD)
 	},
 ]

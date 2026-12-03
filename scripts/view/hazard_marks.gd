@@ -1,7 +1,8 @@
 ## HazardMarks: draws the enemies' telegraphs (GDD §7: threats you dodge by moving
 ## must read at speed) from every EnemyBehavior's marks(): charge lanes filling up
 ## until the charge, slam windup discs, travelling shockwave rings, and aim lines from a
-## ranged enemy to the necromancer; also each Soul Font's circle (a soul-teal ring, filling
+## ranged enemy to the necromancer, a Radiant Inquisitor's burning holy ground (a gold disc that
+## fades as it goes out), a Banner Bearer's aura (a dashed crimson-gold circle); also each Soul Font's circle (a soul-teal ring, filling
 ## as it charges). Ground marks hug the terrain (Ground.height per
 ## vertex). One ImmediateMesh rebuilt each frame. View only: it reads the Sim.
 class_name HazardMarks
@@ -61,6 +62,21 @@ func update(sim: Sim) -> void:
 				_band(Vector2(mk["x"], mk["z"]), maxf(0.0, r - hw), r + hw, HD.RING_COLOR)
 			"line":
 				_line(mk["from"], mk["to"])
+			"zone":
+				var zc := Vector2(mk["x"], mk["z"])
+				var zr: float = mk["r"]
+				var fade: float = clampf(float(mk["k"]) * HD.ZONE_FADE, 0.0, 1.0)  # goes out over its last 1 / ZONE_FADE of life
+				var ring: Color = HD.ZONE_RING
+				var fill: Color = HD.ZONE_FILL
+				ring.a *= fade
+				fill.a *= fade
+				_band(zc, 0.0, zr - HD.ZONE_RING_WIDTH, fill)
+				_band(zc, zr - HD.ZONE_RING_WIDTH, zr, ring)
+			"aura":
+				var ac := Vector2(mk["x"], mk["z"])
+				var ar: float = mk["r"]
+				_band(ac, 0.0, ar, HD.AURA_FILL)
+				_band(ac, ar - HD.AURA_WIDTH, ar, HD.AURA_COLOR, true)
 			"font":
 				var fc := Vector2(mk["x"], mk["z"])
 				var fr: float = mk["r"]
@@ -92,11 +108,13 @@ func _lane(o: Vector2, d: Vector2, l: float, w: float, col: Color) -> void:
 		_quad(_g(p0 - side), _g(p0 + side), _g(p1 + side), _g(p1 - side), col)
 
 
-## A flat ring between radii r0 and r1 around c (r0 = 0 is a disc).
-func _band(c: Vector2, r0: float, r1: float, col: Color) -> void:
+## A flat ring between radii r0 and r1 around c (r0 = 0 is a disc); dashed draws every other segment.
+func _band(c: Vector2, r0: float, r1: float, col: Color, dashed: bool = false) -> void:
 	if r1 <= 0.01:
 		return
 	for s in HD.MARK_SEGMENTS:
+		if dashed and s % 2 == 1:
+			continue
 		var a0: float = TAU * float(s) / float(HD.MARK_SEGMENTS)
 		var a1: float = TAU * float(s + 1) / float(HD.MARK_SEGMENTS)
 		var u0 := Vector2(cos(a0), sin(a0))

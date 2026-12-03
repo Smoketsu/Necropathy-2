@@ -43,7 +43,17 @@
 ##   speed_scale extra damage share per m/s of the necromancer's horizontal speed (0.03 = +3% per m/s);
 ##   radius      Shadow Blast: blast radius, m (× the Area stat);
 ##   slow        Shadow Blast: share of walk speed taken from the enemies it hits, 0..1;
-##   slow_time   Shadow Blast: s the slow lasts (× the Duration stat).
+##   slow_time   Shadow Blast, Soul Chains: s the slow lasts (× the Duration stat);
+##   orbs        Orb Shield: orbs on the ring (int);
+##   spin        Orb Shield: how fast the ring turns, rad/s;
+##   reach_y     Orb Shield: most height between an orb and an enemy's body centre for a hit, m
+##               (radius: the orbit's radius, × Area; hit_radius: an orb's reach, × Area; interval: the least
+##               time before the orbs hit the same enemy again);
+##   height      Orb Shield: height of the ring above the necromancer's feet, m (chest high, so the orbs show
+##               over the enemies they hit);
+##   chains      Soul Chains: enemies one bolt strikes in a row (int);
+##   jump        Soul Chains: farthest leap from one struck enemy to the next, m (× the Area stat)
+##               (slow, slow_time as Shadow Blast's; range: the first leap from the necromancer).
 ## Evolutions add more keys (EvolutionData).
 class_name WeaponData
 extends RefCounted
@@ -72,6 +82,10 @@ const LABELS: Dictionary = {
 	"slow": ["slow", ""],
 	"slow_time": ["slow time", " s"],
 	"bite_radius": ["bite radius", " m"],
+	"orbs": ["orbs", ""],
+	"spin": ["orbit speed", " rad/s"],
+	"chains": ["chain", ""],
+	"jump": ["leap", " m"],
 }
 
 ## Every weapon, in card order.
@@ -232,6 +246,59 @@ const ROWS: Array[Dictionary] = [
 			{"ghosts": 1},  # Lv 6  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +2
 			{"damage": 6.0},  # Lv 7  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was damage +3
 			{"ghosts": 1},  # Lv 8  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +2, pack_cap +2
+		],
+	},
+	{
+		"id": "orb_shield",
+		"name": "Orb Shield",
+		"desc": "Soul orbs circle you, strike every enemy they touch and catch enemy bolts.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/orb_shield.gd",
+		"icon": "res://assets/icons/orb_shield.png",
+		"sprite": "res://assets/sprites/orb.png",
+		"tome": "max_hp",  # TUNING (not in GDD): the shield pairs with the Tome of Flesh (a defensive build)
+		"evolution": "eclipse_ward",  # GDD §5
+		# Added Dec 3, 2026 (GDD §15.0 "Orb Shield and Soul Chains"). It hits what passes through its ring, so its
+		# damage depends on how many enemies are in the band (radius ± hit_radius + the body, so 0.2-2.6 m from the
+		# necromancer at Lv 1: it covers the enemies hugging him as well as the ones walking in; a first try with a
+		# 1.8 m ring and 0.55 m orbs missed every enemy closer than ~0.8 m, which is where they stand). One enemy in the band is hit once per orb
+		# pass, at most every `interval` s: pass gap = TAU / (orbs × spin). Paper DPS with 3 / 4 / 4 / 5 enemies in
+		# the band: Lv1 14 per enemy (gap 0.98 s) ~43; Lv4 28 per enemy (gap 0.65 s) ~110; Lv5 35 per enemy ~141;
+		# Lv8 56 per enemy (gap 0.31 s, held to 0.5 s) ~280. Shadow Bolt on one target: Lv1 36, Lv5 123, Lv8 353.
+		"base": {"orbs": 2, "damage": 14.0, "interval": 0.5, "radius": 1.4, "spin": 3.2, "hit_radius": 0.75, "reach_y": 1.6, "height": 1.4},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 4.0},  # Lv 2  # TUNING (not in GDD)
+			{"orbs": 1},  # Lv 3  # TUNING (not in GDD)
+			{"hit_radius": 0.15},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 5.0},  # Lv 5  # TUNING (not in GDD)
+			{"orbs": 1},  # Lv 6  # TUNING (not in GDD)
+			{"spin": 0.8},  # Lv 7  # TUNING (not in GDD)
+			{"orbs": 1, "damage": 5.0},  # Lv 8  # TUNING (not in GDD)
+		],
+	},
+	{
+		"id": "soul_chains",
+		"name": "Soul Chains",
+		"desc": "Soul lightning leaps from you to an enemy, then enemy to enemy, slowing each.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/soul_chains.gd",
+		"icon": "res://assets/icons/soul_chains.png",
+		"sprite": "res://assets/sprites/orb.png",  # no shot of its own (the bolt is an effect); the debug menu and models never draw it
+		"tome": "duration",  # TUNING (not in GDD): the Tome of Lingering lengthens its slow
+		"evolution": "chains_of_the_damned",  # GDD §5
+		# Added Dec 3, 2026 (GDD §15.0 "Orb Shield and Soul Chains"). A pack weapon: every enemy in the chain takes the
+		# full hit. Paper DPS with the chain full: Lv1 22 × 3 / 1.3 s ~51 (17 on a lone enemy); Lv5 27 × 4 / 1.1 s ~98;
+		# Lv8 40 × 7 / 1.1 s ~255 (36 alone). Shadow Bolt on one target: Lv1 36, Lv5 123, Lv8 353; Shadow Blast on a
+		# pack of 7 at Lv8: 62 × 7 / 1.9 s ~228.
+		"base": {"damage": 22.0, "interval": 1.3, "chains": 3, "range": 14.0, "jump": 4.0, "slow": 0.25, "slow_time": 1.0},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 5.0},  # Lv 2  # TUNING (not in GDD)
+			{"chains": 1},  # Lv 3  # TUNING (not in GDD)
+			{"jump": 1.0},  # Lv 4  # TUNING (not in GDD)
+			{"interval": -0.2},  # Lv 5  # TUNING (not in GDD)
+			{"chains": 1},  # Lv 6  # TUNING (not in GDD)
+			{"damage": 7.0},  # Lv 7  # TUNING (not in GDD)
+			{"chains": 2, "damage": 6.0},  # Lv 8  # TUNING (not in GDD)
 		],
 	},
 ]
