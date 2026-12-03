@@ -3,11 +3,12 @@
 A 3D third-person horde survivor in Godot 4.3 (GDScript, GL Compatibility). The design is in
 [`docs/GDD.md`](docs/GDD.md). **M0, the movement toy**, was accepted by the owner (Nov 30, 2026).
 This repository now holds **M1** (GDD §14): one 10:00 depth with the run loop (clock, death,
-results, restart), soul crystals and gold, levels and the level-up card screen with rarities, six
-weapons (Shadow Bolt, Bone Spear, Shadow Blast and the Skeleton Warrior, Archer and Bone Hounds) with
-their evolutions, twelve tomes through one run-stat path, a seeded Graveyard layout (hills, ramps and
-three long slide lines), Soul Fonts, coffins, grave mounds, the Boss Gate and 15 relics, the
-Covenant's enemy kinds on a spawn timeline (ranged, heavy, elites, the Cathedral Guardian miniboss),
+results, restart), soul crystals and gold, levels and the level-up card screen with rarities, eight
+weapons (Shadow Bolt, Bone Spear, Shadow Blast, Orb Shield, Soul Chains and the Skeleton Warrior, Archer
+and Bone Hounds) with their evolutions, twelve tomes through one run-stat path, a seeded Graveyard layout
+(hills, ramps and three long slide lines), Soul Fonts, coffins, grave mounds, the Boss Gate and 19 relics,
+the Covenant's enemy kinds on a spawn timeline (ranged, heavy, the Radiant Inquisitor's holy ground, the
+Banner Bearer's aura, elites, the Cathedral Guardian miniboss),
 Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as described in
 [`docs/m1/EXTENDING.md`](docs/m1/EXTENDING.md).
 
@@ -18,6 +19,8 @@ Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as describ
 ![A level-up offering two new weapons](docs/m1/level_up_new_weapon.png)
 ![The relic row and a coffin's reward line](docs/m1/relic_row.png)
 ![Sir Alaric with his bar and a Hammerfall ring, in the Web build](docs/m1/alaric_bar.png)
+![Soul Chains leaping enemy to enemy](docs/models/content_soul_chains.png)
+![A Radiant Inquisitor's telegraph and burning holy ground](docs/models/content_radiant_inquisitor.png)
 
 ## Running
 
@@ -111,7 +114,7 @@ scripts/data/                       every tunable number, no logic
   combat_data.gd                    enemy pool and contact, spawn ring, shot pool, stuck check
   world_data.gd                     the hill waves, ramp falloff, world size (the M0 grey box's ramps as the fallback)
   map_data.gd                       map generation (ramps, slide lines, placement) and the points of interest's numbers
-  relic_data.gd                     the 15 relics: one row each, rarity odds, triggered-relic numbers
+  relic_data.gd                     the 19 relics: one row each, rarity odds, triggered-relic numbers
   view_data.gd, ui_data.gd          camera, sprite scale, colours, fog; HUD fonts, sizes, colours
   model_data.gd                     which figures are 3D models, bake frames, walk rate, turn rate, ghost look
   debug_data.gd                     the debug menu's keys, spawn counts, cheat amounts, panel size
@@ -122,6 +125,8 @@ scripts/sim/                        the simulation (headless)
   arsenal.gd                        weapons and tomes held; the one weapon dispatch; eligible_evolutions() / evolve()
   weapons/weapon.gd, spell.gd, summon_class.gd   weapon bases (levels, rarity gains; cast; ghost strikes / shots)
   weapons/shadow_bolt.gd, bone_spear.gd, shadow_blast.gd   the spells (homing bolt, piercing line, blast)
+  weapons/orb_shield.gd, soul_chains.gd   the orbit (orbs that hit on contact, catch bolts) and the lightning chain
+  weapons/slow_list.gd              the slows one weapon puts on enemies (Shadow Blast, Soul Chains)
   weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, aimed arrows, pounce)
   debug_cheats.gd                   the debug menu's actions, each through the sim's own single paths; god / stop-spawning flags
   fx_events.gd                      append-only fight events (hit, death, blast, cast) for the view's effects; filled only when a view attaches it
@@ -133,6 +138,8 @@ scripts/sim/                        the simulation (headless)
   hostile_shots.gd                  every projectile on the enemies' side; the one body test for hostile hits
   enemies/covenant_kit.gd           the kinds' kit: aimed volleys, telegraphed charges, slam shockwaves, splitting
   enemies/alaric_kit.gd             Sir Alaric: arrival on boss_requested, Call to Arms, melee, Wrath, clear_depth()
+  enemies/holy_ground_kit.gd        the Radiant Inquisitor: a telegraphed throw, burning ground that hurts grounded feet
+  enemies/banner_kit.gd             the Banner Bearer: every other enemy in its aura closes faster
   boss_bot.gd                       how the bot fights a boss (circle him, step out of charge lanes)
   pickups.gd                        soul crystals and gold: lie, fly in, collect
   level_ups.gd                      card offers: draw, rarity, apply, queue
@@ -173,7 +180,12 @@ shaders/                            upright billboard, additive soul-teal ghost,
                                     (lit, per-instance tint, flash, rim, dithered fade) and terrain shaders
 assets/models/                      the rigged models (`*_rigged.glb`, one `walk` each) and the earlier model tests
 assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Covenant kinds, Sir Alaric, bolts, crystal; objects/:
-                                    font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the 15 relics)
+                                    font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the 19 relics); the Dec 3
+                                    content batch copied from N1 (`Vampire-Survivors-Clone-Lol/assets/sprites/`), unchanged:
+                                    orb.png, eclipse_orb.png (projectiles/), radiant_inquisitor.png, banner_bearer.png (enemies/),
+                                    icons orb_shield, eclipse_ward, soul_chains, chains_of_the_damned (icons/, same names) and the
+                                    relic icons relic_leapers_skull (N1 pack_leap), relic_step_shroud (grave_step), relic_sled_ribs
+                                    (sharpened_bones), relic_lodestone (powerup_magnet)
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
 ```
 
@@ -191,7 +203,15 @@ assets/fonts/                       Jersey 10 (OFL, licence beside it)
   Lv 5+, its own +1 card and its paired tome's card (new or +1) are drawn as 4 cards each
   (`PAIR_TOME_FROM_LEVEL`, `PAIR_TOME_COPIES`, `PAIR_BOOSTS_WEAPON` in `run_data.gd`; copies 1 = off),
   so a pairing in progress completes.
-- **Weapons:** 4 slots, levels 1-8; the run starts with Shadow Bolt, the Skeleton Warrior is a card.
+- **Weapons:** 4 slots, levels 1-8; the run starts with Shadow Bolt, the others are cards.
+  **Orb Shield** (GDD §15.0 "Orb Shield and Soul Chains"): 2-5 soul orbs ride a ring 1.4 m (× Area) around
+  the necromancer at chest height, turning at 3.2-4.0 rad/s; each hits every enemy it touches (one enemy at
+  most every 0.5 s ÷ Attack Speed) and catches enemy bolts; paired with the Tome of Flesh, it evolves into
+  **Eclipse Ward** (7 orbs, ×1.5 damage, faster, a caught bolt bursts). **Soul Chains**: every 1.3 s (1.1 from
+  Lv 5) a bolt of soul lightning leaps from the staff to the nearest enemy within 14 m, then to the nearest
+  unstruck one within 4 m (× Area), 3-7 enemies, each hit and slowed 25% for 1 s (× Duration); paired with
+  the Tome of Lingering, it evolves into **Chains of the Damned** (10 enemies, longer leaps, 40% slow, ×1.4,
+  faster).
   Ghost classes share the Bone Ring (melee on it, ranged and support inside and above), up to 40.
   The Skeleton Warrior is a small squad (1 ghost, 4 at Lv 8, 5 as the Death Knight) that never leaves
   its posts: each slashes every enemy in a cone in front of itself (reach 2.6 m × Strike Range, ±52°).
@@ -209,11 +229,20 @@ assets/fonts/                       Jersey 10 (OFL, licence beside it)
   circle, drawn on the ground in soul-teal and filling as it charges; 1 of 3 small stat boosts), 12
   **coffins** (30 gold, ×1.25 per coffin opened; an evolution if a weapon is ready, else a relic) and
   10 **grave mounds** (run over one: +1 ghost per summon class for 45 s).
-- **Relics:** 15, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line.
+- **Relics:** 19, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line. Four play
+  off movement (GDD §15.0 "Movement relics"): **Leaper's Skull** (every 5th chained hop fires 4 homing soul
+  bolts per copy, GDD §6), **Shroud of the Step** (each Grave Step leaves a 40-damage soul burst, 3.5 m, where it
+  began), **Sled of Ribs** (sliding at 12+ m/s cuts every enemy within 1.4 m for 25, each at most every 0.5 s)
+  and **Gravedigger's Lodestone** (×3 Pickup Radius while sliding).
 - **Enemies:** Covenant Recruit, Crimson Footman (slow, tough), Purifier (fast, fragile), the
   Crossbowman (aims, then a slow bolt: move, jump or slide under it) and the Templar Knight
   (a lane, then a charge) on a timeline of streams and waves; HP grows 15% and contact damage 8% per
-  minute. **Elites** (gold outline, always drop gold): the Shielded Footman and the Splitting
+  minute. Two kinds ask something of the movement (GDD §15.0 "Radiant Inquisitor and Banner Bearer"): the
+  **Radiant Inquisitor** (from 2:30) raises its censer for 1.1 s while a crimson disc fills where the
+  necromancer stood, then that spot burns as gold holy ground for 6 s (2.4 m, 14 HP/s to feet on the ground:
+  hop it, Grave Step through it or go around; a slide burns); the **Banner Bearer** (from 4:30, and two and
+  three with the 5:30 and 9:00 footman waves) drives every other enemy within 7 m (a dashed circle) 40% faster
+  at the necromancer until it dies. **Elites** (gold outline, always drop gold): the Shielded Footman and the Splitting
   Purifier; each has a 15% chance to give a relic. **The miniboss**, the Cathedral Guardian, arrives
   at 4:00 elapsed (charge and slam); killing it gives a free coffin's reward. The HUD line under the
   clock names the reward (`Relic: …` or `Evolved: …`).
@@ -258,6 +287,8 @@ tomes: <id> Lv… | …
 stats: <stat>=… …                                 every run stat that is not at its base
 host: ghosts=… attacks=… ring_radius=…
 shots: fired=…
+orb_shield: not held | caught_bolts=…              enemy bolts the orbs caught
+soul_chains: not held | casts=… links=… avg_chain=…
 pickups: crystals=… xp=… gold=… gold_held=… lying=…
 enemies: spawned=… killed=… peak_alive=… alive_end=… killed/spawned: <kind> k/s, …
 player: hp_end=…/max damage_taken=… deaths=… pos=(…)
@@ -266,10 +297,12 @@ hops: chained=… best_chain=… grave_steps=… ramps_slid=… bot_farm=…
 grave_step_slide: carries=… peak=… last_after_2s=…
 map: ramps=… lines=… tallest=… longest=… shape=… objects=…   shape = a ground checksum (differs per seed)
 objects: fonts=claimed/placed coffins=opened/placed next_coffin=… mounds=taken/placed gate=… boss_requested=… bot_poi=…
-relics: total=… banner_novas=… banner_dmg=… healed=… held: <id> x…, …
+relics: total=… banner_novas=… banner_dmg=… healed=… skull_volleys=… skull_dmg=… step_bursts=… step_dmg=… sled_cuts=… sled_dmg=… held: <id> x…, …
 boss: none | spawned_at=… killed_at=… fight=… hp_left=… damage_to_player=… (fight total …) charges=… slams=… calls=… wrath_at=…
 elites: spawned=… killed=… killed/spawned: <elite or miniboss kind> k/s, …
 hostile_shots: fired=… hits=… damage=… dropped=… | attacks: <kind> v<volleys> c<charges> s<slams> dmg=<charge + slam + melee damage>, …
+holy_ground: zones=… dmg=… burning_end=…            Radiant Inquisitors' zones and their damage to the necromancer
+banners: hurried_enemy_s=… peak=…                  enemy-seconds hurried by Banner Bearers, most at once
 reckoning: not reached | started_at=… lasted=… spawned=… mult_end=…
 health: stuck_units=… nan_ticks=…
 summary end
@@ -333,6 +366,19 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   most 64 baked ones at once (oldest dropped), one extra draw call per crowd model, dithered fade (no blending); Sir
   Alaric's body is his own instance and fades with plain blending. The red HUD edge is a gradient texture with alpha.
   A Bone Hound's bite reuses the blast ring.
+- The Dec 3 content batch (GDD §15.0 "Orb Shield and Soul Chains", "Radiant Inquisitor and Banner Bearer",
+  "Movement relics") is all billboards and procedural effects, no models yet. Orb Shield's orbs are drawn through
+  `Weapon.bodies()` around the necromancer's drawn (interpolated) position with a glow and a short orbit streak;
+  a Soul Chains link is one FxEvents `ARC` drawn as a jagged procedural bolt (shape 4 in `shaders/fx.gdshader`,
+  the same MultiMesh, 0.18 s, re-jagged once); holy ground and the banner's aura are HazardMarks types (`zone`,
+  `aura`); ignitions, banner pulses, Eclipse Ward's bursts and the Shroud's bursts reuse the blast ring.
+  Screenshots (xvfb, staged with the debug cheats, the enemies made tough so they live to be seen):
+  `docs/models/content_orb_shield.png`, `content_eclipse_ward.png`, `content_soul_chains.png`,
+  `content_chains_of_the_damned.png`, `content_radiant_inquisitor.png`, `content_holy_ground.png`,
+  `content_banner_bearer.png`, `content_card.png`. Known: the Banner Bearer's haste is an extra step toward the
+  necromancer, not a speed change, so it stacks with slows; Radiant Inquisitors often die to a strong Shadow
+  Bolt (20 m) before they come within their 16 m throw (a forced Shadow Bolt run on seed 1 saw 29 and no zone);
+  the orbs pass over enemies while the necromancer is near a hop's apex (they ride his height); no sounds.
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).

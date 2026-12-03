@@ -36,8 +36,13 @@ and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
    script, icon (`assets/icons/`, 32×32), sprite, tome, evolution, `base` numbers and 7 `levels`
    gain dictionaries (float gains scale with rarity, int gains do not). New number keys get a
    `LABELS` entry for card text.
-3. Anything the view must draw beyond shots: see "Add a HUD element" / ask for a view hook; shots
-   are drawn automatically by sprite.
+3. Anything the view must draw beyond shots: shots are drawn automatically by sprite. A weapon with
+   bodies that stay around the necromancer (Orb Shield's orbs) overrides `bodies(sim, out)` with their
+   offsets from his feet; the view draws the row's `sprite` there around his drawn position, with a glow and
+   an orbit streak. A spell that does not fire projectiles still gets its hit bursts (from `damage_enemy()`)
+   and cast flash; a lightning-like link is one `sim.fx.add(FxEvents.Kind.ARC, from, 0.0, id, to)` per link.
+   A weapon that slows keeps a `SlowList` (`weapons/slow_list.gd`) and calls `slow()` / `step()`. Effect
+   colours per id (base, evolved) are one row in `FxData.WEAPON_COLORS`.
 
 3. Its evolution: one row in `EvolutionData.ROWS` (`scripts/data/evolution_data.gd`) naming the
    weapon, the evolved name / desc / icon / sprite, and `gains` (added once) and `mult` (multiplied
@@ -100,7 +105,11 @@ icon. Card text is generated. Nothing else.
 5. Anything else: a script `extends EnemyBehavior` (or `CovenantKit`) named in `"behaviour"`. It
    gets `step(sim, dt)` once a tick, even with none of its kind alive (loop over `sim.swarm` slots
    with `swarm.kind[i] == kind`), `on_spawn(sim, i)` and `on_death(sim, i)`; for the view,
-   `marks(sim, out)` (telegraphs: lane, disc, ring, line) and `bar(sim)` (a HUD health bar).
+   `marks(sim, out)` (telegraphs: lane, disc, ring, line; zone for burning ground, k = life left 0..1;
+   aura for a support kind's circle) and `bar(sim)` (a HUD health bar). A ground hazard that hits the
+   necromancer's feet tests them like `HolyGroundKit.burns()` (feet below `jump_clear` = on the ground, so
+   a hop clears it); a support kind moves other enemies only through the swarm arrays (see
+   `enemies/banner_kit.gd`). Examples: `holy_ground_kit.gd`, `banner_kit.gd`.
    Change movement through the swarm arrays (`speed[i]`, positions); hurt the player with
    `sim.damage_player()`; fire bolts with `sim.hostile_shots.fire()` (not `Shots`, which is the
    necromancer's side); test a hit with `HostileShots.touches_body()`.
@@ -137,7 +146,9 @@ Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `host
 - A triggered relic: a row with an `effect` name, its numbers as constants in `relic_data.gd`, and
   one block in `Relics.step()` (or a reader such as `Relics.coffin_cost_mult()`) that uses
   `count(id)` as its strength and acts only through the single paths (`Sim.heal()`,
-  `Sim.damage_area()` / `damage_enemy()`, `RunStats.add()`).
+  `Sim.damage_area()` / `damage_enemy()`, `RunStats.add()`). A relic that plays off movement reads the
+  motor's own counters and flags (`hops_total`, `steps_used`, `sliding`, `speed()`) and never changes the
+  motor (`leapers_skull`, `step_shroud`, `sled_ribs`, `lodestone` in `Relics.step()`).
 - Give one from anywhere (a boss drop): `sim.relics.grant_random(sim)` or
   `sim.relics.grant(sim, Relics.index_of("id"))`. A coffin's reward (an evolution if one is ready,
   else a relic) is `Coffin.grant_reward(sim, "<source>")`; the miniboss's kill uses it, an elite's

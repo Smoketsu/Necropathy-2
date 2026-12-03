@@ -8,9 +8,9 @@ Guidance for Claude Code (and any agent) working in this repo. Read this first, 
 **Necropathy 2** is a 3D third-person horde survivor with momentum movement, the sequel-in-spirit
 to Necropathy ("N1", the 2D game). Godot **4.3**, **GDScript**, GL Compatibility renderer,
 billboard pixel sprites in a 3D world, desktop and desktop Web. M0 (the movement toy) is accepted;
-the repository holds **M1** (GDD §14, §15.0): the run, pickups, level-up cards, six weapons and
+the repository holds **M1** (GDD §14, §15.0): the run, pickups, level-up cards, eight weapons and
 their evolutions, tomes through one stat path, the seeded map with its points of interest (Soul
-Fonts, coffins, grave mounds, the Boss Gate) and 15 relics, the Covenant's kinds with elites, the
+Fonts, coffins, grave mounds, the Boss Gate) and 19 relics, the Covenant's kinds (the Radiant Inquisitor's holy ground, the Banner Bearer's aura) with elites, the
 Cathedral Guardian miniboss, Sir Alaric, the Reckoning, the HUD and the bot. Add content as described
 in `docs/m1/EXTENDING.md` (new files plus a data row, no shared-file rewrites). The bot's survival
 is a crash check: never tune game numbers to it (owner decision, GDD §15.0).
