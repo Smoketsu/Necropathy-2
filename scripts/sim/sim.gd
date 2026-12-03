@@ -91,8 +91,12 @@ var fx: FxEvents = null
 var god: bool = false
 ## Debug menu (DebugCheats): the spawn timeline is stopped (checked once, in Spawner.step()). Default off.
 var spawns_off: bool = false
-## True once any debug cheat was used this run (the HUD shows a DEBUG tag).
+## True once any debug cheat was used this run (the HUD shows a DEBUG tag; such a run earns no unlocks).
 var cheated: bool = false
+## Weapon, tome and relic ids this run never offers (Unlocks.offerable()), as keys; set by the view
+## from the save before the first tick and never changed after. Empty (everything offered) in the
+## autotest and the self-check.
+var blocked: Dictionary = {}
 ## Scratch list for area damage (kept apart from the swarm's own scratch list).
 var area_hits: PackedInt32Array = PackedInt32Array()
 

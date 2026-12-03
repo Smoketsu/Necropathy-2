@@ -106,7 +106,7 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 	var weapon_free: bool = ars.weapons.size() < R.WEAPON_SLOTS
 	var tome_free: bool = ars.tomes.size() < R.TOME_SLOTS
 	for row: Dictionary in W.ROWS:
-		if weapon_free and ars.weapon(row["id"]) == null:
+		if weapon_free and ars.weapon(row["id"]) == null and Unlocks.offerable(sim.blocked, row["id"]):
 			if forced_weapons.has(row["id"]):
 				forced.append({"type": "weapon_new", "id": row["id"]})
 			elif forced_weapons.is_empty():
@@ -115,7 +115,7 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 		if w.level < R.WEAPON_MAX_LEVEL:
 			pool.append({"type": "weapon_up", "id": w.id})
 	for row: Dictionary in T.ROWS:
-		if tome_free and ars.tome_level(row["id"]) == 0:
+		if tome_free and ars.tome_level(row["id"]) == 0 and Unlocks.offerable(sim.blocked, row["id"]):
 			if forced_tomes.has(row["id"]):
 				forced.append({"type": "tome_new", "id": row["id"]})
 			elif forced_tomes.is_empty():

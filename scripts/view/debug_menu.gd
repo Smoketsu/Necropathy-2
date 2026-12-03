@@ -5,7 +5,8 @@
 ## the clock, the Boss Gate, the Reckoning, restart with a typed seed), enemies (spawn 1 / 10 /
 ## 50 of any kind, kill all, stop spawning) and view switches (effects, models), with
 ## readouts (FPS, frame time, enemies, shots, effects, seed). Lists are built from the data
-## tables, so new weapons, tomes, relics and kinds appear by themselves. While it is open Main
+## tables, so new weapons, tomes, relics and kinds appear by themselves. The Run tab also holds
+## the save's Unlock all and Reset save (asks first). While it is open Main
 ## does not step the sim (the run pauses) and the mouse is free; every action is one
 ## DebugCheats call on the sim between ticks. View only otherwise.
 class_name DebugMenu
@@ -30,6 +31,8 @@ var is_open: bool = false
 var run_seed: int = 0
 ## The sim the actions apply to (set by Main).
 var sim: Sim = null
+## The save (set by Main): the Run tab's Unlock all and Reset save change it (never the running Sim).
+var save: SaveGame = null
 ## The effects node (its drawn-instance count is a readout; set by Main).
 var fx: WorldFx = null
 ## The mouse was captured when the menu opened (it is captured again on close).
@@ -235,6 +238,23 @@ func _player_tab(tabs: TabContainer) -> void:
 	_button(h, "Reckoning now", "the Reckoning starts", func() -> void: DebugCheats.reckoning_now(sim))
 	h = _row(v, "Boss")
 	_button(h, "Open Boss Gate", "Boss Gate open", func() -> void: DebugCheats.open_gate(sim))
+	h = _row(v, "Save")
+	_button(h, "Unlock all", "every achievement earned (saved; the next run offers everything)", func() -> void:
+		save.unlock_all()
+		save.save())
+	var confirm := ConfirmationDialog.new()
+	confirm.dialog_text = "Erase every achievement, best and weapon switch?"
+	confirm.ok_button_text = "Reset"
+	confirm.confirmed.connect(func() -> void:
+		save.reset()
+		save.save()
+		status.text = "save reset")
+	add_child(confirm)
+	var reset_b := Button.new()
+	reset_b.text = "Reset save"
+	reset_b.focus_mode = Control.FOCUS_NONE
+	reset_b.pressed.connect(func() -> void: confirm.popup_centered())
+	h.add_child(reset_b)
 	h = _row(v, "Restart on seed")
 	seed_edit = LineEdit.new()
 	seed_edit.custom_minimum_size = Vector2(120, 0)

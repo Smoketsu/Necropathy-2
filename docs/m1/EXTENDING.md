@@ -154,6 +154,17 @@ Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `host
   else a relic) is `Coffin.grant_reward(sim, "<source>")`; the miniboss's kill uses it, an elite's
   kill rolls `RelicData.ELITE_RELIC_CHANCE` (both in `Sim.damage_enemy()`).
 
+## Lock something behind an achievement
+
+One row in `UnlockData.ROWS` (`scripts/data/unlock_data.gd`): an achievement id and name, `kind` ("weapon",
+"tome", "relic"), `target` (its id), a condition `type` (a run counter from `Unlocks.counters()`: `boss_kills`,
+`evolutions`, `level`, `kills`, `reckoning_s`; a new type is one entry there) and `value`, and the Arsenal's
+`text`. The card draw and the relic roll skip it through `Unlocks.offerable()` until the save has earned it; the
+Arsenal, the banner and the results panel pick it up by themselves. **Every new weapon is unlockable** (owner: the
+eight in `UnlockData.ORIGINAL_WEAPONS` are the only originals): give it a row, and once unlocked it gets an on /
+off switch in the Arsenal. Never lock a tome an original weapon needs to evolve. Only `SaveGame` touches
+`user://`; the sim only ever sees the plain `Sim.blocked` set.
+
 ## Change the map
 
 The layout is `MapGen.generate()` from the run seed; `Ground.hills` / `Ground.ramps` hold the

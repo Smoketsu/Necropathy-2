@@ -54,3 +54,26 @@ const GATE_MARKER_TOP: float = 140.0  # TUNING (not in GDD)
 const BOSS_BAR_SIZE: Vector2 = Vector2(640, 18)  # TUNING (not in GDD)
 ## Distance of the boss bar's name line from the top of the screen, px (under the depth clock).
 const BOSS_BAR_TOP: float = 60.0  # TUNING (not in GDD)
+
+# --- Title screen and Arsenal (GDD §15.0 "Save, title screen, Arsenal and unlocks") ----------
+
+## Background colour behind the title screen and the Arsenal.
+const TITLE_BACK: Color = Color(0.06, 0.05, 0.09)  # TUNING (not in GDD), GDD §10 violet base
+## The game's name on the title screen.
+const TITLE_TEXT: String = "Necropathy 2"  # GDD title
+## Width of a title screen button, px.
+const TITLE_BUTTON_WIDTH: float = 320.0  # TUNING (not in GDD)
+## Size of the Arsenal's panel, px (inside 1280 × 720).
+const ARSENAL_SIZE: Vector2 = Vector2(980, 600)  # TUNING (not in GDD)
+## Side of an icon in the Arsenal's rows, px.
+const ARSENAL_ICON: float = 40.0  # TUNING (not in GDD)
+## Width of the name column in the Arsenal's rows, px.
+const ARSENAL_NAME_WIDTH: float = 250.0  # TUNING (not in GDD)
+## Width of the short effect text column in the Arsenal's relic rows, px.
+const ARSENAL_DESC_WIDTH: float = 260.0  # TUNING (not in GDD)
+## Tint of a locked item's icon (a dark silhouette).
+const LOCKED_ICON: Color = Color(0.08, 0.07, 0.12, 1.0)  # TUNING (not in GDD)
+## Colour of muted text (locked rows, "Original").
+const MUTED: Color = Color(0.62, 0.6, 0.7)  # TUNING (not in GDD)
+## Distance of the unlock banner from the top of the screen in a run, px (under the clock and boss bar).
+const UNLOCK_BANNER_TOP: float = 104.0  # TUNING (not in GDD)

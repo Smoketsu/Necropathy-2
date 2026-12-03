@@ -1,6 +1,7 @@
 ## ResultsPanel: the plain end-of-run panel (M1): shown once the necromancer dies or
-## the depth is cleared, with the time survived, level, kills and gold, and a
-## Restart button (or R) that emits `restart`. It only reads the Sim.
+## the depth is cleared, with the time survived, level, kills and gold, the unlocks this
+## run earned (set_unlocks(), from Main), a Restart button (or R) that emits `restart` and a
+## Title button that emits `title`. It only reads the Sim.
 class_name ResultsPanel
 extends Control
 
@@ -8,11 +9,17 @@ const U := preload("res://scripts/data/ui_data.gd")
 
 ## The player asked for a new run.
 signal restart
+## The player asked to go back to the title screen.
+signal title_requested
 
 ## The headline ("Defeat" or "Depth cleared").
 var title: Label
 ## The numbers.
 var body: Label
+## The unlocks this run earned (hidden when none).
+var unlocks: Label
+## The Restart button (focused when the panel shows).
+var restart_button: Button
 
 
 func _ready() -> void:
@@ -41,12 +48,33 @@ func _ready() -> void:
 	body.add_theme_font_size_override("font_size", U.SIZE_BODY)
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(body)
-	var b := Button.new()
-	b.text = "Restart"
-	b.add_theme_font_size_override("font_size", U.SIZE_HEADER)
-	b.pressed.connect(func() -> void: restart.emit())
-	v.add_child(b)
+	unlocks = Label.new()
+	unlocks.add_theme_font_size_override("font_size", U.SIZE_BODY)
+	unlocks.add_theme_color_override("font_color", U.GOLD)
+	unlocks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	unlocks.visible = false
+	v.add_child(unlocks)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 16)
+	v.add_child(h)
+	restart_button = Button.new()
+	restart_button.text = "Restart"
+	restart_button.add_theme_font_size_override("font_size", U.SIZE_HEADER)
+	restart_button.pressed.connect(func() -> void: restart.emit())
+	h.add_child(restart_button)
+	var tb := Button.new()
+	tb.text = "Title"
+	tb.add_theme_font_size_override("font_size", U.SIZE_HEADER)
+	tb.pressed.connect(func() -> void: title_requested.emit())
+	h.add_child(tb)
 	visible = false
+
+
+## Lists the unlocks this run earned ("" lines = none: the line hides).
+func set_unlocks(names: PackedStringArray) -> void:
+	unlocks.text = "New unlocks\n" + "\n".join(names) if not names.is_empty() else ""
+	unlocks.visible = not names.is_empty()
 
 
 ## Shows the results once the run is over.
@@ -57,6 +85,7 @@ func update(sim: Sim) -> void:
 		title.text = "Depth cleared" if won else "Defeat"
 		title.add_theme_color_override("font_color", U.GOLD if won else U.CRIMSON)
 		body.text = "Time  %d:%02d\nLevel  %d\nKills  %d\nGold  %d" % [int(sim.t) / 60, int(sim.t) % 60, sim.level, sim.kills, sim.gold]
+		restart_button.call_deferred("grab_focus")
 	visible = over
 
 

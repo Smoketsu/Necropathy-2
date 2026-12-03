@@ -32,6 +32,13 @@
 ##      (not the 4th); Shroud of the Step bursts once per Grave Step; Sled of Ribs cuts only while
 ##      sliding fast and not the same enemy twice within its re-hit time; the Lodestone's Pickup
 ##      Radius multiplier is on while sliding and fully off after.
+##  18. Unlocks (Unlocks.blocked_set, with a test weapon row, not a shipped weapon): a locked
+##      unlockable weapon is blocked; unlocked and switched off it is blocked; unlocked and on it is
+##      offered; an original is offered even when marked off, and SaveGame cannot switch it off.
+##  19. The card draw and the relic roll never offer a blocked id (300 offers, 500 relic rolls), and
+##      offer it when it is not blocked.
+##  20. SaveGame: a save written and read back is the same; a corrupt file, another version and a
+##      missing file all give the defaults without a crash (a scratch file outside user://).
 class_name SelfCheck
 extends RefCounted
 
@@ -61,6 +68,9 @@ static func run() -> int:
 	_holy_ground()
 	_banner_haste()
 	_movement_relics()
+	_unlock_rules()
+	_offer_filter()
+	_save_round_trip()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -459,3 +469,78 @@ static func _movement_relics() -> void:
 	var magnet_off: bool = is_equal_approx(sim.stats.value(S.Stat.PICKUP_RADIUS), base_pick)
 	_check(no_volley and volley and burst and no_cut and cut and magnet and magnet_off,
 			"movement relics: skull volley on the 5th hop (4th %s, 5th %s), one step burst %s, sled cuts only sliding (%s, %s), lodestone on %s / off %s" % [no_volley, volley, burst, no_cut, cut, magnet, magnet_off])
+
+
+static func _unlock_rules() -> void:
+	var rows: Array = [{"id": "ach_test", "name": "Test", "kind": "weapon", "target": "test_weapon", "type": "kills", "value": 10, "text": "test"}]
+	var originals: Array = ["shadow_bolt"]
+	var locked: bool = Unlocks.blocked_set(rows, {}, {}, originals).has("test_weapon")
+	var off: bool = Unlocks.blocked_set(rows, {"ach_test": true}, {"test_weapon": true}, originals).has("test_weapon")
+	var on: bool = not Unlocks.blocked_set(rows, {"ach_test": true}, {}, originals).has("test_weapon")
+	var orig: bool = not Unlocks.blocked_set(rows, {}, {"shadow_bolt": true}, originals).has("shadow_bolt")
+	var sg := SaveGame.new()
+	sg.set_weapon_on("shadow_bolt", false)
+	var orig_save: bool = sg.weapon_on("shadow_bolt") and sg.weapon_off.is_empty()
+	var met: bool = Unlocks.newly_met(rows, {"kills": 10}, {}).size() == 1 and Unlocks.newly_met(rows, {"kills": 9}, {}).is_empty() \
+			and Unlocks.newly_met(rows, {"kills": 50}, {"ach_test": true}).is_empty()
+	_check(locked and off and on and orig and orig_save and met,
+			"unlocks: locked blocked %s, unlocked+off blocked %s, unlocked+on offered %s, original never off (%s, save %s), conditions met at the value %s" % [locked, off, on, orig, orig_save, met])
+
+
+## True if any of `n` card offers on a fresh Sim with this blocked set shows a new-weapon or new-tome card for `id`.
+static func _offered(blocked: Dictionary, id: String, n: int) -> bool:
+	var sim := Sim.new(3)
+	sim.blocked = blocked
+	for k in n:
+		for c: Dictionary in sim.level_ups._roll(sim):
+			if c["id"] == id and String(c["type"]).ends_with("_new"):
+				return true
+	return false
+
+
+static func _offer_filter() -> void:
+	var weapon_seen: bool = _offered({}, "orb_shield", 300)
+	var weapon_blocked: bool = _offered({"orb_shield": true}, "orb_shield", 300)
+	var tome_seen: bool = _offered({}, "curse", 300)
+	var tome_blocked: bool = _offered({"curse": true}, "curse", 300)
+	var sim := Sim.new(4)
+	var skull: int = Relics.index_of("leapers_skull")
+	sim.blocked = {"leapers_skull": true}
+	var relic_blocked: bool = false
+	for k in 500:
+		relic_blocked = relic_blocked or sim.relics.roll(sim) == skull
+	sim.blocked = {}
+	var relic_seen: bool = false
+	for k in 500:
+		relic_seen = relic_seen or sim.relics.roll(sim) == skull
+	_check(weapon_seen and not weapon_blocked and tome_seen and not tome_blocked and relic_seen and not relic_blocked,
+			"offers: a blocked weapon / tome / relic is never offered (%s, %s, %s), and offered when open (%s, %s, %s)" % [weapon_blocked, tome_blocked, relic_blocked, weapon_seen, tome_seen, relic_seen])
+
+
+static func _save_round_trip() -> void:
+	var p: String = OS.get_cache_dir().path_join("necropathy2_selfcheck_save.cfg")
+	var a := SaveGame.new()
+	a.path = p
+	a.earned = {"ach_kills": true}
+	a.best = {"kills": 640, "level": 22}
+	a.weapon_off = {"test_weapon": true}
+	var wrote: bool = a.save()
+	var b: SaveGame = SaveGame.load_from(p)
+	var same: bool = wrote and b.earned == a.earned and b.best == a.best and b.weapon_off == a.weapon_off
+	print("(the next ConfigFile parse ERROR is expected: the corrupt-file check)")
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string("[meta\nversion = = ][[ not a config \u0000")
+	f.close()
+	var c: SaveGame = SaveGame.load_from(p)
+	var corrupt_ok: bool = c.earned.is_empty() and c.best.is_empty() and c.weapon_off.is_empty()
+	var cf := ConfigFile.new()
+	cf.set_value("meta", "version", 999)
+	cf.set_value("earned", "ach_kills", true)
+	cf.save(p)
+	var d: SaveGame = SaveGame.load_from(p)
+	var version_ok: bool = d.earned.is_empty()
+	SaveGame.erase(p)
+	var e: SaveGame = SaveGame.load_from(p)
+	var missing_ok: bool = e.earned.is_empty() and not FileAccess.file_exists(p)
+	_check(same and corrupt_ok and version_ok and missing_ok,
+			"save: round trip %s, corrupt file -> defaults %s, other version -> defaults %s, missing -> defaults %s" % [same, corrupt_ok, version_ok, missing_ok])

@@ -11,7 +11,10 @@ billboard pixel sprites in a 3D world, desktop and desktop Web. M0 (the movement
 the repository holds **M1** (GDD §14, §15.0): the run, pickups, level-up cards, eight weapons and
 their evolutions, tomes through one stat path, the seeded map with its points of interest (Soul
 Fonts, coffins, grave mounds, the Boss Gate) and 19 relics, the Covenant's kinds (the Radiant Inquisitor's holy ground, the Banner Bearer's aura) with elites, the
-Cathedral Guardian miniboss, Sir Alaric, the Reckoning, the HUD and the bot. Add content as described
+Cathedral Guardian miniboss, Sir Alaric, the Reckoning, the HUD and the bot, plus a title screen, the
+Arsenal and a save of achievement unlocks (`SaveGame` is the only thing that touches `user://`; the sim
+sees only the plain `Sim.blocked` set). The eight current weapons are the originals (owner: no more
+originals); every weapon added later is unlockable and switchable (a row in `unlock_data.gd`). Add content as described
 in `docs/m1/EXTENDING.md` (new files plus a data row, no shared-file rewrites). The bot's survival
 is a crash check: never tune game numbers to it (owner decision, GDD §15.0).
 

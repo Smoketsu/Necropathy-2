@@ -36,10 +36,41 @@ godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapon
 godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god]
 ```
 
-A run is one 10:00 depth. Death ends it with a results panel (time, level, kills, gold); Restart
-(or R) starts a new run on the next seed. At 0:00 the Reckoning floods the map with escalating,
+The game opens on a small **title screen** (Play, Arsenal, the seed of the next run; GDD §15.0 "Save, title
+screen, Arsenal and unlocks"); `-- --bot`, `?bot` on the Web and the autotest go straight into a run.
+A run is one 10:00 depth. Death ends it with a results panel (time, level, kills, gold, any new unlocks);
+Restart (or R) starts a new run on the next seed, Title goes back to the title screen. At 0:00 the Reckoning floods the map with escalating,
 near-unbeatable enemies. Sir Alaric arrives when the Boss Gate opens (`--boss-at=T` opens it at T s,
 also with `-- --bot` in the 3D view); killing him clears the depth. No menus beyond that.
+
+## Save, Arsenal and unlocks
+
+One small class, `SaveGame` (`scripts/meta/save_game.gd`), owns the save: a ConfigFile at
+`user://necropathy2_save.cfg` (the browser's storage on the Web) with a version number, holding the
+achievements earned, the best value each condition counter reached in one run and which unlockable weapons are
+switched off; a missing, corrupt or other-version file gives the defaults. Nothing else touches `user://`; the
+autotest and the self-check never read or write it and play with everything unlocked and on.
+
+- **Originals:** the eight weapons (Shadow Bolt, Skeleton Warrior, Bone Spear, Shadow Blast, Skeleton Archer, Bone
+  Hounds, Orb Shield, Soul Chains) are always in the pool and cannot be switched off (owner). Every weapon added later
+  gets a row in `scripts/data/unlock_data.gd` and an on / off switch in the Arsenal once unlocked.
+- **Locked today** (`UnlockData.ROWS`; each condition is met in one normal run): Leaper's Skull (evolve any weapon),
+  Sled of Ribs (kill 1,000 enemies), Gravedigger's Lodestone (reach level 30), Tome of the Pact (defeat Sir Alaric),
+  Tome of Fate (survive 1:00 of the Reckoning). Neither tome is any weapon's evolution pair.
+- **One path:** `Unlocks.offerable(sim.blocked, id)`, read by the card draw (`LevelUps`) and the relic roll
+  (`Relics.roll()`). `Sim.blocked` is plain data built from the save once, before the run (`SaveGame.blocked()`),
+  so a seed with the same set always plays the same run.
+- **Earning:** Main checks the run's counters (`Unlocks.counters()`) after every tick and at the end: a newly met
+  condition is earned and saved at once, shows a gold banner in the run (`UnlockBanner`) and is listed on the results
+  panel; the best counters are recorded when the run ends. A run that used any debug cheat (the DEBUG tag) earns
+  nothing and records nothing. The debug menu's Run tab has Unlock all and Reset save (asks first).
+- **Arsenal** (from the title screen): Weapons, Tomes and Relics tabs with icons and names; originals say
+  "Original", unlocked extra weapons have a switch (saved), locked items show a dark silhouette, a dimmed name and the
+  condition with progress for counters (e.g. "640 / 1,000").
+
+![The title screen](docs/models/menu_title.png)
+![The Arsenal's relics, three locked](docs/models/menu_arsenal_relics.png)
+![An unlock banner in a run](docs/models/menu_unlock_banner.png)
 
 ## Controls
 
@@ -53,6 +84,7 @@ also with `-- --bot` in the 3D view); killing him clears the depth. No menus bey
 | Dash-slide: keep Grave Step's speed | Hold slide as the dash ends (or press it within 0.1 s) | Hold B |
 | Interact (wake a Soul Font, open a coffin or the Boss Gate) | E | X |
 | Pick a level-up card | Click it, or 1 / 2 / 3 (the mouse is freed while the cards show) | |
+| Menus (title, Arsenal, results) | Mouse, or Tab / arrows and Enter; Esc leaves the Arsenal | D-pad and A; B leaves the Arsenal |
 | Debug menu (testing; pauses the run, frees the mouse) | F1 or ` (backquote; F1 may open the browser's help on the Web) | |
 
 **Debug menu** (every build, the live Web build too; GDD §15.0 "Debug menu"): a paused overlay in
@@ -152,6 +184,12 @@ scripts/sim/                        the simulation (headless)
   spatial_hash.gd                   grid on the ground plane, rebuilt every tick
   player_input.gd                   one tick of intent (from the view or the bot)
   bot.gd                            farms crystals, hops to and slides the ramps, visits points of interest, picks cards
+scripts/data/unlock_data.gd         the original weapons, the locks (achievement, target, condition, text), save path and version
+scripts/sim/unlocks.gd              the one "is this offered?" answer, the run's blocked set, the run counters the conditions read
+scripts/meta/save_game.gd           the save file's one owner: achievements, best counters, weapon switches
+scripts/view/title_screen.gd        Play, Arsenal, seed
+scripts/view/arsenal_menu.gd        the Arsenal: Weapons / Tomes / Relics, originals, switches, locked rows with progress
+scripts/view/unlock_banner.gd       the in-run "Unlocked: ..." line
 scripts/test/autotest.gd            full-depth headless run, summary lines, exit code
 scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
 scripts/test/evolution_check.gd     asserts the evolution rule (run by the autotest before its run)
@@ -304,6 +342,7 @@ hostile_shots: fired=… hits=… damage=… dropped=… | attacks: <kind> v<vol
 holy_ground: zones=… dmg=… burning_end=…            Radiant Inquisitors' zones and their damage to the necromancer
 banners: hurried_enemy_s=… peak=…                  enemy-seconds hurried by Banner Bearers, most at once
 reckoning: not reached | started_at=… lasted=… spawned=… mult_end=…
+unlocks: offerable=…/… locked_on_fresh_save=… would_earn=<ids>|none counters={…}   never reads the save
 health: stuck_units=… nan_ticks=…
 summary end
 ```
@@ -383,6 +422,8 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).
 - Running ignores slope steepness, so the steep backs of the ramps can be run straight up.
-- No menus (only the debug overlay), audio or saves.
+- Menus are the title screen, the Arsenal, the results panel and the debug overlay (no settings, no audio). The
+  save holds only the unlock state. The title screen has a plain background (no 3D scene behind it). The corrupt-save
+  self-check makes the engine print one expected ConfigFile parse ERROR (labelled in the output).
 - The clutter is built once for the whole 300 m map at startup (~8,000 quads); a bigger map would
   want it built per chunk around the player.

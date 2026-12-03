@@ -5,7 +5,7 @@
 ## RunStats.add(), Shots.fire() for the Leaper's Skull's bolts). The movement relics read the
 ## motor's own counters and flags (hops_total, steps_used, sliding) and never change the motor.
 ## roll() draws a relic with the run's seeded RNG (RELIC_RARITY_ODDS, Luck raising the
-## rarer ones, then uniform among that rarity in row order). Coffins call grant_random();
+## rarer ones, then uniform among that rarity's offerable rows in row order; Unlocks.offerable()). Coffins call grant_random();
 ## a boss or any later source can call grant() / grant_random() the same way.
 class_name Relics
 extends RefCounted
@@ -111,8 +111,12 @@ func roll(sim: Sim) -> int:
 			break
 	var pool := PackedInt32Array()
 	for i in RD.ROWS.size():
-		if int(RD.ROWS[i]["rarity"]) == rarity:
+		if int(RD.ROWS[i]["rarity"]) == rarity and Unlocks.offerable(sim.blocked, RD.ROWS[i]["id"]):
 			pool.append(i)
+	if pool.is_empty():  # every relic of that rarity locked: fall back to the offerable commons
+		for i in RD.ROWS.size():
+			if int(RD.ROWS[i]["rarity"]) == 0 and Unlocks.offerable(sim.blocked, RD.ROWS[i]["id"]):
+				pool.append(i)
 	return pool[sim.rng.randi_range(0, pool.size() - 1)]
 
 

@@ -7,8 +7,11 @@
 ## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites) and the
 ## rigged models (WorldModels),
 ## the HUD, the card screen (the mouse is released while it shows and recaptured
-## after), the results panel with Restart and the debug menu (F1 / backquote; it pauses
-## the run); it steps the Sim at the fixed 60 Hz
+## after), the results panel with Restart and Title and the debug menu (F1 / backquote; it pauses
+## the run); it steps the Sim at the fixed 60 Hz. At launch, and after Title, it shows the title
+## screen (Play, Arsenal, seed) instead; `-- --bot` / `?bot` and a Restart go straight into a run.
+## It owns the save (SaveGame): a run's blocked set comes from it before the run starts, and new
+## unlocks are earned, bannered and saved as their conditions come true (never in a cheated run)
 ## physics tick. The view only reads the Sim and hands it one PlayerInput per tick
 ## or a card pick (GDD §13: simulation separate from view); the debug menu acts on it only
 ## through DebugCheats, between ticks.
@@ -16,6 +19,7 @@ extends Node3D
 
 const V := preload("res://scripts/data/view_data.gd")
 const U := preload("res://scripts/data/ui_data.gd")
+const UD := preload("res://scripts/data/unlock_data.gd")
 
 ## The simulation being shown.
 var sim: Sim
@@ -83,6 +87,24 @@ var boss_at: float = -1.0
 var mouse_was_captured: bool = false
 ## Seed of the next run after a Restart (-1 = take it from the command line).
 static var restart_seed: int = -1
+## True: the next scene load goes straight into a run (Restart); false: it shows the title screen.
+static var skip_title: bool = false
+## The save (achievements, best counters, weapon switches); loaded at startup, written only through SaveGame.
+var save: SaveGame
+## The title screen's layer while it shows (null in a run).
+var title_layer: CanvasLayer = null
+## `--weapons=` from the command line, for the view's runs (testing).
+var start_weapons := PackedStringArray()
+## `--tomes=` from the command line, for the view's runs (testing).
+var start_tomes := PackedStringArray()
+## `--gold=N` from the command line: gold a view run starts with (testing), gold.
+var start_gold_arg: int = 0
+## The in-run unlock banner.
+var banner: UnlockBanner
+## Banner lines of the unlocks this run earned (listed on the results panel).
+var earned_lines := PackedStringArray()
+## True once this run's end was recorded in the save.
+var run_recorded: bool = false
 
 
 func _ready() -> void:
@@ -115,18 +137,39 @@ func _ready() -> void:
 		get_tree().quit(Autotest.run(seed_value, seconds, weapons, tomes, evolve_at, boss_at))
 		return
 	InputSetup.ensure()
+	save = SaveGame.load_from()
 	if restart_seed >= 0:
 		seed_value = restart_seed
+	start_weapons = weapons
+	start_tomes = tomes
+	start_gold_arg = start_gold
+	var web_bot: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("bot")
+	var want_bot: bool = args.has("--bot") or web_bot
+	if want_bot or skip_title:
+		skip_title = false
+		_start_run(seed_value, want_bot)
+	else:
+		_show_title(seed_value)
+	if args.has("--capture-mouse"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Builds the run's world, sim and HUD on `seed_value` (`with_bot`: the bot plays). The run's
+## blocked set (Unlocks) comes from the save once, here, before the first tick.
+func _start_run(seed_value: int, with_bot: bool) -> void:
+	if title_layer != null:
+		title_layer.queue_free()
+		title_layer = null
 	run_seed = seed_value
 	sim = Sim.new(seed_value)
-	var web_bot: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("bot")
-	if args.has("--bot") or web_bot:
+	sim.blocked = save.blocked()
+	if with_bot:
 		bot = Bot.new()
-		bot.allowed_weapons = weapons  # --weapons / --tomes work for the view's bot as in the autotest
-		bot.allowed_tomes = tomes
-	sim.gold = start_gold  # --gold=N (view testing: coffins right away)
-	sim.level_ups.forced_weapons = weapons  # and put those on the offers in any view run (testing)
-	sim.level_ups.forced_tomes = tomes
+		bot.allowed_weapons = start_weapons  # --weapons / --tomes work for the view's bot as in the autotest
+		bot.allowed_tomes = start_tomes
+	sim.gold = start_gold_arg  # --gold=N (view testing: coffins right away)
+	sim.level_ups.forced_weapons = start_weapons  # and put those on the offers in any view run (testing)
+	sim.level_ups.forced_tomes = start_tomes
 	cam_pivot = sim.motor.pos
 	_build_world()
 	sprites = WorldSprites.new()
@@ -141,8 +184,63 @@ func _ready() -> void:
 	add_child(fx)
 	_build_hud()
 	restart_seed = seed_value + 1
-	if args.has("--capture-mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Shows the title screen (and from it the Arsenal); Play starts a run on the seed in its field.
+func _show_title(seed_value: int) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	title_layer = CanvasLayer.new()
+	add_child(title_layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var theme := Theme.new()
+	theme.default_font = load(U.FONT)
+	theme.default_font_size = U.SIZE_BODY
+	root.theme = theme
+	title_layer.add_child(root)
+	var title := TitleScreen.new()
+	title.default_seed = seed_value
+	title.play_pressed.connect(func(s: int) -> void: _start_run(s, false))
+	title.arsenal_pressed.connect(func() -> void:
+		title.visible = false
+		var menu := ArsenalMenu.new()
+		menu.save = save
+		menu.closed.connect(func() -> void:
+			menu.queue_free()
+			title.visible = true
+			title.play_button.grab_focus())
+		root.add_child(menu))
+	root.add_child(title)
+
+
+## Earns every achievement this run's counters meet (not in a run that used a debug cheat), saves,
+## and queues its banner; at the end of the run also records the best counters, once.
+func _check_unlocks() -> void:
+	if sim.cheated or run_recorded:
+		return
+	var c: Dictionary = Unlocks.counters(sim)
+	var got: Array[Dictionary] = Unlocks.newly_met(UD.ROWS, c, save.earned)
+	for row: Dictionary in got:
+		save.earned[row["id"]] = true
+		var line: String = "Unlocked: %s  (%s)" % [_target_name(row), row["name"]]
+		earned_lines.append(line)
+		banner.show_unlock(line)
+	var over: bool = sim.state == Sim.State.DEAD or sim.state == Sim.State.CLEARED
+	if over:
+		save.record(c)
+		run_recorded = true
+		results.set_unlocks(earned_lines)
+	if over or not got.is_empty():
+		save.save()
+
+
+## The display name of a lock row's target (a weapon, tome or relic).
+static func _target_name(row: Dictionary) -> String:
+	var tables: Dictionary = {"weapon": WeaponData.ROWS, "tome": TomeData.ROWS, "relic": RelicData.ROWS}
+	for r: Dictionary in tables[row["kind"]]:
+		if r["id"] == row["target"]:
+			return r["name"]
+	return row["target"]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -173,6 +271,7 @@ func _physics_process(delta: float) -> void:
 	if sim.state != Sim.State.PLAYING:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_check_unlocks()  # the run just ended: record it once
 		return
 	if boss_at >= 0.0 and sim.t >= boss_at:
 		sim.boss_requested = true
@@ -180,6 +279,7 @@ func _physics_process(delta: float) -> void:
 		var b: PlayerInput = bot.think(sim)
 		sim.step(b)
 		yaw = lerp_angle(yaw, b.yaw, 0.08)  # the camera eases after the bot's aim
+		_check_unlocks()
 		return
 	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	yaw -= look.x * V.STICK_LOOK_SPEED * delta
@@ -192,6 +292,7 @@ func _physics_process(delta: float) -> void:
 	inp.step_pressed = Input.is_action_just_pressed("grave_step")
 	inp.interact_pressed = Input.is_action_just_pressed("interact")
 	sim.step(inp)
+	_check_unlocks()
 
 
 func _process(delta: float) -> void:
@@ -362,15 +463,22 @@ func _build_hud() -> void:
 	cards = CardScreen.new()
 	cards.picked.connect(_on_card)
 	root.add_child(cards)
+	banner = UnlockBanner.new()
+	root.add_child(banner)
 	results = ResultsPanel.new()
-	results.restart.connect(func() -> void: get_tree().reload_current_scene())
+	results.restart.connect(func() -> void:
+		skip_title = true
+		get_tree().reload_current_scene())
+	results.title_requested.connect(func() -> void: get_tree().reload_current_scene())
 	root.add_child(results)
 	debug = DebugMenu.new()
 	debug.sim = sim
 	debug.fx = fx
 	debug.run_seed = run_seed
+	debug.save = save
 	debug.restart_requested.connect(func(seed_value: int) -> void:
 		restart_seed = seed_value
+		skip_title = true
 		get_tree().reload_current_scene())
 	debug.effects_toggled.connect(func(on: bool) -> void: fx.visible = on)
 	debug.models_toggled.connect(func(on: bool) -> void:

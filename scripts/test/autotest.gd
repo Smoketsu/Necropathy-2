@@ -121,6 +121,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	print("grave_step_slide: carries=%d peak=%.2f m/s last_after_2s=%.2f m/s" % [sim.motor.carries, sim.carry_top, sim.carry_2s])
 	_map_lines(sim, bot)
 	_enemy_lines(sim)
+	_unlock_line(sim)
 	print("health: stuck_units=%d nan_ticks=%d" % [sim.stuck_max, sim.nan_ticks])
 	print("summary end")
 	print("perf: %.3f ms/tick (wall time, not part of the summary)" % [float(usec) / 1000.0 / float(maxi(1, sim.ticks))])
@@ -213,3 +214,23 @@ static func _enemy_lines(sim: Sim) -> void:
 		print("reckoning: started_at=%.1f s lasted=%.1f s spawned=%d mult_end=%.1f" % [sim.reckoning.started_at, sim.reckoning.lasted(sim), sim.reckoning.spawned, sim.reckoning.mult])
 	else:
 		print("reckoning: not reached")
+
+
+## The unlock system's line: how many weapons, tomes and relics this run could offer (the autotest
+## plays with everything unlocked and on; it never reads or writes the save), how many a fresh save
+## would lock, and which achievements this run's counters would have earned (not in a cheated run).
+static func _unlock_line(sim: Sim) -> void:
+	var W := preload("res://scripts/data/weapon_data.gd")
+	var T := preload("res://scripts/data/tome_data.gd")
+	var UD := preload("res://scripts/data/unlock_data.gd")
+	var all: int = W.ROWS.size() + T.ROWS.size() + RD.ROWS.size()
+	var n: int = 0
+	for table: Array in [W.ROWS, T.ROWS, RD.ROWS]:
+		for row: Dictionary in table:
+			n += 1 if Unlocks.offerable(sim.blocked, row["id"]) else 0
+	var would := PackedStringArray()
+	if not sim.cheated:
+		for row: Dictionary in Unlocks.newly_met(UD.ROWS, Unlocks.counters(sim), {}):
+			would.append(row["id"])
+	print("unlocks: offerable=%d/%d locked_on_fresh_save=%d would_earn=%s counters=%s" % [n, all, Unlocks.blocked_set(UD.ROWS, {}, {}).size(),
+			",".join(would) if not would.is_empty() else "none", Unlocks.counters(sim)])

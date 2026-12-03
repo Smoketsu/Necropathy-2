@@ -1,0 +1,41 @@
+## UnlockData: what is locked behind an achievement, and which weapons are originals (GDD §9,
+## §15.0 "Save, title screen, Arsenal and unlocks"). The eight original weapons are always in the
+## pool and can never be switched off (owner: "The original weapons shouldn't be able to be turned
+## off, but ones you unlock via achievements will"); every weapon added later gets a row here and
+## can be switched off in the Arsenal once unlocked. Tomes and relics are locked sparingly (owner:
+## "let's do this more sparingly"), never one an original weapon needs to evolve. Read by Unlocks,
+## SaveGame, the Arsenal menu and the autotest. Data only, no logic.
+##
+## Row keys:
+##   id      String  the achievement's id (saved when earned);
+##   name    String  the achievement's name (banner, end screen);
+##   kind    String  what it unlocks: "weapon", "tome" or "relic";
+##   target  String  the id of that weapon (WeaponData), tome (TomeData) or relic (RelicData);
+##   type    String  the condition, a run counter (Unlocks.counters()): "boss_kills" (depth bosses
+##                   killed in the run), "evolutions" (weapons evolved in the run), "level" (level
+##                   reached in the run), "kills" (enemies killed in the run), "reckoning_s" (s
+##                   survived past 0:00 in the run);
+##   value   int     the counter must reach this in one run;
+##   text    String  the condition as the Arsenal writes it.
+class_name UnlockData
+extends RefCounted
+
+## Save file format version (a file with another version falls back to defaults).
+const SAVE_VERSION: int = 1  # TUNING (not in GDD)
+## The save file (on the Web, the browser's storage). Only SaveGame touches it.
+const SAVE_PATH: String = "user://necropathy2_save.cfg"  # TUNING (not in GDD)
+
+## The original weapons: always offered, never switchable (owner: "8 weapons total is enough").
+const ORIGINAL_WEAPONS: Array[String] = ["shadow_bolt", "skeleton_warrior", "bone_spear", "shadow_blast", "skeleton_archer", "bone_hounds", "orb_shield", "soul_chains"]  # GDD §15.0, owner decision
+
+## Seconds an unlock banner stays on screen in a run, s (real time).
+const BANNER_TIME: float = 4.0  # TUNING (not in GDD)
+
+## Every lock, in Arsenal order.
+const ROWS: Array[Dictionary] = [
+	{"id": "ach_evolve", "name": "Transfigured", "kind": "relic", "target": "leapers_skull", "type": "evolutions", "value": 1, "text": "Evolve any weapon in a run"},  # TUNING (not in GDD)
+	{"id": "ach_kills", "name": "Thousand Graves", "kind": "relic", "target": "sled_ribs", "type": "kills", "value": 1000, "text": "Kill 1,000 enemies in one run"},  # TUNING (not in GDD)
+	{"id": "ach_level", "name": "Deep Lore", "kind": "relic", "target": "lodestone", "type": "level", "value": 30, "text": "Reach level 30 in one run"},  # TUNING (not in GDD)
+	{"id": "ach_alaric", "name": "Gravebreaker Broken", "kind": "tome", "target": "curse", "type": "boss_kills", "value": 1, "text": "Defeat Sir Alaric"},  # TUNING (not in GDD)
+	{"id": "ach_reckoning", "name": "Outlast the End", "kind": "tome", "target": "luck", "type": "reckoning_s", "value": 60, "text": "Survive 1:00 of the Reckoning"},  # TUNING (not in GDD)
+]
