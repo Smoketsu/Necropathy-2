@@ -88,10 +88,39 @@ const MODEL_SCALE: float = 1.0  # TUNING (not in GDD)
 const ELITE_RIM_COLOR: Color = Color(1.0, 0.75, 0.25)  # GDD §7 gold, value TUNING
 ## Sharpness of an elite's edge glow, exponent (higher = thinner rim).
 const ELITE_RIM_POWER: float = 2.5  # TUNING (not in GDD)
-## Name of the one walk action in every model.
+## Names of the three actions every rigged character has (walk, a looping idle, one attack that
+## starts and ends on the idle's first pose; tools/models/author_char_anims.py).
 const WALK_ANIM: StringName = &"walk"  # TUNING (not in GDD)
+## See WALK_ANIM.
+const IDLE_ANIM: StringName = &"idle"  # TUNING (not in GDD)
+## See WALK_ANIM.
+const ATTACK_ANIM: StringName = &"attack"  # TUNING (not in GDD)
 ## Walk-cycle frames baked for a crowd model, count (one MultiMesh, so one draw call, per frame).
 const BAKE_FRAMES: int = 12  # TUNING (not in GDD)
+## Attack frames baked for a crowd model, count (sampled from its first to its last pose, ends included).
+const ATTACK_FRAMES: int = 8  # TUNING (not in GDD), coordinator brief: about 6-8
+## Idle frames baked for a crowd model, count (one loop, evenly spaced).
+const IDLE_FRAMES: int = 4  # TUNING (not in GDD), coordinator brief: 3-4 is enough
+## Moment of each model's attack that is the hit, s from the clip's start (the authored contact:
+## the warrior's slash, the recruit's thrust, the footman's stab, Sir Alaric's hammer landing, the
+## necromancer's cast release). The view starts a clip this long before the sim's hit where it can.
+const ATTACK_HIT: Dictionary = {  # TUNING (not in GDD), from the authored clips (commit f3a8b53)
+	"res://assets/models/necromancer_rigged.glb": 0.167,
+	"res://assets/models/skeleton_warrior_rigged.glb": 0.208,
+	"res://assets/models/covenant_recruit_rigged.glb": 0.208,
+	"res://assets/models/footman_rigged.glb": 0.208,
+	"res://assets/models/sir_alaric_rigged.glb": 0.708,
+}
+## Cross-fade between a skinned figure's idle and walk, s.
+const ANIM_BLEND: float = 0.12  # TUNING (not in GDD), coordinator brief: about 0.1-0.15 s
+## Fade in and out of a skinned figure's attack over its idle or walk, s.
+const ATTACK_FADE: float = 0.06  # TUNING (not in GDD)
+## Least time between two of the necromancer's cast animations, s (casts in between are not
+## shown: with several spells he would otherwise twitch constantly).
+const CAST_MIN_GAP: float = 0.45  # TUNING (not in GDD), coordinator brief: about 0.4 s
+## First bone of the necromancer's upper body: the cast plays on it and every bone under it, so
+## his legs keep walking (AnimationTree one-shot with a bone filter).
+const UPPER_BODY_ROOT: String = "Waist"  # TUNING (not in GDD), Tripo's biped rig
 ## Cube size of the far level of detail's vertex clustering, m (CrowdLod): 0.04 m keeps 29% of the
 ## Footman's triangles and 32% of the Recruit's, and is under a pixel at LOD_DISTANCE at 1280×720.
 const LOD_CELL: float = 0.04  # TUNING (not in GDD), owner brief: about 25-35% of the triangles
@@ -105,22 +134,13 @@ const SKINNED_CAP: int = 2  # TUNING (not in GDD)
 const WALK_REF_SPEED: float = 4.5  # TUNING (not in GDD), the recruit's walking speed
 ## Fastest the walk plays, × its authored rate (sprints and dashes would otherwise flail).
 const WALK_MAX_RATE: float = 2.5  # TUNING (not in GDD)
-## Below this ground speed a figure stands (the walk settles into its feet-together pose), m/s.
+## Below this ground speed a figure stands (it plays its idle), m/s.
 const STAND_SPEED: float = 0.4  # TUNING (not in GDD)
-## The two foot bones of every rig; the walk's "standing" pose is where they are closest.
+## The two foot bones of every rig; the walk's "standing" pose is where they are closest (the
+## pose a corpse falls from).
 const FOOT_BONES: PackedStringArray = ["L_Foot", "R_Foot"]  # TUNING (not in GDD), Tripo's biped rig
 ## Walk-cycle samples searched for the feet-together pose of a skinned model, count.
 const STAND_SAMPLES: int = 24  # TUNING (not in GDD)
-## How fast a skinned figure that stops finishes its step into the standing pose, × the walk's authored rate.
-const STAND_SETTLE_RATE: float = 1.5  # TUNING (not in GDD)
-## How fast the breathing fades in once a figure stands (and out when it walks), 1/s (exponential).
-const STAND_BLEND_RATE: float = 4.0  # TUNING (not in GDD)
-## One breath of a standing skinned figure, s.
-const BREATH_PERIOD: float = 3.2  # TUNING (not in GDD)
-## Height swell at the top of a breath, share of the figure's height (0.008 of 2 m = 1.6 cm).
-const BREATH_SCALE: float = 0.008  # TUNING (not in GDD), owner brief: a centimetre or two
-## Forward lean at the top of a breath, rad (0.006 rad leans a 2 m figure's head about 1.2 cm).
-const BREATH_LEAN: float = 0.006  # TUNING (not in GDD)
 ## How fast a model turns toward its heading, 1/s (exponential: ~95% of the turn in 3 / rate s).
 const TURN_RATE: float = 12.0  # TUNING (not in GDD)
 

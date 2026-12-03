@@ -260,10 +260,11 @@ scripts/test/evolution_check.gd     asserts the evolution rule (run by the autot
 scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use; hands model figures to WorldModels
 scripts/view/crowd_lod.gd           the crowds' far level of detail: vertex clustering at bake time (pure functions)
-scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned; recruits, footmen (and the gilded
-                                    Shielded Footman) and Skeleton Warrior ghosts (the Death Knight bigger and blue) as baked walk
-                                    frames (one MultiMesh per frame, per-instance scale / tint / glow); standing figures settle
-                                    into the feet-together pose (skinned ones breathe)
+scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned (AnimationTree: idle / walk cross-fade,
+                                    the cast on the necromancer's upper body, Alaric's slam timed to his Hammerfall); recruits,
+                                    footmen (and the gilded Shielded Footman) and Skeleton Warrior ghosts (the Death Knight bigger
+                                    and blue) as baked walk, attack and idle frames (one MultiMesh per frame, per-instance
+                                    scale / tint / glow)
 scripts/view/debug_menu.gd         the debug overlay (F1 / backquote): tabs of actions built from the data tables, readouts
 scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts, shot trails, Shadow Blast rings, death puffs,
                                     cast flashes): one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
@@ -280,7 +281,7 @@ scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
 shaders/                            upright billboard, additive soul-teal ghost, ghost model (teal rim), crowd model / corpse
                                     (lit, per-instance tint, flash, rim, dithered fade) and terrain shaders
-assets/models/                      the rigged models (`*_rigged.glb`, one `walk` each) and the earlier model tests
+assets/models/                      the rigged models (`*_rigged.glb`: `walk`, `idle`, `attack` each) and the earlier model tests
 assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Covenant kinds, Sir Alaric, bolts, crystal; objects/:
                                     font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the 19 relics); the Dec 3
                                     content batch copied from N1 (`Vampire-Survivors-Clone-Lol/assets/sprites/`), unchanged:
@@ -447,9 +448,19 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   pickups (xvfb + llvmpipe, sim paused): 179k → 230k primitives, 88 → 122 draw calls, 84 → 71 ms/frame (the
   alpha-tested billboards cost llvmpipe more than the opaque props). The models switch in the debug menu covers them.
 - Only six figures are 3D models (the necromancer, the Covenant Recruit, the Crimson Footman and its Shielded elite,
-  the Skeleton Warrior's ghosts and Death Knights, Sir Alaric; GDD §15.0); everything else is still a billboard. The models only walk (no
-  authored attack, hit or death animation: hits flash white, deaths fall over and sink, contact jabs and slashes are
-  procedural, GDD §15.0 "Reactions on the models"), stand upright on
+  the Skeleton Warrior's ghosts and Death Knights, Sir Alaric; GDD §15.0); everything else is still a billboard. The models walk, idle and attack
+  (GDD §15.0 "Attack and idle animations in the game"): the necromancer and Sir Alaric through an AnimationTree (idle /
+  walk cross-faded over 0.12 s; the necromancer's cast on his upper body only, at most every 0.45 s, so his legs keep
+  walking; Sir Alaric's slam started 0.708 s before his Hammerfall goes off, read from his kit's windup timer, so the
+  hammer lands on the sim's hit); the crowds as baked frames (8 attack, 4 idle beside the 12 walk frames, the far LOD
+  for enemies too). A warrior ghost's attack is timed from its own attack timer: the wind-up plays over the timer's
+  last 0.208 s so the hit frame lands on the slash tick (a timer that runs out with nothing in reach cuts the wind-up
+  short); a recruit or footman touching the necromancer plays its attack every 0.55 s from the moment it touched. The
+  procedural lunge, twist, jab lean and standing breath are gone for the models (warrior billboards keep their lunge).
+  No hit or death animation: hits flash white, deaths fall over and sink. In a busy scene (250 recruits and footmen
+  around the necromancer, xvfb + llvmpipe, 1280×720): 111 → 121 draw calls, 555k → 631k primitives, ~94-99 ms/frame
+  both (empty pose MultiMeshes draw nothing); startup ~70 ms longer for the extra bakes. Screenshots:
+  `docs/models/anim_ingame_*.png`. Models stand upright on
   slopes. The baked crowds have one far level of detail beyond 25 m of the camera (`CrowdLod`, vertex clustering,
   ~30% of the triangles; GDD §15.0 "Crowd level of detail"): 260 recruits and footmen spread 12-60 m ahead went
   from 508k to 273k primitives a frame and 132 to 100 ms/frame (xvfb + llvmpipe, 1280×720, sim paused; it adds 12

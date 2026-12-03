@@ -58,7 +58,11 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 	var m: NecroMotor = sim.motor
 	if models != null:
 		models.begin(delta)
-	if models == null or not models.put_player(m, player_pos, sim.damage_taken):
+	var cast: bool = false  # a spell fired since the last frame (the model's cast animation); WorldFx drains the events after
+	if sim.fx != null:
+		for e in sim.fx.size():
+			cast = cast or sim.fx.kind[e] == FxEvents.Kind.CAST
+	if models == null or not models.put_player(m, player_pos, sim.damage_taken, cast):
 		_put("p:necromancer", "res://assets/sprites/necromancer.png", sprite_shader, 1, 1.0, player_pos, player_flip)
 
 	# Ghosts: posts around a lagged necromancer (drawing only); a striking ghost flies to its target.
@@ -77,17 +81,17 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		var flip: float = player_flip
 		var prog: float = w.strike_progress(sim, g)
 		var heading: Vector2 = ring_facing  # a model ghost faces the necromancer's way, or its target mid-strike
-		var twist: float = -1e9  # not slashing: the model turns smoothly (see put_ghost)
-		if host.slash_tick[g] >= 0:  # a warrior's slash (an archer's shot): face it, lunge toward it (recoil) and twist through it
-			var age: float = float(sim.ticks - host.slash_tick[g]) * MovementData.TICK
-			if age < FX.SLASH_HOLD:
-				heading = Vector2(cos(host.slash_yaw[g]), sin(host.slash_yaw[g]))
+		var age: float = 1e9  # seconds since its latest slash or shot (large = none)
+		var modelled: bool = models != null and models.has_ghost_model(String(w.row["id"]))  # its attack clip replaces the lunge
+		if host.slash_tick[g] >= 0:  # a warrior's slash (an archer's shot): face it; a billboard lunges toward it (recoil)
+			age = float(sim.ticks - host.slash_tick[g]) * MovementData.TICK
+			if age < FX.SLASH_HOLD or (modelled and host.timer[g] > 0.0 and host.timer[g] <= FX.SLASH_HOLD):
+				heading = Vector2(cos(host.slash_yaw[g]), sin(host.slash_yaw[g]))  # a model winding up faces its last slash's way
 				flip = _face_flip(heading, cam_right, flip)
-			if age < FX.SWING_TIME:
+			if age < FX.SWING_TIME and not modelled:
 				var u: float = age / FX.SWING_TIME
 				var lunge: float = FX.SWING_LUNGE if w.stats.has("arc") else FX.SHOT_KICK
 				p += Vector3(heading.x, 0.0, heading.y) * lunge * sin(PI * u)
-				twist = FX.SWING_TWIST * sin(TAU * u)
 		if host.pounce_tick[g] >= 0:  # a hound's pounce: along its arc out to the landing and back
 			var pu: float = float(sim.ticks - host.pounce_tick[g]) * MovementData.TICK / (2.0 * float(w.stats["travel"]))
 			if pu < 1.0:
@@ -102,7 +106,7 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 			p = p.lerp(e, prog)
 			var side: float = (e - m.pos).dot(cam_right)
 			flip = signf(side) if absf(side) > 0.01 else flip
-		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length(), w.evolved, twist):
+		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length(), w.evolved, age, host.timer[g]):
 			continue
 		_put("g:" + String(w.row["sprite"]), w.row["sprite"], ghost_shader, H.ARMY_CAP, 1.0, p, flip)
 
@@ -124,7 +128,11 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		if sw.alive[i] == 0:
 			continue
 		var ep := Vector3(sw.xs[i], sw.ys[i], sw.zs[i])
-		if models != null and models.put_enemy(sw, i, ep, m.pos):
+		var slam_in: float = -1.0  # seconds until its slam goes off (Sir Alaric's model times its hammer by it)
+		var kit := sim.spawner.behaviours[sw.kind[i]] as CovenantKit
+		if kit != null and kit.mode[i] == CovenantKit.SLAM_WARN:
+			slam_in = kit.timer[i]
+		if models != null and models.put_enemy(sw, i, ep, m.pos, slam_in):
 			continue
 		var spr: String = E.KINDS[sw.kind[i]]["sprite"]
 		_put("e:" + spr, spr, sprite_shader, C.ALIVE_CAP, 1.0, ep, 1.0 if (m.pos - ep).dot(cam_right) >= 0.0 else -1.0)

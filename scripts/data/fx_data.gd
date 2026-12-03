@@ -23,12 +23,10 @@ const SLASH_INNER: float = 0.6  # TUNING (not in GDD)
 const SLASH_COLOR: Color = Color(0.35, 1.0, 0.85, 0.9)  # GDD §11 (soul-teal), value TUNING
 ## Slash arc colour once evolved (Death Knight): a colder blue, and stronger.
 const SLASH_COLOR_EVOLVED: Color = Color(0.5, 0.75, 1.0, 1.0)  # TUNING (not in GDD)
-## Seconds the warrior model's swing lasts (lunge and twist).
+## Seconds a warrior billboard's swing lasts (its lunge; the model plays its attack clip instead).
 const SWING_TIME: float = 0.25  # TUNING (not in GDD)
-## How far the model lunges toward its slash at the swing's peak, m (it recovers to its post).
+## How far a warrior billboard lunges toward its slash at the swing's peak, m (it recovers to its post).
 const SWING_LUNGE: float = 0.35  # TUNING (not in GDD)
-## Largest twist of the model about the vertical axis during the swing, rad (windup, then follow-through).
-const SWING_TWIST: float = 0.6  # TUNING (not in GDD)
 ## Seconds the warrior keeps facing its latest slash before turning back to the necromancer's way.
 const SLASH_HOLD: float = 0.6  # TUNING (not in GDD)
 
@@ -153,16 +151,10 @@ const BOSS_CORPSE_TIME: float = 1.6  # TUNING (not in GDD)
 const BOSS_CORPSE_FALL: float = 0.35  # TUNING (not in GDD)
 ## How far Sir Alaric sinks by the end, m (his model is 4 m tall).
 const BOSS_CORPSE_SINK: float = 2.5  # TUNING (not in GDD)
-## Seconds of one jab of a recruit or footman touching the necromancer (it repeats while in contact).
+## Seconds of one jab of a recruit or footman touching the necromancer (its 0.5 s attack clip, then a beat; it repeats while in contact).
 const JAB_PERIOD: float = 0.55  # TUNING (not in GDD)
-## How far a jab lunges toward the necromancer at its peak, m.
-const JAB_LUNGE: float = 0.3  # TUNING (not in GDD)
-## How far a jab leans forward at its peak, rad.
-const JAB_LEAN: float = 0.3  # TUNING (not in GDD)
 ## Extra distance beyond the sim's contact reach at which the jab still shows, m (enemies jostle at the edge).
 const JAB_SLACK: float = 0.15  # TUNING (not in GDD)
-## How fast the jab fades in on contact and out after, 1/s (linear: 1 / rate s from none to full).
-const JAB_BLEND_RATE: float = 8.0  # TUNING (not in GDD)
 ## Seconds the necromancer's red flash (and the HUD's red edge) lasts after he is hurt.
 const HURT_TIME: float = 0.18  # TUNING (not in GDD)
 ## Least time between two hurt flashes, s (contact damage lands every tick: this makes it pulse).
