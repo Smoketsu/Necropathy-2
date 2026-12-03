@@ -179,9 +179,24 @@ class Rig:
                 tgt = tgt + (grip - tgt) * w
                 R3 = R3.to_quaternion().slerp(Wrot.to_quaternion(), w).to_matrix()
             pole = D3.normalized() @ self.pole0[s + "arm"]
-            Hp = self.ik2(s + "_Upperarm", s + "_Forearm", s + "_Hand", self.len[s + "arm"], tgt, pole)
-            self.over[s + "arm"] = self.last_over
-            self.set_rot(s + "_Hand", R3.to_quaternion() @ self.rest_q[s + "_Hand"])
+            if cfg.get("rigid") == "forearm":
+                # the item is skinned to the FOREARM (the necromancer's staff shaft): move forearm + hand as one rigid piece.  The elbow
+                # goes where that puts the hand on the target, clamped to the upper arm's length; the hand just follows its parent.
+                E0 = self.rest_head[s + "_Forearm"]
+                # in this mode the offset parameters move the ELBOW (the hand ends where the rigid forearm puts it)
+                Ew = D @ (E0 + off) if cfg.get("frame", "chest") == "chest" else E0 + off
+                S = self.head(s + "_Upperarm")
+                v = Ew - S
+                self.over[s + "arm"] = max(0.0, v.length - self.len[s + "arm"][0])
+                self.aim(s + "_Upperarm", s + "_Forearm", v)
+                self.rotate(s + "_Upperarm", Quaternion(), move=Vector((0, 0, 0)))
+                E = self.head(s + "_Forearm")
+                self.set_rot(s + "_Forearm", R3.to_quaternion() @ self.rest_q[s + "_Forearm"])
+                Hp = self.head(s + "_Hand")
+            else:
+                Hp = self.ik2(s + "_Upperarm", s + "_Forearm", s + "_Hand", self.len[s + "arm"], tgt, pole)
+                self.over[s + "arm"] = self.last_over
+                self.set_rot(s + "_Hand", R3.to_quaternion() @ self.rest_q[s + "_Hand"])
             if cfg.get("weapon"):
                 weapon_xf = (R3, Hp)
                 out["hand"] = Hp

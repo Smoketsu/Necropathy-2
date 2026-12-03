@@ -118,3 +118,18 @@ SPECS: dict = {
             "R_x": [(0.02, 1, 0)], "R_y": [(0.03, 2, 0)], "R_z": [(0.05, 1, 0)], "R_rx": [(6.0, 1, 0)]}},
     },
 }
+
+
+# ---- Necromancer `slide`: a looping low ground slide (a pose with a little life, ~1 s).  Hips drop SLIDE hip_z below rest, the right
+# leg leads straight out in front, the left is folded under, the torso leans back ~30 deg with the head kept up, the staff trails
+# behind to the left, the free hand hangs low.  Loop terms are sums of sines over `duration` (whole harmonics, so it is seamless).
+SLIDE: dict = {
+    "duration": 1.0,
+    "base": {"hip_z": -0.45, "hip_y": -0.05, "hip_pitch": -8, "sp_pitch": -24, "hd_pitch": 26, "sp_yaw": 0, "RF_y": 0.62, "RF_x": 0.04, "RF_z": 0.0,
+             "LF_x": 0.20, "LF_y": -0.32, "LF_z": 0.0,
+             "L_x": -0.25, "L_y": 0.0, "L_z": -0.05, "L_ax": -0.12, "L_ay": -1.0, "L_az": 0.22,
+             "R_x": 0.08, "R_y": 0.04, "R_z": 0.10, "R_rx": 20},
+    "terms": {"hip_x": [(0.03, 1, 0)], "hip_roll": [(2.5, 1, 0)], "hip_z": [(0.012, 6, 0), (0.008, 9, 40)], "sp_roll": [(-2.5, 1, 0)],
+              "sp_pitch": [(1.5, 2, 0)], "hd_pitch": [(-1.5, 2, 0)], "sp_yaw": [(2.0, 1, 90)],
+              "L_z": [(0.03, 2, 0)], "L_y": [(0.02, 1, 0)], "L_ax": [(0.05, 1, 0)], "R_z": [(0.03, 2, 90)], "R_y": [(0.02, 1, 0)]},
+}

@@ -19,7 +19,7 @@ FRAMES: int = 8
 AZIMUTHS: tuple = (35, 180, 90)
 
 
-def sheet(name: str, action: str, frames_fn) -> None:
+def sheet(name: str, action: str, frames_fn, views: tuple = None) -> None:
     from PIL import Image
     spec = SPECS[name]
     rp.reset_scene()
@@ -33,15 +33,16 @@ def sheet(name: str, action: str, frames_fn) -> None:
         t.mute = True
     f0, f1 = act.frame_range
     frames = frames_fn(int(round(f0)), int(round(f1)), spec)
-    img = Image.new("RGB", (CELL * len(frames), CELL * len(AZIMUTHS)))
+    views = views or tuple((a, 10) for a in AZIMUTHS)
+    img = Image.new("RGB", (CELL * len(frames), CELL * len(views)))
     tmp = os.path.join(tempfile.gettempdir(), "_char_anim_%d.png" % os.getpid())
     h = spec["height"]
     dist = (h * 0.62 + 0.2) / math.tan(math.radians(14)) + 0.5
-    for r, az in enumerate(AZIMUTHS):
+    for r, (az, el) in enumerate(views):
         for i, f in enumerate(frames):
             bpy.context.scene.frame_set(f)
             hip = arm.matrix_world @ arm.pose.bones["Hip"].head
-            rp._shoot(tmp, Vector((0.0, hip.y, h * 0.5)), dist, az, 10, 28)
+            rp._shoot(tmp, Vector((0.0, hip.y, h * 0.5)), dist, az, el, 28)
             img.paste(Image.open(tmp), (i * CELL, r * CELL))
     out = os.path.join(ROOT, "docs", "models", "anim_%s_%s.png" % (name, action))
     img.save(out)
@@ -49,6 +50,9 @@ def sheet(name: str, action: str, frames_fn) -> None:
 
 
 def main() -> None:
+    if "--slide" in sys.argv:  # the necromancer's looping slide: behind-above (the game camera), three-quarter front, side
+        sheet("necromancer", "slide", lambda a, b, s: [int(round(a + (b - a) * i / FRAMES)) for i in range(FRAMES)], ((180, 32), (35, 10), (90, 10)))
+        return
     names = [a for a in sys.argv[1:] if a in SPECS] or list(SPECS)
     for n in names:
         sheet(n, "attack", lambda a, b, s: sorted(set(int(round(a + (b - a) * i / 7)) for i in range(8)) | {int(round(s["attack"]["hit"] * 24))}))
