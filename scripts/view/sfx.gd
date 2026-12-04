@@ -90,6 +90,10 @@ var seen_crystals: int = 0
 var seen_gold: int = 0
 ## See seen_crystals.
 var seen_level: int = 1
+## Weapons evolved so far (Arsenal.evolved_at.size()): a new one plays "evolve".
+var seen_evolved: int = 0
+## Altar challenges failed so far on the stage (summed over its altars): a new one plays "altar_fail".
+var seen_altar_fails: int = 0
 ## See seen_crystals, HP.
 var seen_taken: float = 0.0
 ## See seen_crystals.
@@ -332,6 +336,7 @@ func _watch(sim: Sim, marks: Array, delta: float) -> void:
 		seen_crystals = sim.crystals
 		seen_gold = sim.gold_picked
 		seen_level = sim.level
+		seen_evolved = sim.arsenal.evolved_at.size()
 		seen_taken = sim.damage_taken
 		seen_hops = m.hops_total
 		seen_landings = m.landings
@@ -375,6 +380,16 @@ func _watch(sim: Sim, marks: Array, delta: float) -> void:
 		play("gold")
 	if sim.level > seen_level:
 		play("level_up")
+	if sim.arsenal.evolved_at.size() > seen_evolved:
+		play("evolve")
+	seen_evolved = sim.arsenal.evolved_at.size()
+	var fails: int = 0
+	for o: MapObject in sim.objects:
+		if o is EvoAltar:
+			fails += (o as EvoAltar).fails
+	if fails > seen_altar_fails:
+		play("altar_fail")
+	seen_altar_fails = fails
 	if sim.damage_taken > seen_taken:
 		play("hurt")
 	seen_crystals = sim.crystals

@@ -69,6 +69,9 @@ const SOUNDS: Dictionary = {  # TUNING (not in GDD), all rows
 	"crystal": {"file": "xp_pickup", "takes": 3, "db": -17.0, "pitch": 1.0, "var": 0.1, "gap": 45, "voices": 3, "prio": 1},
 	"gold": {"file": "xp_pickup", "takes": 3, "db": -14.0, "pitch": 0.75, "var": 0.05, "gap": 80, "voices": 2, "prio": 1},
 	"level_up": {"file": "level_up", "takes": 1, "db": -6.0, "pitch": 1.0, "var": 0.0, "gap": 500, "voices": 1, "prio": 3},
+	"altar": {"file": "boss_telegraph", "takes": 1, "db": -8.0, "pitch": 0.8, "var": 0.0, "gap": 400, "voices": 1, "prio": 3},
+	"evolve": {"file": "ult_decree", "takes": 1, "db": -6.0, "pitch": 1.25, "var": 0.0, "gap": 500, "voices": 1, "prio": 3},
+	"altar_fail": {"file": "player_death", "takes": 1, "db": -9.0, "pitch": 0.7, "var": 0.0, "gap": 500, "voices": 1, "prio": 3},
 	"unlock": {"file": "chest_open", "takes": 1, "db": -6.0, "pitch": 1.0, "var": 0.0, "gap": 500, "voices": 1, "prio": 3},
 	# UI (every Button and Slider gets these by itself).
 	"card_pick": {"file": "card_select", "takes": 1, "db": -6.0, "pitch": 1.0, "var": 0.0, "gap": 100, "voices": 1, "prio": 3},
@@ -92,7 +95,7 @@ const HIT_DEFAULT: String = "enemy_hit"  # TUNING (not in GDD)
 const BLAST_SOUNDS: Dictionary = {  # TUNING (not in GDD)
 	"shadow_blast": "blast", "bone_hounds": "hound_bite", "orb_shield": "orb_burst",
 	"relic_step_shroud": "shroud", "holy_ground": "holy_ground", "banner_bearer": "banner",
-	"curse_skull": "curse", "coin_jar": "jar_break",
+	"curse_skull": "curse", "coin_jar": "jar_break", "evo_altar": "altar",
 }
 ## See BLAST_SOUNDS.
 const BLAST_DEFAULT: String = "blast_misc"  # TUNING (not in GDD)

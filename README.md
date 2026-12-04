@@ -255,6 +255,7 @@ scripts/sim/                        the simulation (headless)
   features.gd                       the height of one terrain feature (ramp, line, half-pipe, rollers, quarter, bowl, gap, hill)
   soul_font.gd, coffin.gd, grave_mound.gd, boss_gate.gd   the points of interest
   poi_gen.gd                        places the later points of interest from its own seeded stream (MapGen's _spot() rules)
+  evo_altar.gd                      Evolution Altar: E with a Ready weapon starts the challenge; a win evolves one
   curse_skull.gd                    Curse Skull: E adds a curse stack (Sim.curses); the curse's factors
   coin_jars.gd                      Coin Jars as plain arrays: broken by passing through, spill gold pickups
   relics.gd                         relics held: grant / roll, triggered effects
@@ -289,8 +290,9 @@ scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts
                                     cast flashes): one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
 scripts/view/hurt_vignette.gd       the red screen edge that pulses when the necromancer is hurt
-scripts/view/map_hud.gd             Boss Gate (or portal) marker, relic row, new-relic line
+scripts/view/map_hud.gd             Boss Gate (or portal) marker, altar marker and challenge countdown, relic row, new-relic line
 scripts/view/portal_beacon.gd       the open portal's column of light and ring
+scripts/view/altar_beacons.gd       the altars' gold columns, the challenge's ring and its marked enemies
 scripts/view/shot_tool.gd           --shot screenshots for documentation
 scripts/view/boss_bar.gd            the boss's (or miniboss's) health bar
 scripts/view/hazard_marks.gd        the enemies' telegraphs: charge lanes, slam discs, shockwave rings, aim lines
@@ -400,10 +402,19 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   three with the 5:30 and 9:00 footman waves) drives every other enemy within 7 m (a dashed circle) 40% faster
   at the necromancer until it dies. **Elites** (gold outline, always drop gold): the Shielded Footman and the Splitting
   Purifier; each has a 15% chance to give a relic. **The miniboss**, the Cathedral Guardian, arrives
-  at 4:00 elapsed (charge and slam); killing it gives a free coffin's reward. The HUD line under the
+  at 4:00 elapsed (charge and slam); killing it drops a free coffin where it fell. The HUD line under the
   clock names the reward (`Relic: …` or `Evolved: …`).
-- **Evolutions:** a weapon at Lv 8 with its paired tome at Lv 5 evolves from the next coffin (or the
-  miniboss); `evolution_data.gd` has the recipes.
+- **Evolutions** (owner Dec 4, 2026; GDD §15.0 "Evolutions: Ready and Mastered"): a weapon is **Ready** at Lv 8
+  with its paired tome at Lv 5 (its level number on the HUD turns gold) and **Mastered** at Lv 15 with the tome
+  at Lv 10 (the Tome of the Shade counts at its own top, Lv 5). Three ways, one function (`Arsenal.evolve()`):
+  a **coffin** (bought, or free) evolves the first Ready weapon, else gives a relic; an **Evolution Altar**
+  (two per stage, gold columns of light; the HUD marks the nearest usable one while a weapon is Ready): E starts
+  a 25 s challenge, three elite-heavy waves, and the necromancer must stay within 27 m (4 s outside fails: the
+  altar goes cold for 90 s); a win evolves one Ready weapon (a card screen of them when several are), then the
+  altar rests 30 s; a **Mastered** weapon puts one gold Evolve card on every level-up offer until taken. The
+  miniboss drops a **free coffin** where it falls, and a stage's boss one beside the portal. Upgrade cards of a
+  weapon or its paired tome show the progress (levels and the tome's name, never the evolved form's name).
+  `evolution_data.gd` has the recipes.
 - **Sir Alaric** (when `Sim.boss_requested` turns true): Divine Charge (a lane, then a dash),
   Hammerfall (a shockwave ring along the ground: jump it), Call to Arms (a guard), his melee, and
   Wrath below half HP. His bar shows at the top of the HUD.
@@ -424,8 +435,13 @@ killed_at=… portal_open=… portal_at=… kills=… reckoning=…` (times in s
 
 `--weapons=a,b` / `--tomes=a,b`: those are always on an offer while a slot is free, no other new
 weapon / tome is offered (offers fill with upgrades, then gold and heal), and the bot takes no other
-(for testing content). `--evolve-at=T`: from T s of play, every weapon that becomes eligible evolves
-at once (testing; in play coffins and the miniboss evolve). `--god`: the necromancer cannot be hurt, to
+(for testing content). `--evolve-at=T`: from T s of play, every weapon that becomes Ready evolves
+at once (testing; in play coffins, altars and Evolve cards evolve). `--altar-at=T`: T s into each stage the
+necromancer is put down at the nearest Evolution Altar and its challenge starts (Ready weapon or not; the bot then
+holds the ring): the crash check of the challenge (`altars:` line: challenges, wins, failures, free coffins).
+The `evolutions:` line names how each evolution happened (`card`, `altar`, `coffin`, `free_coffin`) and when (run
+and stage time); the `pacing:` line adds the level at each stage's end, the top weapon and tome levels and when
+each weapon was Mastered. `--god`: the necromancer cannot be hurt, to
 measure a whole run's level and card pacing (`pacing:` line). Before the run the evolution check asserts
 the rule on a fresh Sim; a failure makes the exit code 1. `--curses=N`: the bot ignores Curse Skulls; this
 activates N of them (map order), the first at 60 s and then every 45 s (`curses:` line).
@@ -433,7 +449,10 @@ activates N of them (map order), the first at 60 s and then every 45 s (`curses:
 The bot commits to a build: it fills its weapon slots, takes only the held weapons' paired tomes
 (another tome only into a slot no paired tome will need), then levels the held weapons (the highest
 first) and their paired tomes; it buys coffins when it has the gold (any distance once a weapon is
-ready to evolve). Its survival is a crash check, not a balance target (owner decision).
+ready to evolve) and opens free coffins at any distance (the boss's before the portal); with a Ready weapon and
+no coffin it can pay for, it starts the nearest usable altar within 130 m and loops 9 m around it until the
+challenge ends; it always takes an Evolve card, and raises a paired tome ahead of weapon upgrades until its
+weapon could be Mastered. Its survival is a crash check, not a balance target (owner decision).
 
 ```
 evolution_check: PASS|FAIL (eligible before=…)    (before the summary)

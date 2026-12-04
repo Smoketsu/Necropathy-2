@@ -4,7 +4,11 @@
 ## (tx, ty, tz) instead of the chase camera; `--shot-nofog` turns the fog off (a whole-map view);
 ## `--shot-ride=x,z,heading,speed` starts the necromancer at (x, z) sliding along `heading` (rad,
 ## 0 = +x) at `speed` m/s with slide held and no other input (no bot), to catch a ride on a
-## feature with the chase camera. View only: the sim is stepped as in any run.
+## feature with the chase camera. `--shot-evo=card` stages a Mastered Shadow Bolt (and a Lv 30 Bone Spear,
+## two-digit levels on the HUD) with a level-up owed, so the gold Evolve card shows; `--shot-evo=altar`
+## stages a Ready Shadow Bolt and starts the nearest Evolution Altar's challenge with the necromancer at it
+## (the stand-in levels go through DebugCheats, so the HUD shows DEBUG; no XP is gained in the altar scene). View only otherwise: the sim is
+## stepped as in any run.
 class_name ShotTool
 extends RefCounted
 
@@ -24,6 +28,8 @@ var no_fog: bool = false
 var ride: bool = false
 ## The ride's start (x, z), heading (rad) and speed (m/s).
 var ride_row: PackedFloat32Array = PackedFloat32Array()
+## `--shot-evo=` staging: "card", "altar" or "" (none).
+var evo: String = ""
 ## Real seconds since the run started, s.
 var age: float = 0.0
 
@@ -44,13 +50,32 @@ static func from_args(args: PackedStringArray) -> ShotTool:
 		elif a.begins_with("--shot-ride="):
 			s.ride_row = PackedFloat32Array(Array(a.get_slice("=", 1).split_floats(",")))
 			s.ride = true
+		elif a.begins_with("--shot-evo="):
+			s.evo = a.get_slice("=", 1)
 		elif a == "--shot-nofog":
 			s.no_fog = true
 	return s
 
 
-## Puts the necromancer on its ride (call once, after the sim is made).
+## Puts the necromancer on its ride, or stages the --shot-evo scene (call once, after the sim is made).
 func start(sim: Sim) -> void:
+	const R := preload("res://scripts/data/run_data.gd")
+	if evo == "card" or evo == "altar":
+		var card: bool = evo == "card"
+		DebugCheats.weapon_up(sim, "shadow_bolt", (R.EVO_MASTERED_WEAPON if card else R.EVO_READY_WEAPON) - 1)
+		DebugCheats.tome_up(sim, "attack_speed", R.EVO_MASTERED_TOME if card else R.EVO_READY_TOME)
+		DebugCheats.weapon_up(sim, "bone_spear")
+		DebugCheats.weapon_up(sim, "bone_spear", 29)
+		if card:
+			sim.level_ups.pending += 1
+		else:
+			sim.stats.add(StatData.Stat.XP_GAIN, 0.0, -1.0)  # no XP while staged: no level-up screen covers the challenge
+			for o: MapObject in sim.objects:
+				if o is EvoAltar:
+					sim.motor.pos = o.pos + Vector3(4.0, 0.0, 0.0)
+					sim.motor.pos.y = sim.ground.height(sim.motor.pos.x, sim.motor.pos.z)
+					(o as EvoAltar).start(sim)
+					break
 	if not ride:
 		return
 	var m: NecroMotor = sim.motor

@@ -10,7 +10,9 @@
 ## every eligible weapon at T s (testing; coffins and the miniboss do it in play);
 ## `--boss-at=T` opens each stage's Boss Gate T s into the stage; `--curses=N` activates N Curse Skulls (the bot ignores
 ## them), the first at AUTOTEST_CURSE_FIRST and then every AUTOTEST_CURSE_GAP s; `--god` makes the necromancer unkillable (Sim.god),
-## to measure a whole run's level and card pacing (the bot's survival is only a crash check).
+## to measure a whole run's level and card pacing (the bot's survival is only a crash check);
+## `--altar-at=T` starts an Evolution Altar's challenge T s into each stage (the nearest altar; the
+## necromancer is put down at it, standing in for the walk; Ready weapon or not) for the crash check.
 ## Returns the exit code: 0 = completed with no NaN, no stuck unit and a passing
 ## evolution check, 1 = otherwise.
 class_name Autotest
@@ -69,6 +71,15 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--curses="):
 			curses_wanted = int(a.trim_prefix("--curses="))
+	var altar_at: float = -1.0  # --altar-at=T: stage time of each stage's forced altar challenge, s (< 0 = never)
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--altar-at="):
+			altar_at = float(a.get_slice("=", 1))
+	var altar_done: int = 0  # the last stage whose forced challenge was started (0 = none)
+	var altars := PackedInt32Array([0, 0, 0])  # challenges started, won, failed on the stages already left
+	var altar_seen := PackedInt32Array([0, 0, 0])  # the same on the current stage, as of the tick before
+	var stage_levels := PackedInt32Array()  # level when each stage ended (filled as portals are taken)
+	var mastered_at: Dictionary = {}  # weapon id -> sim time it was first Mastered, s
 	var eligible_at: Dictionary = {}  # weapon id -> sim time its evolution recipe was first met, s
 	var level_at := PackedInt32Array()  # level reached at each PACING_MARKS time (filled as they pass)
 	var t0: int = Time.get_ticks_usec()  # perf report only, never gameplay
@@ -81,7 +92,23 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 				if first_max < 0.0 and w.level >= R.WEAPON_TABLE_LEVEL:
 					first_max = sim.t
 		elif sim.state == Sim.State.PLAYING:
+			if altar_at >= 0.0 and altar_done < sim.depth and sim.stage_t() >= altar_at:
+				altar_done = sim.depth
+				var near: EvoAltar = null
+				for o: MapObject in sim.objects:
+					if o is EvoAltar and (near == null or o.distance_to_player(sim) < near.distance_to_player(sim)):
+						near = o
+				if near != null:
+					sim.motor.pos = near.pos  # stands in for walking there and pressing E
+					sim.motor.vel = Vector3.ZERO
+					near.start(sim)
+			var depth_before: int = sim.depth
+			altar_seen = _altar_counts(sim)
 			sim.step(bot.think(sim))
+			if sim.depth != depth_before:
+				stage_levels.append(sim.level)
+				for j in 3:  # the old stage's altars are gone: keep their counts
+					altars[j] += altar_seen[j]
 			if sim.curses < curses_wanted and sim.t >= PD.AUTOTEST_CURSE_FIRST + PD.AUTOTEST_CURSE_GAP * float(sim.curses):
 				for o: MapObject in sim.objects:
 					if o is CurseSkull and not (o as CurseSkull).used:
@@ -92,6 +119,9 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 			for wid: String in sim.arsenal.eligible_evolutions():
 				if not eligible_at.has(wid):
 					eligible_at[wid] = sim.t
+			for wid: String in sim.arsenal.mastered_evolutions():
+				if not mastered_at.has(wid):
+					mastered_at[wid] = sim.t
 			if evolve_at >= 0.0 and sim.t >= evolve_at:
 				for wid: String in sim.arsenal.eligible_evolutions():
 					sim.arsenal.evolve(wid, sim.t, "autotest")
@@ -111,7 +141,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 				e["boss_at"], e["killed_at"], e["portal_open"], e["portal_at"], e["kills"] if e["portal_at"] >= 0.0 else sim.kills - sim.stage_kills0, e["reckoning"] if e["portal_at"] >= 0.0 else sim.reckoning.lasted(sim)])
 	print("level: level=%d first_level_up=%.1f s xp=%.1f/%.1f offers=%d picks_by_rarity=%s" % [sim.level, sim.first_level_at, sim.xp, sim.xp_needed(), sim.level_ups.offers, sim.level_ups.picked_rarity])
 	var o: PackedInt32Array = sim.level_ups.offered
-	print("cards_offered: new_weapon=%d weapon_up=%d new_tome=%d tome_up=%d gold_heal=%d first_weapon_lv8=%.1f s" % [o[0], o[1], o[2], o[3], o[4], first_max])
+	print("cards_offered: new_weapon=%d weapon_up=%d new_tome=%d tome_up=%d gold_heal=%d evolve=%d first_weapon_lv8=%.1f s" % [o[0], o[1], o[2], o[3], o[4], o[5], first_max])
 	var el0 := PackedStringArray()
 	var first_elig: float = -1.0
 	for w: Weapon in sim.arsenal.weapons:  # slot order: deterministic
@@ -119,7 +149,17 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 			var at: float = eligible_at[w.id]
 			el0.append("%s@%.1f" % [w.id, at])
 			first_elig = at if first_elig < 0.0 else minf(first_elig, at)
-	print("pacing: god=%s level_at_5_7_10min=%s first_eligible=%.1f s eligible=%s" % [sim.god, level_at, first_elig, ",".join(el0) if not el0.is_empty() else "none"])
+	var ml := PackedStringArray()
+	var top_w: int = 0
+	var top_t: int = 0
+	for w: Weapon in sim.arsenal.weapons:
+		top_w = maxi(top_w, w.level)
+		if mastered_at.has(w.id):
+			ml.append("%s@%.1f" % [w.id, float(mastered_at[w.id])])
+	for lv: int in sim.arsenal.tome_levels:
+		top_t = maxi(top_t, lv)
+	print("pacing: god=%s level_at_5_7_10min=%s level_at_stage_ends=%s top_weapon_lv=%d top_tome_lv=%d first_eligible=%.1f s eligible=%s mastered=%s" % [sim.god, level_at,
+			stage_levels, top_w, top_t, first_elig, ",".join(el0) if not el0.is_empty() else "none", ",".join(ml) if not ml.is_empty() else "none"])
 	var wl := PackedStringArray()
 	for w: Weapon in sim.arsenal.weapons:
 		wl.append("%s Lv%d dmg=%.0f kills=%d%s" % [w.id, w.level, float(sim.damage_by.get(w.id, 0.0)), int(sim.kills_by.get(w.id, 0)), (" evo=" + String(w.row["evolution"])) if w.evolved else ""])
@@ -127,8 +167,19 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	var el := PackedStringArray()
 	for w: Weapon in sim.arsenal.weapons:
 		if w.evolved:
-			el.append("%s->%s@%.1f s by %s" % [w.id, w.row["evolution"], float(sim.arsenal.evolved_at.get(w.id, -1.0)), sim.arsenal.evolved_by.get(w.id, "")])
-	print("evolutions: %s eligible_left=%s check=%s" % [" | ".join(el) if not el.is_empty() else "none", ",".join(sim.arsenal.eligible_evolutions()), "PASS" if evo_ok else "FAIL"])
+			el.append("%s->%s@%.1f s (stage %.1f s) by %s" % [w.id, w.row["evolution"], float(sim.arsenal.evolved_at.get(w.id, -1.0)),
+					float(sim.arsenal.evolved_at.get(w.id, -1.0)) - _stage_start_at(sim, float(sim.arsenal.evolved_at.get(w.id, -1.0))), sim.arsenal.evolved_by.get(w.id, "")])
+	print("evolutions: %s eligible_left=%s mastered_left=%s check=%s" % [" | ".join(el) if not el.is_empty() else "none", ",".join(sim.arsenal.eligible_evolutions()),
+			",".join(sim.arsenal.mastered_evolutions()), "PASS" if evo_ok else "FAIL"])
+	altar_seen = _altar_counts(sim)
+	for j in 3:
+		altars[j] += altar_seen[j]
+	var free_n := PackedInt32Array([0, 0])  # free coffins on the current stage: opened, placed
+	for ob: MapObject in sim.objects:
+		if ob is Coffin and (ob as Coffin).free:
+			free_n[0] += 0 if ob.alive else 1
+			free_n[1] += 1
+	print("altars: challenges=%d won=%d failed=%d forced_at=%.0f s free_coffins_this_stage=%d/%d" % [altars[0], altars[1], altars[2], altar_at, free_n[0], free_n[1]])
 	var tl := PackedStringArray()
 	for i in sim.arsenal.tomes.size():
 		tl.append("%s Lv%d" % [sim.arsenal.tomes[i], sim.arsenal.tome_levels[i]])
@@ -162,6 +213,26 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	print("summary end")
 	print("perf: %.3f ms/tick (wall time, not part of the summary)" % [float(usec) / 1000.0 / float(maxi(1, sim.ticks))])
 	return 0 if sim.nan_ticks == 0 and sim.stuck_max == 0 and evo_ok else 1
+
+
+## Altar challenges [started, won, failed] at the current stage's altars.
+static func _altar_counts(sim: Sim) -> PackedInt32Array:
+	var n := PackedInt32Array([0, 0, 0])
+	for o: MapObject in sim.objects:
+		if o is EvoAltar:
+			n[0] += (o as EvoAltar).starts
+			n[1] += (o as EvoAltar).wins
+			n[2] += (o as EvoAltar).fails
+	return n
+
+
+## Run time the stage that was being played at run time `at` began, s (from Sim.stage_log).
+static func _stage_start_at(sim: Sim, at: float) -> float:
+	var start: float = 0.0
+	for e: Dictionary in sim.stage_log:
+		if float(e["entered"]) <= at:
+			start = float(e["entered"])
+	return start
 
 
 ## The map, points-of-interest and relic summary lines (MapGen, the map objects, Relics).

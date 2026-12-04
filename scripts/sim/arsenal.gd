@@ -77,15 +77,22 @@ func eligible_evolutions() -> Array[String]:
 
 ## Ids of the held weapons that are Mastered (Ready, and at EVO_MASTERED_WEAPON with the paired tome at
 ## EVO_MASTERED_TOME), in slot order: each is owed a gold Evolve card on the next level-up offer.
+## A tome that stops sooner (the Tome of the Shade, Lv 5) counts as Mastered at its own top level.
 func mastered_evolutions() -> Array[String]:
 	return _evolvable(R.EVO_MASTERED_WEAPON, R.EVO_MASTERED_TOME)
+
+
+## Paired-tome level that counts for a threshold of `tome_lv`: tome_lv, or the tome's own top level if lower.
+static func tome_needed(tome_id: String, tome_lv: int) -> int:
+	return mini(tome_lv, tome_max(tome_id))
 
 
 func _evolvable(weapon_lv: int, tome_lv: int) -> Array[String]:
 	var out: Array[String] = []
 	for w: Weapon in weapons:
-		if not w.evolved and w.level >= weapon_lv \
-				and tome_level(String(w.row.get("tome", ""))) >= tome_lv \
+		var t: String = String(w.row.get("tome", ""))
+		if not w.evolved and w.level >= weapon_lv and t != "" \
+				and tome_level(t) >= tome_needed(t, tome_lv) \
 				and not evolution_row(w.id).is_empty():
 			out.append(w.id)
 	return out

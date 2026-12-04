@@ -52,9 +52,12 @@ and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
 
 3. Its evolution: one row in `EvolutionData.ROWS` (`scripts/data/evolution_data.gd`) naming the
    weapon, the evolved name / desc / icon / sprite, and `gains` (added once) and `mult` (multiplied
-   once). The recipe is the weapon row's `tome` at Lv 5 with the weapon at Lv 8; `Arsenal`
-   checks and applies it (`eligible_evolutions()`, `evolve()`); in play a coffin or the miniboss's
-   drop evolves it (`Coffin.grant_reward()`). A new rule the evolution brings
+   once). The recipe is the weapon row's `tome`: **Ready** at weapon Lv 8 + tome Lv 5, **Mastered** at Lv 15 +
+   tome Lv 10 (`RunData.EVO_*`; a tome that stops sooner counts at its own top). `Arsenal` checks and applies
+   it (`eligible_evolutions()`, `mastered_evolutions()`, `evolve()`, the one function that evolves); in play a
+   coffin, bought or free (`Coffin.grant_reward()`), or an Evolution Altar's won challenge evolves a Ready
+   weapon, and a Mastered one gets a gold Evolve card (`LevelUps`). Nothing else to register. An evolved weapon
+   keeps levelling with its base row's `beyond` cycle. A new rule the evolution brings
    (pierce, a second hit, a wider bite) is a key your script reads with `stats.get(key, 0)`.
 
 Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes only it); add

@@ -64,6 +64,13 @@
 ##      refused; a step on a stat at its limit gives the damage step instead. A tome reaches Lv 99 with
 ##      the smaller step past Lv 5 and Lv 100 is refused; Attack Speed, Ghost Count and Pickup Radius stop
 ##      at their StatData.CAP; the Tome of the Shade stops at Lv 5; a capped tome is never offered.
+##  25. Evolutions (GDD §15.0 "Evolutions: Ready and Mastered"): Ready (Lv 8 + tome Lv 5) and Mastered
+##      (Lv 15 + tome Lv 10) are detected; a Mastered weapon puts exactly one gold Evolve card on every
+##      offer (two Mastered: still one), and taking it evolves that weapon; an altar's won challenge with
+##      two Ready weapons offers a card screen of both and evolves exactly the one chosen, a failed one
+##      (left the ring) evolves none and goes cold; a free coffin costs nothing, does not raise the price,
+##      and evolves the first Ready weapon (else gives a relic); the miniboss and the boss drop one each,
+##      the boss's beside the portal.
 ##  23. Coin Jars (CoinJars.touches / smash): feet passing within the break radius on the ground
 ##      break a jar, also along a fast tick's path that jumps over it; feet beyond the radius, or a
 ##      hop high above it, do not; a broken jar spills its gold as gold pickups and stays broken.
@@ -106,6 +113,7 @@ static func run() -> int:
 	_curse_skull()
 	_coin_jars()
 	_level_caps()
+	_evolution_routes()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -968,3 +976,132 @@ static func _level_caps() -> void:
 			offered_capped = offered_capped or (c["type"] == "tome_up" and c["id"] in ["attack_speed", "ghost_count", "pickup_radius", "damage"])
 		sim.level_ups.cards.clear()
 	_check(not offered_capped, "a tome at its top level or its stat's cap is never offered")
+
+
+## A Sim holding Shadow Bolt and Bone Spear at weapon level `wl`, both paired tomes at `tl`.
+static func _evo_sim(wl: int, tl: int) -> Sim:
+	var sim := Sim.new(7)
+	sim.arsenal.add_weapon("bone_spear")
+	for w: Weapon in sim.arsenal.weapons:
+		while w.level < wl:
+			w.level_up(1.0)
+		for i in tl:
+			sim.arsenal.add_tome(String(w.row["tome"]), 1.0, sim.stats)
+	return sim
+
+
+static func _evolution_routes() -> void:
+	var R := preload("res://scripts/data/run_data.gd")
+	var PD := preload("res://scripts/data/poi_data.gd")
+	var none: Sim = _evo_sim(R.EVO_READY_WEAPON - 1, R.EVO_READY_TOME)
+	var ready: Sim = _evo_sim(R.EVO_READY_WEAPON, R.EVO_READY_TOME)
+	var almost: Sim = _evo_sim(R.EVO_MASTERED_WEAPON, R.EVO_MASTERED_TOME - 1)
+	var master: Sim = _evo_sim(R.EVO_MASTERED_WEAPON, R.EVO_MASTERED_TOME)
+	_check(none.arsenal.eligible_evolutions().is_empty() and ready.arsenal.eligible_evolutions().size() == 2 and ready.arsenal.mastered_evolutions().is_empty()
+			and almost.arsenal.mastered_evolutions() == ["bone_spear"] and master.arsenal.mastered_evolutions().size() == 2,
+			"Ready and Mastered are detected at Lv %d + %d and Lv %d + %d (the Tome of the Shade counts at its own top, Lv 5)" % [
+			R.EVO_READY_WEAPON, R.EVO_READY_TOME, R.EVO_MASTERED_WEAPON, R.EVO_MASTERED_TOME])
+	var evo_cards: int = 0
+	var unique: bool = true
+	for i in 20:
+		master.level_ups.pending = 1
+		master.level_ups.next(master)
+		var n: int = 0
+		for c: Dictionary in master.level_ups.cards:
+			n += 1 if c["type"] == "evolve" else 0
+		unique = unique and n == 1 and master.level_ups.cards[0]["id"] == "shadow_bolt"
+		evo_cards += n
+		master.level_ups.cards.clear()
+	var none_cards: int = 0
+	for i in 20:
+		ready.level_ups.pending = 1
+		ready.level_ups.next(ready)
+		for c: Dictionary in ready.level_ups.cards:
+			none_cards += 1 if c["type"] == "evolve" else 0
+		ready.level_ups.cards.clear()
+	_check(unique and evo_cards == 20 and none_cards == 0, "a Mastered weapon gets exactly one Evolve card on every offer (20 / 20), a Ready one none")
+	master.level_ups.pending = 1
+	master.level_ups.next(master)
+	master.state = Sim.State.CARDS
+	master.pick(0)
+	_check(master.arsenal.weapon("shadow_bolt").evolved and master.arsenal.evolved_by.get("shadow_bolt", "") == "card" and not master.arsenal.weapon("bone_spear").evolved,
+			"taking the Evolve card evolves that weapon only")
+	# An altar: a win with two Ready weapons offers both and evolves the one chosen.
+	var altar: EvoAltar = null
+	for o: MapObject in ready.objects:
+		if o is EvoAltar:
+			altar = o
+			break
+	_check(altar != null, "Evolution Altars are placed on the map")
+	if altar == null:
+		return
+	ready.god = true
+	ready.motor.pos = altar.pos
+	var inp := PlayerInput.new()
+	altar.interact(ready)
+	var started: bool = altar.active
+	while ready.t < 60.0:
+		if ready.state == Sim.State.CARDS:
+			if ready.level_ups.cards[0]["type"] == "evolve":
+				break  # the altar's offer
+			ready.pick(0)  # a level-up from the challenge's kills
+			continue
+		if not altar.active and altar.wins + altar.fails > 0:
+			break
+		ready.motor.pos = altar.pos  # stays inside the ring
+		ready.step(inp)
+		started = started and (altar.marked.size() > 0 or not altar.active)
+	var offer: Array[Dictionary] = ready.level_ups.cards.duplicate()
+	var both: bool = offer.size() == 2 and offer[0]["type"] == "evolve" and offer[1]["type"] == "evolve"
+	if both:
+		ready.pick(1)
+	var evolved_one: bool = not ready.arsenal.weapon("shadow_bolt").evolved and ready.arsenal.weapon("bone_spear").evolved \
+			and ready.arsenal.evolved_by.get("bone_spear", "") == "altar"
+	_check(started and altar.wins == 1 and both and evolved_one and not altar.can_start(ready),
+			"an altar's won challenge offers both Ready weapons and evolves exactly the one chosen, then rests")
+	# A failure: leaving the ring past the grace evolves nothing and turns the altar cold.
+	var fail: Sim = _evo_sim(R.EVO_READY_WEAPON, R.EVO_READY_TOME)
+	fail.god = true
+	var a2: EvoAltar = null
+	for o: MapObject in fail.objects:
+		if o is EvoAltar:
+			a2 = o
+			break
+	fail.motor.pos = a2.pos
+	a2.interact(fail)
+	var far := Vector3(a2.pos.x, a2.pos.y, a2.pos.z)
+	far.x += PD.ALTAR_RING_RADIUS + 10.0 if a2.pos.x < 0.0 else -(PD.ALTAR_RING_RADIUS + 10.0)
+	while a2.active and fail.t < 30.0:
+		fail.motor.pos = far
+		fail.step(inp)
+	_check(a2.fails == 1 and a2.wins == 0 and fail.arsenal.evolved_at.is_empty() and not a2.can_start(fail) and fail.t < PD.ALTAR_LEAVE_GRACE + 1.0,
+			"leaving the ring fails the challenge within the grace, evolves nothing and the altar goes cold")
+	# Free coffins.
+	var fc: Sim = _evo_sim(R.EVO_READY_WEAPON, R.EVO_READY_TOME)
+	var price0: int = Coffin.price(fc)
+	var c1 := Coffin.new(fc.motor.pos, true)
+	fc.objects.append(c1)
+	fc.gold = 0
+	c1.interact(fc)
+	var c2 := Coffin.new(fc.motor.pos, true)
+	fc.objects.append(c2)
+	var relics0: int = fc.relics.total
+	c2.interact(fc)
+	_check(not c1.alive and c1.evolved == "shadow_bolt" and fc.arsenal.evolved_by.get("shadow_bolt", "") == "free_coffin" and fc.gold == 0 and Coffin.price(fc) == price0
+			and not c2.alive and c2.evolved == "bone_spear", "a free coffin costs nothing, keeps the price and evolves the first Ready weapon")
+	var c3 := Coffin.new(fc.motor.pos, true)
+	fc.objects.append(c3)
+	c3.interact(fc)
+	_check(not c3.alive and c3.relic >= 0 and fc.relics.total == relics0 + 1, "with nothing Ready a free coffin gives a relic")
+	var mb: Sim = Sim.new(8)
+	var k: int = mb.spawner.kind_index("cathedral_guardian")
+	var e: int = mb.spawner.spawn_at(mb, k, Vector2(20.0, 20.0))
+	var n0: int = mb.objects.size()
+	mb.damage_enemy(e, 1e9, "test")
+	var drop: Coffin = mb.objects[-1] as Coffin if mb.objects.size() == n0 + 1 else null
+	mb.clear_depth()
+	mb.step(inp)
+	var boss_c: Coffin = mb.objects[-1] as Coffin
+	var gap: float = Vector2(boss_c.pos.x - mb.portal.pos.x, boss_c.pos.z - mb.portal.pos.z).length() if boss_c != null and mb.portal != null else 0.0
+	_check(drop != null and drop.free and Vector2(drop.pos.x - 20.0, drop.pos.z - 20.0).length() < 0.01 and boss_c != null and boss_c.free
+			and gap > mb.portal.radius + boss_c.radius - 0.01, "the miniboss drops a free coffin where it fell; the boss's stands beside the portal (%.1f m)" % gap)

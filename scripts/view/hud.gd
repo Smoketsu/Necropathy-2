@@ -151,6 +151,8 @@ func update(sim: Sim) -> void:
 		var has: bool = i < sim.arsenal.weapons.size()
 		weapon_icons[i].texture = load(sim.arsenal.weapons[i].row["icon"]) if has else null
 		weapon_levels[i].text = str(sim.arsenal.weapons[i].level) if has else ""
+		var ready: bool = has and sim.arsenal.eligible_evolutions().has(sim.arsenal.weapons[i].id)
+		weapon_levels[i].add_theme_color_override("font_color", U.GOLD if ready else Color.WHITE)  # gold: Ready to evolve
 	for i in R.TOME_SLOTS:
 		var has2: bool = i < sim.arsenal.tomes.size()
 		tome_icons[i].texture = load(Arsenal.tome_row(sim.arsenal.tomes[i])["icon"]) if has2 else null

@@ -1,6 +1,6 @@
 ## CardScreen: the level-up card screen (GDD §5). While the Sim shows an offer it
 ## dims the view and shows the cards (icon, name, "New" or the next level, rarity in
-## its colour, the gain, and a small gold line with the evolution progress when the card has one); the player picks with the mouse or keys 1-3 and the
+## its colour, the gain (an Evolve card in gold), and a small gold line with the evolution progress when the card has one); the player picks with the mouse or keys 1-3 and the
 ## screen emits `picked`. Main hands the pick to Sim.pick(). It only reads the Sim.
 class_name CardScreen
 extends Control
@@ -80,8 +80,11 @@ func _card(c: Dictionary, i: int) -> Button:
 	var rarity: int = c["rarity"]
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = U.VIOLET
-	sb.border_color = U.RARITY_COLORS[rarity] if c["type"] != "weapon_new" else U.SOUL
-	sb.set_border_width_all(3)
+	var evo: bool = c["type"] == "evolve"  # the gold Evolve card (GDD §15.0 "Evolutions: Ready and Mastered")
+	sb.border_color = U.GOLD if evo else (U.RARITY_COLORS[rarity] if c["type"] != "weapon_new" else U.SOUL)
+	sb.set_border_width_all(6 if evo else 3)
+	if evo:
+		sb.bg_color = U.VIOLET.lerp(U.GOLD, 0.25)
 	sb.set_corner_radius_all(0)
 	var hover := sb.duplicate() as StyleBoxFlat
 	hover.bg_color = U.VIOLET.lightened(0.15)
@@ -115,7 +118,7 @@ func _card(c: Dictionary, i: int) -> Button:
 	var tag: String = c["tag"]
 	if c["type"] in ["weapon_up", "tome_new", "tome_up"]:
 		tag += "  ·  " + R.RARITY_NAMES[rarity]
-	v.add_child(_text(tag, U.SIZE_BODY, U.SOUL if c["type"] == "weapon_new" else U.RARITY_COLORS[rarity]))
+	v.add_child(_text(tag, U.SIZE_BODY, U.GOLD if evo else (U.SOUL if c["type"] == "weapon_new" else U.RARITY_COLORS[rarity])))
 	var desc := _text(c["desc"], U.SIZE_BODY, Color(0.9, 0.9, 0.9))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(desc)

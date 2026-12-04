@@ -78,6 +78,8 @@ func pick(sim: Sim, i: int) -> void:
 			sim.arsenal.weapon(c["id"]).level_up(mult)
 		"tome_new", "tome_up":
 			sim.arsenal.add_tome(c["id"], mult, sim.stats)
+		"evolve":
+			sim.arsenal.evolve(c["id"], sim.t, String(c.get("by", "card")))
 		"gold":
 			sim.gold += R.FALLBACK_GOLD
 		"heal":
@@ -131,6 +133,8 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 		if ars.tome_level(id) < Arsenal.tome_max(id) and sim.stats.value(stat) < S.CAP[stat]:
 			pool.append({"type": "tome_up", "id": id})
 	var mastered: Array[String] = ars.mastered_evolutions()
+	if not mastered.is_empty():
+		forced.push_front({"type": "evolve", "id": mastered[0], "by": "card"})  # one per offer, ahead of the rest
 	for w: Weapon in ars.weapons:  # extra copies of a ripe pairing's cards (none when PAIR_TOME_COPIES is 1)
 		if w.level < R.PAIR_TOME_FROM_LEVEL or w.evolved or mastered.has(w.id):
 			continue
@@ -163,7 +167,7 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 
 
 ## Fills a card's view text (name, tag, desc, icon, hint).
-func _describe(sim: Sim, c: Dictionary) -> void:
+static func _describe(sim: Sim, c: Dictionary) -> void:
 	var mult: float = c["mult"]
 	c["hint"] = ""
 	match String(c["type"]):
@@ -179,7 +183,7 @@ func _describe(sim: Sim, c: Dictionary) -> void:
 				var label: Array = W.LABELS.get(k, [k, ""])
 				parts.append("%s%s%s %s" % ["+" if v >= 0.0 else "", _num(v), label[1], label[0]])
 			c.merge({"name": w.row["name"], "tag": "Lv %d" % (w.level + 1), "desc": ", ".join(parts), "icon": w.row["icon"],
-					"hint": evolve_hint(sim, w)})
+					"hint": evolve_hint(sim, w)}, true)
 		"tome_new", "tome_up":
 			var row2: Dictionary = Arsenal.tome_row(c["id"])
 			var lv: int = sim.arsenal.tome_level(c["id"]) + 1
@@ -195,11 +199,23 @@ func _describe(sim: Sim, c: Dictionary) -> void:
 				if w2.row.get("tome", "") == c["id"] and not w2.evolved:
 					hint = evolve_hint(sim, w2)
 					break
-			c.merge({"name": row2["name"], "tag": "New tome" if lv == 1 else "Lv %d" % lv, "desc": desc, "icon": row2["icon"], "hint": hint})
+			c.merge({"name": row2["name"], "tag": "New tome" if lv == 1 else "Lv %d" % lv, "desc": desc, "icon": row2["icon"], "hint": hint}, true)
+		"evolve":
+			var w3: Weapon = sim.arsenal.weapon(c["id"])
+			var evo: Dictionary = Arsenal.evolution_row(c["id"])
+			c.merge({"name": evo["name"], "tag": "Evolve %s" % w3.row["name"], "desc": evo["desc"], "icon": evo["icon"]})
 		"gold":
 			c.merge({"name": "Grave Tithe", "tag": "", "desc": "+%d gold" % R.FALLBACK_GOLD, "icon": ""})
 		"heal":
 			c.merge({"name": "Dark Mending", "tag": "", "desc": "Heal %d HP" % int(R.FALLBACK_HEAL), "icon": ""})
+
+
+## A ready-made, described Evolve card for held weapon `id` (an altar's choice of its Ready weapons);
+## `by` is what the evolution is recorded as.
+static func evolve_card(sim: Sim, id: String, by: String) -> Dictionary:
+	var c: Dictionary = {"type": "evolve", "id": id, "by": by, "rarity": 0, "mult": 1.0}
+	_describe(sim, c)
+	return c
 
 
 ## The evolution progress line of weapon w for its cards ("" once evolved or with no evolution). Names
@@ -213,7 +229,8 @@ static func evolve_hint(sim: Sim, w: Weapon) -> String:
 	var tl: int = sim.arsenal.tome_level(tome_id)
 	if w.level < R.EVO_READY_WEAPON or tl < R.EVO_READY_TOME:
 		return "Evolution: Lv %d/%d + %s %d/%d, then an altar or a coffin" % [w.level, R.EVO_READY_WEAPON, tname, tl, R.EVO_READY_TOME]
-	return "Ready: an altar or a coffin evolves it. Evolve card at Lv %d/%d + %s %d/%d" % [w.level, R.EVO_MASTERED_WEAPON, tname, tl, R.EVO_MASTERED_TOME]
+	return "Ready: an altar or a coffin evolves it. Evolve card at Lv %d/%d + %s %d/%d" % [w.level, R.EVO_MASTERED_WEAPON, tname, tl,
+			Arsenal.tome_needed(tome_id, R.EVO_MASTERED_TOME)]
 
 
 ## A number for card text: whole numbers without decimals, others with up to two.

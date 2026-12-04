@@ -3,7 +3,8 @@
 ## run seed and PoiData.PLACE_STREAM, so the older objects keep their positions and the sim's RNG
 ## stream is untouched by placement. For a valid spot it asks MapGen's own helper (`_spot()`,
 ## which owns every rule about the map's shape), lending it this stream for the call; the spacing
-## list starts from every object already placed. Coin Jars go last, into Sim.jars.
+## list starts from every object already placed. Coin Jars go into Sim.jars; the Evolution Altars
+## (GDD §15.0 "Evolutions: Ready and Mastered") come after them, so they move nothing placed before.
 class_name PoiGen
 extends RefCounted
 
@@ -30,6 +31,8 @@ static func generate(sim: Sim, seed_value: int) -> void:
 			var x: float = centre.x + cos(ang) * r
 			var z: float = centre.z + sin(ang) * r
 			sim.jars.add(Vector3(x, sim.ground.height(x, z), z), CoinJars.roll_gold(own))
+	for i in PD.ALTARS_PER_DEPTH:
+		sim.objects.append(EvoAltar.new(_spot(sim, own, spots)))
 
 
 ## A ground point from MapGen's placement rules, drawn from `own` instead of the sim's RNG.
