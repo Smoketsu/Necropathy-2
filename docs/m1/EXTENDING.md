@@ -113,10 +113,22 @@ icon. Card text is generated. Nothing else.
    Change movement through the swarm arrays (`speed[i]`, positions); hurt the player with
    `sim.damage_player()`; fire bolts with `sim.hostile_shots.fire()` (not `Shots`, which is the
    necromancer's side); test a hit with `HostileShots.touches_body()`.
-6. A depth boss: like `enemies/alaric_kit.gd`: its `step()` spawns it the first tick
-   `sim.boss_requested` is true (the Boss Gate sets it), and its `on_death()` calls
-   `sim.clear_depth()`; while it lives it sets `sim.spawner.held` (the timeline waits). The bot
-   fights it through `BossBot.goal()`.
+6. A stage boss: a script `extends BossKit` (`enemies/boss_kit.gd`) named in its row's `"behaviour"`,
+   with `"boss": true`, `contact_dps` 0 and its base HP (the stage's `hp_mult` multiplies it at arrival; its
+   numbers in `boss_data.gd`, before the stage's `damage_mult`, which `Sim.damage_player()` applies), and the
+   stage row's `"boss"` naming its id. BossKit already does the rest: it arrives `arrive_distance` m away the
+   first tick `sim.boss_requested` is true on that stage, holds the spawn timeline while it lives, hurts with
+   its melee (`melee_dps`, `melee_reach`; set these in `_init()` after `super()`), logs `stage_log`, calls
+   `sim.clear_depth()` on death (the portal), draws its bar and its marks. Override `on_arrive(sim, i)` (first
+   cooldowns), `fight(sim, i, dt)` (its moves, each tick while it lives) and `counts()` (its part of the
+   autotest's `boss:` line). A telegraphed attack is `add_strike({...})`: a `"lane"` (a strip; with `burn`
+   and `spin` a turning beam), `"disc"`, `"judge"` (all but `safe` discs) or `"wall"` (all outside `r`;
+   `grow` closes it) that shows for `warn` s and then hits once (`damage`) or burns (`dps`, for `burn` s);
+   `clear` = how high feet pass over it (INF: a hop does not help). `on_strike(sim, s)` runs when one lands
+   (spawn troops there, move the boss there). Its row's `charge` / `slam` keys still work (CovenantKit), and
+   `add_ring()` starts a slam ring anywhere. `damage_taken_mult(sim, i)` makes a punish window. Every attack
+   must be answerable by movement and readable at speed: a mark of at least ~1 s. The bot dodges strikes
+   by itself (`BossBot`); add a self-check for any new hit test. Examples: `vael_kit.gd`, `seraphine_kit.gd`.
 
 Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `hostile_shots:` lines;
 `-- --autotest --boss-at=T` for a boss (the `boss:` line).

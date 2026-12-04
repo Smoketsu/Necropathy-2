@@ -56,3 +56,25 @@ const AURA_COLOR: Color = Color(0.95, 0.4, 0.25, 0.55)  # TUNING (not in GDD)
 const AURA_FILL: Color = Color(0.95, 0.35, 0.2, 0.07)  # TUNING (not in GDD)
 ## Width of the aura circle's dashes, m.
 const AURA_WIDTH: float = 0.2  # TUNING (not in GDD)
+## How far ahead a turning beam's outline shows during its warning, on the side it will turn toward, rad.
+const BEAM_PREVIEW_TURN: float = 0.35  # TUNING (not in GDD)
+## Colour of a burning beam (Seraphine's Lance of Dawn), RGBA.
+const BEAM_COLOR: Color = Color(1.0, 0.85, 0.4, 0.75)  # GDD §10 gold (the Covenant's holy light), value TUNING
+## Colour of a burning beam's bright core, RGBA (drawn at BEAM_CORE of its width).
+const BEAM_CORE_COLOR: Color = Color(1.0, 0.97, 0.8, 0.9)  # TUNING (not in GDD)
+## Share of a beam's width its bright core takes, 0..1.
+const BEAM_CORE: float = 0.35  # TUNING (not in GDD)
+## Colour of a safe disc inside a Judgment, RGBA.
+const SAFE_FILL: Color = Color(0.3, 1.0, 0.85, 0.35)  # GDD §10 soul-teal = safe / affordable, value TUNING
+## Colour of a safe disc's rim, RGBA.
+const SAFE_RING: Color = Color(0.4, 1.0, 0.9, 0.9)  # GDD §10 soul-teal, value TUNING
+## Width of a safe disc's rim and of the judged ground's edge, m.
+const SAFE_RING_WIDTH: float = 0.35  # TUNING (not in GDD)
+## Colour of the Last Light's closing ring of holy fire (its inner edge band), RGBA.
+const WALL_COLOR: Color = Color(1.0, 0.7, 0.25, 0.7)  # GDD §10 gold, value TUNING
+## Colour of the burning ground beyond the closing ring, RGBA.
+const WALL_FILL: Color = Color(1.0, 0.55, 0.15, 0.18)  # TUNING (not in GDD)
+## Width of the closing ring's bright edge band, m.
+const WALL_EDGE: float = 1.2  # TUNING (not in GDD)
+## How far past its edge the burning ground beyond the closing ring is drawn, m.
+const WALL_DEPTH: float = 14.0  # TUNING (not in GDD)

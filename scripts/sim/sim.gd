@@ -195,9 +195,9 @@ func stage_t() -> float:
 
 
 ## The kit of the current stage's boss (its kind id is the stage row's "boss"), or null.
-func stage_boss() -> AlaricKit:
+func stage_boss() -> BossKit:
 	var k: int = spawner.kind_index(stage["boss"])
-	return spawner.behaviours[k] as AlaricKit if k >= 0 else null
+	return spawner.behaviours[k] as BossKit if k >= 0 else null
 
 
 ## XP needed to go from the current level to the next.
@@ -366,6 +366,9 @@ func _map_rng() -> RandomNumberGenerator:
 func damage_enemy(i: int, amount: float, source: String) -> void:
 	if swarm.alive[i] == 0:
 		return
+	var b: EnemyBehavior = spawner.behaviours[swarm.kind[i]]
+	if b != null:
+		amount *= b.damage_taken_mult(self, i)  # a boss's punish window (1 for everything else)
 	damage_by[source] = float(damage_by.get(source, 0.0)) + minf(amount, swarm.hp[i])
 	swarm.hp[i] -= amount
 	if fx != null:

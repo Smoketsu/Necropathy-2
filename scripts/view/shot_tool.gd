@@ -4,7 +4,10 @@
 ## (tx, ty, tz) instead of the chase camera; `--shot-nofog` turns the fog off (a whole-map view);
 ## `--shot-ride=x,z,heading,speed` starts the necromancer at (x, z) sliding along `heading` (rad,
 ## 0 = +x) at `speed` m/s with slide held and no other input (no bot), to catch a ride on a
-## feature with the chase camera. View only: the sim is stepped as in any run.
+## feature with the chase camera. `--shot-every=S` (with `--shot=FILE.png`) instead saves a frame every S
+## real seconds while the stage's boss lives, named FILE_<stage s>_<newest strike tag>_<warn|burn>.png (or _none), and quits
+## after `--shot-after` seconds (boss documentation shots); `--shot-boss-hp=F` drops the boss to F of its
+## HP when it arrives (to see a later phase) and `--shot-god` keeps the necromancer alive. View only: the sim is stepped as in any run.
 class_name ShotTool
 extends RefCounted
 
@@ -26,6 +29,16 @@ var ride: bool = false
 var ride_row: PackedFloat32Array = PackedFloat32Array()
 ## Real seconds since the run started, s.
 var age: float = 0.0
+## `--shot-every`: real seconds between boss frames (0 = one frame at `after`), s.
+var every: float = 0.0
+## Real seconds until the next boss frame may be saved, s.
+var every_left: float = 0.0
+## `--shot-boss-hp`: share of its HP the boss is dropped to when it arrives, 0..1 (-1 = untouched).
+var boss_hp: float = -1.0
+## True once boss_hp has been applied.
+var boss_hp_done: bool = false
+## `--shot-god`: the necromancer takes no damage (Sim.god) during the shot.
+var god: bool = false
 
 
 ## Reads the --shot options from the command line (path stays "" without --shot).
@@ -44,6 +57,12 @@ static func from_args(args: PackedStringArray) -> ShotTool:
 		elif a.begins_with("--shot-ride="):
 			s.ride_row = PackedFloat32Array(Array(a.get_slice("=", 1).split_floats(",")))
 			s.ride = true
+		elif a.begins_with("--shot-every="):
+			s.every = float(a.get_slice("=", 1))
+		elif a.begins_with("--shot-boss-hp="):
+			s.boss_hp = float(a.get_slice("=", 1))
+		elif a == "--shot-god":
+			s.god = true
 		elif a == "--shot-nofog":
 			s.no_fog = true
 	return s
@@ -51,6 +70,7 @@ static func from_args(args: PackedStringArray) -> ShotTool:
 
 ## Puts the necromancer on its ride (call once, after the sim is made).
 func start(sim: Sim) -> void:
+	sim.god = god
 	if not ride:
 		return
 	var m: NecroMotor = sim.motor
@@ -76,9 +96,26 @@ func update(main: Node3D, cam: Camera3D, delta: float) -> void:
 		cam.look_at(cam_at, Vector3.UP)
 		cam.far = 2000.0
 	age += delta
+	if every > 0.0 and age < after:
+		every_left -= delta
+		var sim: Sim = main.get("sim")
+		var boss: BossKit = sim.stage_boss()
+		if boss_hp >= 0.0 and not boss_hp_done and boss != null and boss.boss_slot(sim) >= 0:
+			boss_hp_done = true
+			sim.swarm.hp[boss.slot] = sim.swarm.hp_max[boss.slot] * boss_hp
+		if every_left <= 0.0 and boss != null and boss.boss_slot(sim) >= 0:
+			every_left = every
+			var tag: String = "none"
+			if not boss.strikes.is_empty():
+				var s: Dictionary = boss.strikes[-1]
+				tag = "%s_%s" % [s["tag"], "burn" if s["landed"] else "warn"]
+			var f: String = "%s_%05.1f_%s.png" % [path.get_basename(), sim.stage_t(), tag]
+			main.get_viewport().get_texture().get_image().save_png(f)
+		return
 	if age >= after:
 		var img: Image = main.get_viewport().get_texture().get_image()
-		img.save_png(path)
-		print("shot: saved %s" % path)
+		if every <= 0.0:
+			img.save_png(path)
+			print("shot: saved %s" % path)
 		path = ""
 		main.get_tree().quit()

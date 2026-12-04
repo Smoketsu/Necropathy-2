@@ -198,14 +198,30 @@ func _slot(sim: Sim, i: int, dt: float) -> void:
 		SLAM_WARN:
 			timer[i] -= dt
 			if timer[i] <= 0.0:
-				ring_x.append(sw.xs[i])
-				ring_z.append(sw.zs[i])
-				ring_r.append(0.0)
-				ring_dmg.append(float(r["slam"]["damage"]) * scale(sim, i))
-				ring_hit.append(0)
+				add_ring(sw.xs[i], sw.zs[i], float(r["slam"]["damage"]) * scale(sim, i))
 				slams += 1
 				cd_slam[i] = float(r["slam"]["cooldown"]) * cd_mult
 				_walk(sim, i)
+
+
+## Starts a shockwave ring at ground point (x, z) hitting for `dmg` HP (its speed, width and reach
+## are the row's "slam"; a slam, or a boss's own move such as Seraphine's arrival nova).
+func add_ring(x: float, z: float, dmg: float) -> void:
+	ring_x.append(x)
+	ring_z.append(z)
+	ring_r.append(0.0)
+	ring_dmg.append(dmg)
+	ring_hit.append(0)
+
+
+## Makes slot i show its charge lane along unit (dx, dz) for `warn` s, then charge (a boss's call:
+## Marshal Vael's Templar Charge). Its row must have a "charge".
+func force_charge(sim: Sim, i: int, dx: float, dz: float, warn: float) -> void:
+	mode[i] = CHARGE_WARN
+	timer[i] = warn
+	dir_x[i] = dx
+	dir_z[i] = dz
+	sim.swarm.speed[i] = 0.0
 
 
 ## Back to walking at the slot's own speed.

@@ -62,6 +62,11 @@
 ##  23. Coin Jars (CoinJars.touches / smash): feet passing within the break radius on the ground
 ##      break a jar, also along a fast tick's path that jumps over it; feet beyond the radius, or a
 ##      hop high above it, do not; a broken jar spills its gold as gold pickups and stays broken.
+##  24. Boss strikes (BossKit, GDD §15.0 "Marshal Vael and Seraphine"): Marshal Vael's Arrow Storm lane
+##      hurts the necromancer inside it only once its warning has run out, and not one standing beside it;
+##      a beam (BossKit.in_lane) hits feet on the ground along its line, not beside it nor feet hopping
+##      over it; a Judgment (BossKit.judged) hits inside the judged ground but not in a safe disc nor
+##      outside it; the Last Light's ring (BossKit.outside_wall) burns grounded feet outside it only.
 class_name SelfCheck
 extends RefCounted
 
@@ -100,6 +105,7 @@ static func run() -> int:
 	_stages()
 	_curse_skull()
 	_coin_jars()
+	_boss_strikes()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -907,3 +913,46 @@ static func _coin_jars() -> void:
 		if sim.pickups.alive[i] == 1 and sim.pickups.kind[i] == Pickups.GOLD:
 			spilled += sim.pickups.value[i]
 	_check(sim.pickups.count - lying == 3 and is_equal_approx(spilled, 3.0) and jars.alive[0] == 0 and jars.broken == 1, "a broken jar spills its gold as pickups")
+
+
+static func _boss_strikes() -> void:
+	var B := preload("res://scripts/data/boss_data.gd")
+	# Arrow Storm, in a real stage-2 Sim: a lane over the necromancer and one beside him.
+	for beside: bool in [false, true]:
+		var sim := Sim.new(5, 2)
+		var kit := sim.stage_boss() as VaelKit
+		var p: Vector3 = sim.motor.pos
+		var off: float = B.VAEL_VOLLEY_WIDTH * 0.5 + 1.0 if beside else 0.0
+		kit.add_strike({"shape": "lane", "tag": "vael_volley", "x": p.x + off, "z": p.z - B.VAEL_VOLLEY_LENGTH * 0.5, "dx": 0.0, "dz": 1.0,
+				"length": B.VAEL_VOLLEY_LENGTH, "width": B.VAEL_VOLLEY_WIDTH, "damage": B.VAEL_VOLLEY_DAMAGE, "warn": B.VAEL_VOLLEY_WARN})
+		var hp0: float = sim.hp
+		var ticks: int = int(B.VAEL_VOLLEY_WARN / M.TICK)
+		for t in ticks - 2:
+			kit._strikes(sim, M.TICK)
+		var early: bool = sim.hp == hp0
+		for t in 4:
+			kit._strikes(sim, M.TICK)
+		var hit: bool = sim.hp < hp0
+		if beside:
+			_check(early and not hit and kit.strikes.is_empty(), "boss: an Arrow Storm lane beside the necromancer never hurts him")
+		else:
+			_check(early and hit and is_equal_approx(hp0 - sim.hp, B.VAEL_VOLLEY_DAMAGE * float(sim.stage["damage_mult"])),
+					"boss: an Arrow Storm lane over the necromancer hurts him once its warning runs out, not before")
+	# A beam along +x from the origin, 2 m wide, burning at the shins.
+	var w: float = B.SERAPHINE_BEAM_WIDTH
+	var c: float = B.SERAPHINE_BEAM_CLEAR
+	_check(BossKit.in_lane(Vector3(10.0, 0.0, 0.3), 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, w, c), "boss: a beam hits feet on the ground along its line")
+	_check(not BossKit.in_lane(Vector3(10.0, 0.0, w * 0.5 + 0.6), 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, w, c), "boss: a beam misses feet beside it")
+	_check(not BossKit.in_lane(Vector3(10.0, c + 0.1, 0.0), 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, w, c), "boss: a beam misses feet hopping over it")
+	_check(not BossKit.in_lane(Vector3(31.0, 0.0, 0.0), 0.0, 0.0, 0.0, 1.0, 0.0, 30.0, w, c), "boss: a beam misses feet past its end")
+	# A Judgment of radius 20 round the origin with one safe disc at (8, 0).
+	var safe := PackedVector2Array([Vector2(8.0, 0.0)])
+	var sr: float = B.SERAPHINE_JUDGE_SAFE_RADIUS
+	_check(BossKit.judged(Vector3(-5.0, 0.0, 3.0), 0.0, 0.0, 0.0, 20.0, safe, sr, INF), "boss: a Judgment hits feet in the judged ground")
+	_check(BossKit.judged(Vector3(-5.0, 1.5, 3.0), 0.0, 0.0, 0.0, 20.0, safe, sr, INF), "boss: a hop does not escape a Judgment")
+	_check(not BossKit.judged(Vector3(8.0 + sr * 0.8, 0.0, 0.0), 0.0, 0.0, 0.0, 20.0, safe, sr, INF), "boss: a safe disc is safe from the Judgment")
+	_check(not BossKit.judged(Vector3(21.0, 0.0, 0.0), 0.0, 0.0, 0.0, 20.0, safe, sr, INF), "boss: feet outside the judged ground are safe")
+	# The Last Light's ring of radius 16 round the origin.
+	var rc: float = B.SERAPHINE_RING_CLEAR
+	_check(BossKit.outside_wall(Vector3(17.0, 0.0, 0.0), 0.0, 0.0, 0.0, 16.0, rc) and not BossKit.outside_wall(Vector3(15.0, 0.0, 0.0), 0.0, 0.0, 0.0, 16.0, rc)
+			and not BossKit.outside_wall(Vector3(17.0, rc + 0.1, 0.0), 0.0, 0.0, 0.0, 16.0, rc), "boss: the closing ring burns grounded feet outside it only")

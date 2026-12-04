@@ -7,7 +7,7 @@
 ## MapGen, Ground, Spawner, Sim, the view and the bot read the row the Sim is on. Data only, no logic.
 ##   id            String  stage id;
 ##   name          String  shown name;
-##   boss          String  the EnemyData kind id the Boss Gate brings (its kit must be an AlaricKit);
+##   boss          String  the EnemyData kind id the Boss Gate brings (its kit must be a BossKit);
 ##   hp_mult       float   enemy and boss HP ×;
 ##   damage_mult   float   all damage to the necromancer × (Sim.damage_player());
 ##   spawn_mult    float   spawn timeline stream rates × (the Curse stat stacks on top through its own path);
@@ -59,7 +59,7 @@ const STAGES: Array[Dictionary] = [
 	{
 		"id": "crimson_march",  # TUNING (not in GDD)
 		"name": "The Crimson March",  # GDD §8
-		"boss": "vael",  # placeholder until Marshal Vael is built (Sir Alaric's kit)
+		"boss": "vael",  # GDD §7 Marshal Vael
 		"hp_mult": 2.5,  # GDD §8 DEPTH_HP_MULT[1]
 		"damage_mult": 1.3,  # TUNING (not in GDD)
 		"spawn_mult": 1.15,  # TUNING (not in GDD)
@@ -92,7 +92,7 @@ const STAGES: Array[Dictionary] = [
 	{
 		"id": "sanctum",  # TUNING (not in GDD)
 		"name": "The Sanctum of Judgment",  # N1's stage 3
-		"boss": "seraphine",  # placeholder until Grand Inquisitor Seraphine is built (Sir Alaric's kit)
+		"boss": "seraphine",  # GDD §7 Grand Inquisitor Seraphine
 		"hp_mult": 6.0,  # GDD §8 DEPTH_HP_MULT[2]
 		"damage_mult": 1.6,  # TUNING (not in GDD)
 		"spawn_mult": 1.3,  # TUNING (not in GDD)
