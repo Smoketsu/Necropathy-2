@@ -104,12 +104,11 @@ static func spawn(sim: Sim, kind_id: String, n: int) -> int:
 		sim.boss_requested = true
 		return 1
 	var made: int = 0
-	var lim: float = WorldData.HALF_SIZE - WorldData.EDGE_MARGIN
 	for j in n:
 		var a: float = float(spawns) * D.SPAWN_ANGLE_STEP
 		var d: float = D.SPAWN_DISTANCE + D.SPAWN_RING_STEP * float((spawns / D.SPAWN_RING) % 4)
 		spawns += 1
-		var q := Vector2(clampf(sim.motor.pos.x + cos(a) * d, -lim, lim), clampf(sim.motor.pos.z + sin(a) * d, -lim, lim))
+		var q: Vector2 = sim.ground.clamp_floor(Vector2(sim.motor.pos.x + cos(a) * d, sim.motor.pos.z + sin(a) * d), WorldData.SPAWN_FLOOR_MARGIN)
 		if sim.spawner.spawn_at(sim, k, q) < 0:
 			break  # the pool is full
 		made += 1

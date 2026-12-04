@@ -1,13 +1,17 @@
-## WorldData: the grey-box M0 world's shape (rolling hills plus long ramps), read
-## by Ground (the height function) and the terrain mesh. Data only, no logic.
-## The GDD asks for "a grey-box heightmap with ramps" (§14 M0) and gives no numbers.
+## WorldData: the world numbers every stage shares (the bounding square, margins, the rolling
+## hills, the flat arenas, the terrain mesh), read by Ground (the height function), MapGen and the
+## terrain mesh. Each stage's own size and features are in StageData / MapData. Data only, no logic.
 class_name WorldData
 extends RefCounted
 
-## Half the side of the square world, m (the world spans -HALF_SIZE..+HALF_SIZE on x and z).
-const HALF_SIZE: float = 150.0  # TUNING (not in GDD), "about 300 m square" (M0 brief)
-## Units are kept this far inside the world edge, m.
+## Half the side of the square that holds every stage's disc, rim and mesh skirt, m (the spatial
+## hash, the feature index and the clutter grid span -HALF_SIZE..+HALF_SIZE on x and z). The disc's
+## own size is in its StageData row. Was 150 (the 300 m square world), owner Dec 4, 2026: a larger, circular map.
+const HALF_SIZE: float = 270.0  # TUNING (not in GDD)
+## Units are kept this far inside the rim's top (Ground.edge_radius), m.
 const EDGE_MARGIN: float = 2.0  # TUNING (not in GDD)
+## Enemies appear (and are put back when far) this far inside the rim's foot (Ground.rim_start), m.
+const SPAWN_FLOOR_MARGIN: float = 4.0  # TUNING (not in GDD)
 ## Where the necromancer starts a run, m on the ground plane (x, z).
 const START: Vector2 = Vector2(0.0, 0.0)  # TUNING (not in GDD)
 
@@ -23,21 +27,14 @@ const HILLS: Array[Vector4] = [
 ## Edge falloff of a ramp's sides, m (the ramp's height fades out over this width).
 const RAMP_EDGE: float = 7.0  # TUNING (not in GDD)
 
-## The ramps (slide lines). Each is a long downslope added on top of the hills:
-##   top     Vector2  the high end on the ground plane, m (x, z);
-##   heading float    downhill direction, rad (0 = +x, PI/2 = +z);
-##   length  float    length of the downslope, m (its steepest grade is 1.5 * height / length);
-##   back    float    length of the short climb behind the top, m;
-##   width   float    full width, m;
-##   height  float    height of the top above the hills, m.
-const RAMPS: Array[Dictionary] = [
-	{"top": Vector2(-30.0, -40.0), "heading": 0.35, "length": 70.0, "back": 22.0, "width": 26.0, "height": 16.0},  # TUNING (not in GDD)
-	{"top": Vector2(60.0, -80.0), "heading": 1.9, "length": 55.0, "back": 18.0, "width": 22.0, "height": 18.0},  # TUNING (not in GDD)
-	{"top": Vector2(95.0, 40.0), "heading": 3.3, "length": 85.0, "back": 25.0, "width": 30.0, "height": 20.0},  # TUNING (not in GDD)
-	{"top": Vector2(-20.0, 95.0), "heading": -1.2, "length": 60.0, "back": 20.0, "width": 24.0, "height": 14.0},  # TUNING (not in GDD)
-	{"top": Vector2(-110.0, 20.0), "heading": -0.6, "length": 75.0, "back": 22.0, "width": 26.0, "height": 17.0},  # TUNING (not in GDD)
-	{"top": Vector2(-90.0, -105.0), "heading": 0.9, "length": 50.0, "back": 16.0, "width": 20.0, "height": 15.0},  # TUNING (not in GDD)
-]
+## Share of the hills' height kept at the middle of a flat arena (the start, the Boss Gate), × (0..1).
+const ARENA_HILL_KEEP: float = 0.25  # TUNING (not in GDD)
+## Width of the band over which an arena's flattening fades back to the full hills, m.
+const ARENA_BLEND: float = 25.0  # TUNING (not in GDD)
+## Side of one square of Ground's feature index, m (a height looks only at the features near it).
+const INDEX_CELL: float = 40.0  # TUNING (not in GDD), performance only
 
-## Terrain mesh resolution: quads per side (the mesh is built from Ground.height()).
-const MESH_QUADS: int = 150  # TUNING (not in GDD), 2 m per quad
+## Terrain mesh: side of one quad, m (the mesh is built from Ground.height() over the disc).
+const MESH_QUAD: float = 2.0  # TUNING (not in GDD), the M0 density
+## The terrain mesh runs this far past the rim's top, m (a skirt, so the edge never shows the void).
+const MESH_SKIRT: float = 24.0  # TUNING (not in GDD)

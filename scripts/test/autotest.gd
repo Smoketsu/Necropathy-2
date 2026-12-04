@@ -17,6 +17,7 @@ const R := preload("res://scripts/data/run_data.gd")
 const S := preload("res://scripts/data/stat_data.gd")
 const E := preload("res://scripts/data/enemy_data.gd")
 const RD := preload("res://scripts/data/relic_data.gd")
+const MD := preload("res://scripts/data/map_data.gd")
 
 ## Length of the autotest run, s of game time: the whole depth clock, then up to
 ## RECKONING_SECONDS of the Reckoning (it should end the run well before that).
@@ -130,19 +131,20 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 
 ## The map, points-of-interest and relic summary lines (MapGen, the map objects, Relics).
 static func _map_lines(sim: Sim, bot: Bot) -> void:
-	var lines: int = 0
+	var kinds: Dictionary = {}  # kind -> count (printed in MapData.FEATURE_ORDER, never in dictionary order)
 	var tallest: float = 0.0
-	var longest: float = 0.0
-	for r: Dictionary in sim.ground.ramps:
-		if r["kind"] == "line":
-			lines += 1
-		tallest = maxf(tallest, float(r["height"]))
-		longest = maxf(longest, float(r["length"]))
+	for r: Dictionary in sim.ground.features:
+		kinds[r["kind"]] = int(kinds.get(r["kind"], 0)) + 1
+		tallest = maxf(tallest, float(r.get("height", 0.0)))
+	var mix := PackedStringArray()
+	for k: String in MD.FEATURE_ORDER:
+		mix.append("%s=%d" % [k, int(kinds.get(k, 0))])
 	var shape: float = 0.0  # a checksum of the ground: different seeds give different maps
-	for zi in 11:
-		for xi in 11:
-			shape += sim.ground.height(-140.0 + 28.0 * float(xi), -140.0 + 28.0 * float(zi))
-	print("map: ramps=%d lines=%d tallest=%.1f m longest=%.1f m shape=%.3f objects=%d" % [sim.ground.ramps.size() - lines, lines, tallest, longest, shape, sim.objects.size()])
+	for zi in 15:
+		for xi in 15:
+			shape += sim.ground.height(-210.0 + 30.0 * float(xi), -210.0 + 30.0 * float(zi))
+	print("map: stage=%s disc=%.0f m rim=%.0f..%.0f m features=%d (%s) tallest=%.1f m shape=%.3f objects=%d edge_clamps=%d" % [sim.stage["id"],
+			sim.ground.edge_radius * 2.0, sim.ground.rim_start, sim.ground.edge_radius, sim.ground.features.size(), " ".join(mix), tallest, shape, sim.objects.size(), sim.motor.clamps])
 	var n := PackedInt32Array([0, 0, 0, 0, 0, 0])  # fonts claimed / placed, coffins opened / placed, mounds taken / placed
 	var gate: String = "none"
 	for o: MapObject in sim.objects:

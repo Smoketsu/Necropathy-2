@@ -71,9 +71,8 @@ func step(sim: Sim, dt: float) -> void:
 ## Puts him on the map (retried next tick if the pool is full).
 func _arrive(sim: Sim) -> void:
 	var a: float = sim.rng.randf() * TAU
-	var lim: float = WorldData.HALF_SIZE - WorldData.EDGE_MARGIN
-	var q := Vector2(clampf(sim.motor.pos.x + cos(a) * B.ALARIC_SPAWN_DISTANCE, -lim, lim),
-			clampf(sim.motor.pos.z + sin(a) * B.ALARIC_SPAWN_DISTANCE, -lim, lim))
+	var q: Vector2 = sim.ground.clamp_floor(Vector2(sim.motor.pos.x + cos(a) * B.ALARIC_SPAWN_DISTANCE,
+			sim.motor.pos.z + sin(a) * B.ALARIC_SPAWN_DISTANCE), WorldData.SPAWN_FLOOR_MARGIN)
 	var i: int = sim.spawner.spawn_at(sim, kind, q)
 	if i < 0:
 		return
@@ -94,14 +93,13 @@ func _call_to_arms(sim: Sim, i: int) -> void:
 	for g: Array in B.ALARIC_GUARD:
 		total += int(g[1])
 	var n: int = 0
-	var lim: float = WorldData.HALF_SIZE - WorldData.EDGE_MARGIN
 	for g: Array in B.ALARIC_GUARD:
 		var k: int = sim.spawner.kind_index(g[0])
 		for c in int(g[1]):
 			var a: float = TAU * float(n) / float(total)
 			n += 1
-			sim.spawner.spawn_at(sim, k, Vector2(clampf(sim.swarm.xs[i] + cos(a) * B.ALARIC_GUARD_RADIUS, -lim, lim),
-					clampf(sim.swarm.zs[i] + sin(a) * B.ALARIC_GUARD_RADIUS, -lim, lim)))
+			sim.spawner.spawn_at(sim, k, sim.ground.clamp_inside(Vector2(sim.swarm.xs[i] + cos(a) * B.ALARIC_GUARD_RADIUS,
+					sim.swarm.zs[i] + sin(a) * B.ALARIC_GUARD_RADIUS), WorldData.EDGE_MARGIN))
 
 
 func on_death(sim: Sim, _i: int) -> void:

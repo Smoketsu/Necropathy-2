@@ -1,5 +1,5 @@
 ## Clutter: decoration only. Scatters upright billboards (grass tufts, bones,
-## gravestones, a few dead trees) over the whole world so the ground has detail
+## gravestones, a few dead trees) over the disc (not on steep faces; props not on features) so the ground has detail
 ## that streams past at speed. Each CLUTTER_CELL square holds at most one item,
 ## chosen by a pure hash of the cell's integer coordinates, so the layout is the
 ## same every run and needs no saved data. One MultiMesh per sprite, built once at
@@ -25,7 +25,7 @@ static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D)
 	for k in kinds:
 		spots.append(PackedVector3Array())
 		picks.append(PackedVector2Array())
-	var cells: int = int(floor((WorldData.HALF_SIZE - WorldData.EDGE_MARGIN) * 2.0 / V.CLUTTER_CELL))
+	var cells: int = int(floor((ground.edge_radius - WorldData.EDGE_MARGIN) * 2.0 / V.CLUTTER_CELL))
 	var origin: float = -float(cells) * V.CLUTTER_CELL * 0.5
 	for iz in cells:
 		for ix in cells:
@@ -41,7 +41,11 @@ static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D)
 				continue
 			var x: float = origin + (float(ix) + hash01(ix, iz, 1)) * V.CLUTTER_CELL
 			var z: float = origin + (float(iz) + hash01(ix, iz, 2)) * V.CLUTTER_CELL
-			if Vector2(x, z).distance_to(WorldData.START) < V.CLUTTER_CLEAR_START:
+			if Vector2(x, z).distance_to(WorldData.START) < V.CLUTTER_CLEAR_START or Vector2(x, z).length() > ground.edge_radius - WorldData.EDGE_MARGIN:
+				continue
+			if ground.gradient(x, z).length() > V.CLUTTER_MAX_GRADE:
+				continue
+			if MD.CLUTTER_MODELS.has(String(V.CLUTTER_KINDS[k][0])) and absf(ground.feature_height(x, z)) > V.CLUTTER_PROP_MAX_FEATURE:
 				continue
 			spots[k].append(Vector3(x, ground.height(x, z) - 0.03, z))  # sunk a hair so it sits in the grass
 			picks[k].append(Vector2(hash01(ix, iz, 3) * TAU, hash01(ix, iz, 4)))

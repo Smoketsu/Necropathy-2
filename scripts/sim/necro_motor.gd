@@ -70,6 +70,8 @@ var landings: int = 0
 var landed_tick: bool = false
 ## Grave Steps used this run.
 var steps_used: int = 0
+## Ticks on which the disc's edge held the necromancer in (_clamp_to_world; 0 when the rim alone turns riders back).
+var clamps: int = 0
 
 ## The surface this motor stands on.
 var ground: Ground
@@ -311,13 +313,20 @@ func _carry() -> void:
 	carries += 1
 
 
+## Keeps the necromancer inside the disc (EDGE_MARGIN inside the rim's top): the part of the
+## velocity pointing out of it is dropped. A safety net: the rim's shape alone turns a rider back.
 func _clamp_to_world() -> void:
 	if not ground.is_world:
 		return
-	var lim: float = WorldData.HALF_SIZE - WorldData.EDGE_MARGIN
-	if absf(pos.x) > lim:
-		pos.x = clampf(pos.x, -lim, lim)
-		vel.x = 0.0
-	if absf(pos.z) > lim:
-		pos.z = clampf(pos.z, -lim, lim)
-		vel.z = 0.0
+	var q := Vector2(pos.x, pos.z)
+	var c: Vector2 = ground.clamp_inside(q, WorldData.EDGE_MARGIN)
+	if c == q:
+		return
+	pos.x = c.x
+	pos.z = c.y
+	var out: Vector2 = c.normalized()
+	var vo: float = vel.x * out.x + vel.z * out.y
+	if vo > 0.0:
+		vel.x -= out.x * vo
+		vel.z -= out.y * vo
+	clamps += 1

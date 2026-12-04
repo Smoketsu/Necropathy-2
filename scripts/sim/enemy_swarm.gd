@@ -70,12 +70,11 @@ func _init() -> void:
 	grid = SpatialHash.new(C.ALIVE_CAP)
 
 
-## A random point on the spawn ring around (px, pz), kept inside the world.
-static func ring_point(px: float, pz: float, rng: RandomNumberGenerator) -> Vector2:
+## A random point on the spawn ring around (px, pz), kept on the floor inside the rim.
+static func ring_point(px: float, pz: float, rng: RandomNumberGenerator, ground: Ground) -> Vector2:
 	var a: float = rng.randf() * TAU
 	var r: float = rng.randf_range(C.SPAWN_RADIUS_MIN, C.SPAWN_RADIUS_MAX)
-	var lim: float = WorldData.HALF_SIZE - WorldData.EDGE_MARGIN
-	return Vector2(clampf(px + cos(a) * r, -lim, lim), clampf(pz + sin(a) * r, -lim, lim))
+	return ground.clamp_floor(Vector2(px + cos(a) * r, pz + sin(a) * r), WorldData.SPAWN_FLOOR_MARGIN)
 
 
 ## Puts a new enemy of kind k at (x, z) with the given numbers; returns its slot, or -1 if the pool is full.
@@ -115,7 +114,7 @@ func step(p: Vector3, dt: float, ground: Ground, rng: RandomNumberGenerator) -> 
 		var d: float = sqrt(dx * dx + dz * dz)
 		var stop: float = (C.CONTACT_RANGE + radius[i] - C.ENEMY_RADIUS) * 0.7
 		if d > C.DESPAWN_DISTANCE:
-			var q := ring_point(p.x, p.z, rng)
+			var q := ring_point(p.x, p.z, rng, ground)
 			xs[i] = q.x
 			zs[i] = q.y
 			travel[i] = INF

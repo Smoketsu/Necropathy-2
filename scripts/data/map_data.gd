@@ -10,8 +10,8 @@ const S := preload("res://scripts/data/stat_data.gd")
 
 # --- Ground shape ----------------------------------------------------------------------
 
-## Ordinary ramps per depth, count (the M0 grey box had six fixed ones).
-const RAMP_COUNT: int = 6  # TUNING (not in GDD)
+## Feature kinds in the order MapGen places them (how many of each: the stage row's "features").
+const FEATURE_ORDER: Array[String] = ["line", "ramp"]  # TUNING (not in GDD)
 ## Height of an ordinary ramp's top above the hills, m (min, max).
 const RAMP_HEIGHT: Vector2 = Vector2(14.0, 20.0)  # TUNING (not in GDD), the M0 range
 ## The first ordinary ramp's top lies this far from the start, m (min, max): a slide close to where
@@ -24,9 +24,8 @@ const RAMP_BACK: Vector2 = Vector2(16.0, 25.0)  # TUNING (not in GDD), the M0 ra
 ## Full width of an ordinary ramp, m (min, max).
 const RAMP_WIDTH: Vector2 = Vector2(20.0, 30.0)  # TUNING (not in GDD), the M0 range
 
-## Long slide lines per depth, count: tall, long descents where speeds past ~40 m/s are
+## Long slide lines (the "line" count of a stage): tall, long descents where speeds past ~40 m/s are
 ## reachable (GDD §8 "ramps placed so slide lines exist"; the M0 ramps topped out ~37 m/s).
-const LINE_COUNT: int = 3  # TUNING (not in GDD)
 ## Height of a line's top above the hills, m (min, max).
 const LINE_HEIGHT: Vector2 = Vector2(52.0, 64.0)  # TUNING (not in GDD)
 ## Length of a line's downslope, m (min, max); steepest grade = 1.5 × height / length (~0.45-0.65, 24-33°), mean ~0.35 (19°).
@@ -36,7 +35,7 @@ const LINE_BACK: Vector2 = Vector2(60.0, 80.0)  # TUNING (not in GDD)
 ## Full width of a line, m (min, max).
 const LINE_WIDTH: Vector2 = Vector2(30.0, 38.0)  # TUNING (not in GDD)
 
-## Every ramp and line (back end to bottom end) stays this far inside the world edge, m.
+## Every feature's footprint stays this far inside the rim's foot, m.
 const RAMP_EDGE_CLEARANCE: float = 8.0  # TUNING (not in GDD)
 ## Ramp centre lines keep at least this gap beyond their half-widths from each other, m (0+).
 const RAMP_GAP: float = 4.0  # TUNING (not in GDD)
@@ -50,22 +49,24 @@ const HILL_PHASE_RANDOM: bool = true  # TUNING (not in GDD)
 # --- Points of interest: placement ---------------------------------------------------------
 
 ## Soul Fonts generated on a depth, count.
-const FONTS_PER_DEPTH: int = 8  # GDD §8
-## Coffins generated on a depth, count (not all affordable).
-const COFFINS_PER_DEPTH: int = 12  # GDD §8
-## Grave mounds generated on a depth, count.
-const MOUNDS_PER_DEPTH: int = 10  # TUNING (not in GDD)
+## GDD §8 said 8 on the 300 m square; ×1.5 on the disc (its gentle floor is ~1.5× the old map's
+## area once the rim and the features are taken out), so the density stays about the same.
+const FONTS_PER_DEPTH: int = 12  # TUNING (GDD §8 said 8), owner Dec 4, 2026: a larger map
+## Coffins generated on a depth, count (not all affordable). GDD §8 said 12; ×1.5 as the fonts.
+const COFFINS_PER_DEPTH: int = 18  # TUNING (GDD §8 said 12), owner Dec 4, 2026: a larger map
+## Grave mounds generated on a depth, count (was 10; ×1.5 as the fonts).
+const MOUNDS_PER_DEPTH: int = 15  # TUNING (not in GDD)
 ## Points of interest keep this far from each other, m.
 const POI_SPACING: float = 18.0  # TUNING (not in GDD)
 ## Points of interest (but the gate) keep this far from the start, m.
 const POI_START_CLEARANCE: float = 20.0  # TUNING (not in GDD)
 ## The Boss Gate stands at least this far from the start, m.
-const GATE_MIN_DISTANCE: float = 95.0  # TUNING (not in GDD)
+const GATE_MIN_DISTANCE: float = 140.0  # TUNING (not in GDD), was 95 on the 300 m square
 ## Points of interest stand only where the slope is gentler than this grade (dh per m).
 const POI_MAX_GRADE: float = 0.25  # TUNING (not in GDD)
 ## Points of interest stand only where ramps add less than this height, m (not on a ramp or line).
 const POI_MAX_RAMP_HEIGHT: float = 0.5  # TUNING (not in GDD)
-## Points of interest stay this far inside the world edge, m.
+## Points of interest stay this far inside the rim's foot, m.
 const POI_EDGE_CLEARANCE: float = 10.0  # TUNING (not in GDD)
 ## Tries per point of interest before the rules are dropped (it then stands at the last try), count.
 const POI_TRIES: int = 300  # TUNING (not in GDD)

@@ -79,7 +79,7 @@ func step(sim: Sim, dt: float) -> void:
 
 ## Spawns one enemy of kind k at a random point of the spawn ring around the necromancer; returns its slot or -1.
 func spawn_ring(sim: Sim, k: int, mult: float = 1.0) -> int:
-	return spawn_at(sim, k, EnemySwarm.ring_point(sim.motor.pos.x, sim.motor.pos.z, sim.rng), mult)
+	return spawn_at(sim, k, EnemySwarm.ring_point(sim.motor.pos.x, sim.motor.pos.z, sim.rng, sim.ground), mult)
 
 
 ## Spawns one enemy of kind k at ground point q (x, z) with HP and contact damage scaled

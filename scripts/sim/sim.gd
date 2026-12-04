@@ -27,6 +27,8 @@ enum State {
 
 ## Current run state.
 var state: State = State.PLAYING
+## The stage being played (a StageData row): its map's size, features and look.
+var stage: Dictionary = StageData.STAGES[0]
 ## The world surface.
 var ground: Ground = Ground.new()
 ## The necromancer's momentum simulation.

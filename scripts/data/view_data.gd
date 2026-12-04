@@ -26,10 +26,6 @@ const CAM_FOV: float = 70.0  # TUNING (not in GDD)
 
 ## Ghost colour: soul-teal, additive; alpha is the ghost's strength (GDD §11).
 const GHOST_TINT: Color = Color(0.35, 1.0, 0.85, 0.5)  # GDD §11 (soul-teal), value TUNING
-## Ground colour of the rolling hills (grey box).
-const GROUND_COLOR: Color = Color(0.42, 0.45, 0.43)  # TUNING (not in GDD)
-## Ground colour on the ramps, so slide lines read at a glance.
-const RAMP_COLOR: Color = Color(0.55, 0.47, 0.36)  # TUNING (not in GDD)
 ## Side of one checker square on the ground, m (lets the eye read speed).
 const CHECKER_SIZE: float = 4.0  # TUNING (not in GDD)
 ## Sky and fog colour.
@@ -124,6 +120,12 @@ const CLUTTER_KINDS: Array = [
 	["res://assets/sprites/clutter/standing_stone_s.png", 0.01, 1.0],  # TUNING (not in GDD)
 	["res://assets/sprites/clutter/dead_tree.png", 0.006, 1.3],  # TUNING (not in GDD)
 ]
+## No clutter stands where the ground is steeper than this grade (rise per m): pipe walls, the rim
+## and ramp sides stay clean, and nothing hangs off a face.
+const CLUTTER_MAX_GRADE: float = 0.55  # TUNING (not in GDD)
+## Clutter with a 3D prop (gravestones, stones, trees) stays off ground a feature raises or digs by
+## more than this, m (no gravestone in a pipe's floor or on a ramp's run).
+const CLUTTER_PROP_MAX_FEATURE: float = 0.3  # TUNING (not in GDD)
 ## Clutter stays this far from the necromancer's start, m (keeps the first screen readable).
 const CLUTTER_CLEAR_START: float = 4.0  # TUNING (not in GDD)
 

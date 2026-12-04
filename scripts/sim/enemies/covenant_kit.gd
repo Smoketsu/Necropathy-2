@@ -183,9 +183,9 @@ func _slot(sim: Sim, i: int, dt: float) -> void:
 		CHARGE:
 			var ch: Dictionary = r["charge"]
 			var s: float = minf(float(ch["speed"]) * dt, left[i])
-			var lim: float = WorldData.HALF_SIZE - WorldData.EDGE_MARGIN
-			sw.xs[i] = clampf(sw.xs[i] + dir_x[i] * s, -lim, lim)
-			sw.zs[i] = clampf(sw.zs[i] + dir_z[i] * s, -lim, lim)
+			var q: Vector2 = sim.ground.clamp_inside(Vector2(sw.xs[i] + dir_x[i] * s, sw.zs[i] + dir_z[i] * s), WorldData.EDGE_MARGIN)
+			sw.xs[i] = q.x
+			sw.zs[i] = q.y
 			sw.ys[i] = sim.ground.height(sw.xs[i], sw.zs[i])
 			sw.travel[i] += s  # the stuck check counts the dash (it moves outside EnemySwarm.step())
 			left[i] -= s

@@ -116,6 +116,8 @@ var sfx: Sfx
 var settings_menu: SettingsMenu = null
 ## The HUD's root Control (the Settings screen opens on it in a run).
 var hud_root: Control
+## The screenshot helper (`--shot=`, testing; its path is "" in a normal run).
+var shot: ShotTool
 
 
 func _ready() -> void:
@@ -148,6 +150,7 @@ func _ready() -> void:
 		get_tree().quit(Autotest.run(seed_value, seconds, weapons, tomes, evolve_at, boss_at))
 		return
 	InputSetup.ensure()
+	shot = ShotTool.from_args(args)
 	save = SaveGame.load_from()
 	sfx = Sfx.new()
 	add_child(sfx)
@@ -161,7 +164,7 @@ func _ready() -> void:
 	start_gold_arg = start_gold
 	var web_bot: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("bot")
 	var want_bot: bool = args.has("--bot") or web_bot
-	if want_bot or skip_title:
+	if want_bot or skip_title or shot.path != "":
 		skip_title = false
 		_start_run(seed_value, want_bot)
 	else:
@@ -204,6 +207,7 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	_build_hud()
 	_apply_settings()
 	restart_seed = seed_value + 1
+	shot.start(sim)
 
 
 ## Shows the title screen (and from it the Arsenal); Play starts a run on the seed in its field.
@@ -322,8 +326,8 @@ func _physics_process(delta: float) -> void:
 	if debug.is_open or settings_menu != null:
 		return  # the debug menu (and the Settings screen opened from it) pauses the run
 	if sim.state == Sim.State.CARDS:
-		if bot != null:
-			sim.pick(bot.choose(sim))
+		if bot != null or shot.ride:
+			sim.pick(bot.choose(sim) if bot != null else 0)
 		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			mouse_was_captured = true
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -335,6 +339,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if boss_at >= 0.0 and sim.t >= boss_at:
 		sim.boss_requested = true
+	if shot.ride:
+		sim.step(shot.ride_input(sim, inp))
+		yaw = lerp_angle(yaw, inp.yaw, 0.2)
+		return
 	if bot != null:
 		var b: PlayerInput = bot.think(sim)
 		sim.step(b)
@@ -374,6 +382,8 @@ func _process(delta: float) -> void:
 		view_pos = tick_start_pos.lerp(m.pos, Engine.get_physics_interpolation_fraction())
 	sprites.player_pos = view_pos
 	_camera(m, cam_right, delta)
+	if shot.path != "":
+		shot.update(self, cam, delta)
 
 	# Necromancer, mirrored by its screen-space motion.
 	var side: float = m.vel.dot(cam_right)
@@ -451,7 +461,7 @@ func _build_world() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.55, 0.58, 0.68)
 	env.ambient_light_energy = 0.6
-	env.fog_enabled = true
+	env.fog_enabled = not shot.no_fog
 	env.fog_light_color = V.SKY_COLOR
 	env.fog_density = V.FOG_DENSITY
 	var we := WorldEnvironment.new()
@@ -467,25 +477,45 @@ func _build_world() -> void:
 	add_child(cam)
 
 	# Terrain: a grid mesh sampled from the same Ground function the sim uses.
-	var n: int = WorldData.MESH_QUADS
-	var size: float = WorldData.HALF_SIZE * 2.0
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var idx := PackedInt32Array()
+	var t0: int = Time.get_ticks_usec()  # startup cost, printed below (view only)
+	# The disc only: heights are sampled once per vertex inside the skirt, and the normals come from
+	# the neighbouring samples (what the mesh actually shows), so a vertex costs one height.
 	var g: Ground = sim.ground
+	var q: float = WorldData.MESH_QUAD
+	var ext: float = g.edge_radius + WorldData.MESH_SKIRT  # mesh radius, m
+	var n: int = int(ceil(ext / q)) * 2 + 2  # quads per side of the bounding square (one spare ring)
+	var lo: float = -float(n) * 0.5 * q
+	var ground_col: Color = sim.stage["ground_color"]
+	var feature_col: Color = sim.stage["feature_color"]
+	var hs := PackedFloat32Array()
+	hs.resize((n + 1) * (n + 1))
+	var colors := PackedColorArray()
+	colors.resize((n + 1) * (n + 1))
 	for zi in n + 1:
 		for xi in n + 1:
-			var x: float = -WorldData.HALF_SIZE + size * float(xi) / float(n)
-			var z: float = -WorldData.HALF_SIZE + size * float(zi) / float(n)
-			verts.append(Vector3(x, g.height(x, z), z))
-			normals.append(g.normal(x, z))
-			var ramp_h: float = 0.0
-			for r: Dictionary in g.ramps:
-				ramp_h += Ground._ramp(r, x, z)
-			colors.append(V.GROUND_COLOR.lerp(V.RAMP_COLOR, clampf(ramp_h / 2.0, 0.0, 1.0)))
+			var x: float = lo + q * float(xi)
+			var z: float = lo + q * float(zi)
+			if Vector2(x, z).length() > ext + 2.0 * q:
+				continue
+			var fh: float = g.feature_height(x, z) + g.rim_height_at(Vector2(x, z).length())
+			hs[zi * (n + 1) + xi] = g.hill_height(x, z) + fh
+			colors[zi * (n + 1) + xi] = ground_col.lerp(feature_col, clampf(absf(fh) / 2.0, 0.0, 1.0))
+	var verts := PackedVector3Array()
+	verts.resize((n + 1) * (n + 1))
+	var normals := PackedVector3Array()
+	normals.resize((n + 1) * (n + 1))
+	for zi in n + 1:
+		for xi in n + 1:
+			var i: int = zi * (n + 1) + xi
+			verts[i] = Vector3(lo + q * float(xi), hs[i], lo + q * float(zi))
+			var dx: float = (hs[zi * (n + 1) + mini(xi + 1, n)] - hs[zi * (n + 1) + maxi(xi - 1, 0)]) / (2.0 * q)
+			var dz: float = (hs[mini(zi + 1, n) * (n + 1) + xi] - hs[maxi(zi - 1, 0) * (n + 1) + xi]) / (2.0 * q)
+			normals[i] = Vector3(-dx, 1.0, -dz).normalized()
+	var idx := PackedInt32Array()
 	for zi in n:
 		for xi in n:
+			if Vector2(lo + q * (float(xi) + 0.5), lo + q * (float(zi) + 0.5)).length() > ext:
+				continue
 			var a: int = zi * (n + 1) + xi
 			idx.append_array([a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1])
 	var arrays: Array = []
@@ -513,6 +543,7 @@ func _build_world() -> void:
 	clutter_swapped = Clutter.build(self, g, load("res://shaders/billboard.gdshader"), prop_clutter)
 	for swapped: Node3D in clutter_swapped:
 		swapped.visible = false
+	print("world: terrain %d triangles, terrain + clutter built in %d ms" % [idx.size() / 3, (Time.get_ticks_usec() - t0) / 1000])
 
 
 func _build_hud() -> void:

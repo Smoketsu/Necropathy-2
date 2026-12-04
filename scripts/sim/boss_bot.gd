@@ -14,7 +14,7 @@ const ORBIT_RADIUS: float = 7.0  # TUNING (not in GDD), bot behaviour only
 const ORBIT_LEAD: float = 0.7  # TUNING (not in GDD), bot behaviour only
 ## How far out of a charge lane the bot aims, m.
 const LANE_ESCAPE: float = 12.0  # TUNING (not in GDD), bot behaviour only
-## The bot keeps its goal this far inside the world's edge, m.
+## The bot keeps its goal this far inside the rim's foot, m.
 const EDGE_KEEP: float = 20.0  # TUNING (not in GDD), bot behaviour only
 ## The value goal() returns when no boss is alive.
 const NONE: Vector2 = Vector2(INF, INF)
@@ -35,12 +35,11 @@ static func goal(sim: Sim, p: Vector2) -> Vector2:
 		if a.mode[i] == CovenantKit.CHARGE_WARN or a.mode[i] == CovenantKit.CHARGE:
 			var lane := Vector2(a.dir_x[i], a.dir_z[i])
 			var side: float = signf(lane.cross(off))
-			return _inside(p + lane.orthogonal() * (side if side != 0.0 else 1.0) * -LANE_ESCAPE)
-		return _inside(c + dir.rotated(ORBIT_LEAD) * ORBIT_RADIUS)
+			return _inside(sim, p + lane.orthogonal() * (side if side != 0.0 else 1.0) * -LANE_ESCAPE)
+		return _inside(sim, c + dir.rotated(ORBIT_LEAD) * ORBIT_RADIUS)
 	return NONE
 
 
-## Point q kept EDGE_KEEP inside the world's edge (so the bot is never pinned against it).
-static func _inside(q: Vector2) -> Vector2:
-	var lim: float = WorldData.HALF_SIZE - EDGE_KEEP
-	return q.clamp(Vector2(-lim, -lim), Vector2(lim, lim))
+## Point q kept EDGE_KEEP inside the rim's foot (so the bot is never pinned against the rim).
+static func _inside(sim: Sim, q: Vector2) -> Vector2:
+	return sim.ground.clamp_floor(q, EDGE_KEEP)

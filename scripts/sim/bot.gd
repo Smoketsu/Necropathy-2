@@ -103,7 +103,7 @@ const FONT_LOOP_RADIUS: float = 3.0  # TUNING (not in GDD), bot behaviour only
 ## it away from its kills too long; the lines are for players chasing speed).
 const SKIP_LINES: bool = true  # TUNING (not in GDD), bot behaviour only
 
-## Index into sim.ground.ramps of the ramp being visited (the nearest other one is next; -1 = none chosen yet).
+## Index into sim.ground.features of the ramp being visited (the nearest other one is next; -1 = none chosen yet).
 var ramp: int = -1
 ## True while sliding down the current ramp, false while hopping to its top.
 var sliding: bool = false
@@ -208,7 +208,7 @@ func think(sim: Sim) -> PlayerInput:
 ## The bot's plan for this tick, before steep ground is considered (fills and returns inp).
 func _think(sim: Sim) -> PlayerInput:
 	var m: NecroMotor = sim.motor
-	var ramps: Array[Dictionary] = sim.ground.ramps
+	var ramps: Array[Dictionary] = sim.ground.features
 	var p := Vector2(m.pos.x, m.pos.z)
 	if ramp < 0:
 		ramp = _next_ramp(ramps, p)
@@ -277,7 +277,8 @@ func _next_ramp(ramps: Array[Dictionary], p: Vector2) -> int:
 	var best_d: float = INF
 	for i in ramps.size():
 		var d: float = p.distance_to(ramps[i]["top"])
-		if i != ramp and d < best_d and (ramps[i]["kind"] != "line" or not SKIP_LINES):
+		var kind: String = ramps[i]["kind"]
+		if i != ramp and d < best_d and (kind == "ramp" or (kind == "line" and not SKIP_LINES)):
 			best_d = d
 			best = i
 	return best
