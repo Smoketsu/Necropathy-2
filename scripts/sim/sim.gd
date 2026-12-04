@@ -58,6 +58,8 @@ var hostile_shots: HostileShots = HostileShots.new()
 var boss_requested: bool = false
 ## Soul crystals and gold on the map.
 var pickups: Pickups = Pickups.new()
+## The clay jars of coins (PoiGen fills them; broken by running through).
+var jars: CoinJars = CoinJars.new()
 ## Level-up and other card offers.
 var level_ups: LevelUps = LevelUps.new()
 ## Points of interest on the map (MapGen fills it at the start of the run).
@@ -103,6 +105,10 @@ var level: int = 1
 var xp: float = 0.0
 ## Gold held.
 var gold: int = 0
+## Curse stacks taken this run (Curse Skulls), 0+: the one count Spawner and collect() read.
+var curses: int = 0
+## Fraction of a gold coin owed by the curse's reward step, 0..1 (paid once it reaches a whole coin).
+var gold_carry: float = 0.0
 ## RunStats.version last pushed into max_hp and the motor (-1 = never).
 var stats_seen: int = -1
 ## Seconds until the next stuck check.
@@ -169,6 +175,7 @@ func _init(seed_value: int, start_stage: int = 1) -> void:
 	depth = start_stage
 	stage = StageData.STAGES[depth - 1]
 	MapGen.generate(self, _map_rng())  # shapes the ground and places the points of interest; before anything reads the ground
+	PoiGen.generate(self, hash([run_seed, depth]))  # the later points of interest, from their own seeded stream
 	motor = NecroMotor.new(ground, Vector3(WorldData.START.x, 0.0, WorldData.START.y))
 	_log_stage()
 	for id: String in R.START_WEAPONS:
@@ -225,6 +232,7 @@ func step(inp: PlayerInput) -> void:
 	hostile_shots.step(self, dt)
 	arsenal.step(self, dt)
 	shots.step(self, dt)
+	jars.step(self)
 	pickups.step(self, dt)
 	_objects(inp, dt)
 	relics.step(self, dt)
@@ -318,6 +326,8 @@ func _next_stage() -> void:
 	objects.clear()
 	portal = null
 	MapGen.generate(self, _map_rng())
+	jars = CoinJars.new()  # the old stage's jars go; last = INF, so the jump to the start breaks none
+	PoiGen.generate(self, hash([run_seed, depth]))
 	motor.ground = ground
 	motor.pos = Vector3(WorldData.START.x, ground.height(WorldData.START.x, WorldData.START.y), WorldData.START.y)
 	motor.vel = Vector3.ZERO
@@ -406,13 +416,17 @@ func heal(amount: float) -> void:
 
 
 ## A pickup reached the necromancer: XP (× XP Gain, levelling up as it crosses
-## thresholds) or gold.
+## thresholds) or gold; both × the curse's reward factor (CurseSkull.reward_mult()).
 func collect(kind: int, value: float) -> void:
+	var reward: float = CurseSkull.reward_mult(curses)
 	if kind == Pickups.GOLD:
-		gold += int(value)
-		gold_picked += int(value)
+		var g: float = value * reward + gold_carry
+		var whole: int = int(g + 1e-6)  # 1e-6: a sum such as 20 × 1.15 lands a hair under 23
+		gold_carry = g - float(whole)
+		gold += whole
+		gold_picked += whole
 		return
-	var v: float = value * stats.value(S.Stat.XP_GAIN)
+	var v: float = value * stats.value(S.Stat.XP_GAIN) * reward
 	crystals += 1
 	xp_total += v
 	xp += v

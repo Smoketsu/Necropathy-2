@@ -55,6 +55,13 @@
 ##  21. Settings in the save: a fresh save holds SettingsData.DEFAULTS; changed settings written and
 ##      read back are the same; a number out of range is clamped, a wrong type gives its default, a
 ##      settings section of another version gives the defaults, and so does a corrupt file.
+##  22. Curse Skulls (CurseSkull, GDD §15.0): pressing one adds one stack (a second press adds
+##      none); a new enemy's HP and contact damage carry the HP and damage steps, an enemy alive
+##      before keeps its stats; the spawn rate share and the XP and gold steps apply, and gold keeps
+##      its fraction (20 coins at +15% pay 23).
+##  23. Coin Jars (CoinJars.touches / smash): feet passing within the break radius on the ground
+##      break a jar, also along a fast tick's path that jumps over it; feet beyond the radius, or a
+##      hop high above it, do not; a broken jar spills its gold as gold pickups and stays broken.
 class_name SelfCheck
 extends RefCounted
 
@@ -91,6 +98,8 @@ static func run() -> int:
 	_settings_round_trip()
 	_feature_rides()
 	_stages()
+	_curse_skull()
+	_coin_jars()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -849,3 +858,52 @@ static func _stages() -> void:
 	var won: bool = sim.state == Sim.State.CLEARED
 	_check(reck and opened and kept and healed and fresh and won,
 			"stages: Reckoning on %s, portal opened %s, build kept %s, healed %s, stage 2 fresh (clock 10:00, no Reckoning, no enemies, new map) %s, last portal wins %s" % [reck, opened, kept, healed, fresh, won])
+static func _curse_skull() -> void:
+	var PD := preload("res://scripts/data/poi_data.gd")
+	var sim := Sim.new(5)
+	var skull: CurseSkull = null
+	for o: MapObject in sim.objects:
+		if o is CurseSkull:
+			skull = o
+			break
+	_check(skull != null, "curse skulls are placed on the map")
+	if skull == null:
+		return
+	var k: int = sim.spawner.kind_index("recruit")
+	var before: int = sim.spawner.spawn_at(sim, k, Vector2(30.0, 30.0))
+	var hp0: float = sim.swarm.hp[before]
+	var dps0: float = sim.swarm.dps[before]
+	skull.interact(sim)
+	skull.interact(sim)
+	_check(sim.curses == 1 and skull.used and skull.radius == 0.0 and skull.alive, "a curse skull adds one stack once and stays (used)")
+	var after: int = sim.spawner.spawn_at(sim, k, Vector2(32.0, 30.0))
+	_check(is_equal_approx(sim.swarm.hp[after], hp0 * (1.0 + PD.CURSE_HP_STEP)) and is_equal_approx(sim.swarm.dps[after], dps0 * (1.0 + PD.CURSE_DAMAGE_STEP)),
+			"a new enemy carries the curse's HP and damage steps")
+	_check(sim.swarm.hp[before] == hp0 and sim.swarm.dps[before] == dps0, "an enemy alive before the curse keeps its stats")
+	_check(is_equal_approx(CurseSkull.spawn_add(3), 3.0 * PD.CURSE_SPAWN_STEP), "curse spawn steps add up")
+	var xp0: float = sim.xp_total
+	sim.collect(Pickups.CRYSTAL, 1.0)
+	_check(is_equal_approx(sim.xp_total - xp0, 1.0 + PD.CURSE_REWARD_STEP), "a crystal pays the curse's XP step")
+	var g0: int = sim.gold
+	for i in 20:
+		sim.collect(Pickups.GOLD, 1.0)
+	_check(sim.gold - g0 == int(20.0 * (1.0 + PD.CURSE_REWARD_STEP) + 0.0001), "gold pays the curse's step and keeps its fraction")
+
+
+static func _coin_jars() -> void:
+	var PD := preload("res://scripts/data/poi_data.gd")
+	var jar := Vector3(10.0, 0.0, 10.0)
+	_check(CoinJars.touches(jar + Vector3(0.5, 0.0, 0.0), jar + Vector3(0.5, 0.0, 0.0), jar), "a jar breaks under feet within its radius")
+	_check(CoinJars.touches(jar + Vector3(-2.0, 0.0, 0.2), jar + Vector3(2.0, 0.0, 0.2), jar), "a fast tick's path through a jar breaks it")
+	_check(not CoinJars.touches(jar + Vector3(PD.JAR_BREAK_RADIUS + 0.2, 0.0, 0.0), jar + Vector3(PD.JAR_BREAK_RADIUS + 0.2, 0.0, 1.0), jar), "a jar beyond the radius stands")
+	_check(not CoinJars.touches(jar + Vector3(0.0, PD.JAR_BREAK_HEIGHT + 0.5, 0.0), jar + Vector3(0.1, PD.JAR_BREAK_HEIGHT + 0.5, 0.0), jar), "a hop high over a jar misses it")
+	var sim := Sim.new(5)
+	var jars := CoinJars.new()
+	jars.add(jar, 3)
+	var lying: int = sim.pickups.count
+	jars.smash(sim, 0)
+	var spilled: float = 0.0
+	for i in sim.pickups.alive.size():
+		if sim.pickups.alive[i] == 1 and sim.pickups.kind[i] == Pickups.GOLD:
+			spilled += sim.pickups.value[i]
+	_check(sim.pickups.count - lying == 3 and is_equal_approx(spilled, 3.0) and jars.alive[0] == 0 and jars.broken == 1, "a broken jar spills its gold as pickups")

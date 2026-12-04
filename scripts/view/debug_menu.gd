@@ -232,6 +232,7 @@ func _player_tab(tabs: TabContainer) -> void:
 	h.add_child(god_box)
 	h = _row(v, "Gold")
 	_button(h, "+%d gold" % D.GOLD, "+%d gold" % D.GOLD, func() -> void: DebugCheats.add_gold(sim))
+	_button(h, "+1 curse", "+1 curse", func() -> void: DebugCheats.add_curse(sim))
 	h = _row(v, "Clock")
 	_button(h, "Skip %d:%02d" % [int(D.SKIP_SECONDS) / 60, int(D.SKIP_SECONDS) % 60], "clock skipped", func() -> void: DebugCheats.skip_clock(sim))
 	_button(h, "Reckoning now", "the Reckoning starts", func() -> void: DebugCheats.reckoning_now(sim))

@@ -12,6 +12,7 @@ extends Control
 const U := preload("res://scripts/data/ui_data.gd")
 const R := preload("res://scripts/data/run_data.gd")
 const DD := preload("res://scripts/data/debug_data.gd")
+const PD := preload("res://scripts/data/poi_data.gd")
 
 ## The XP bar across the top.
 var xp_bar: ProgressBar
@@ -25,6 +26,8 @@ var hp_label: Label
 var clock_label: Label
 ## Gold and kills.
 var gold_label: Label
+## The curse counter under the gold (a lit skull and "×N"), hidden until the first Curse Skull is taken.
+var curse_label: Label
 ## Weapon slot icons (WEAPON_SLOTS).
 var weapon_icons: Array[TextureRect] = []
 ## Weapon slot level labels.
@@ -71,6 +74,24 @@ func _ready() -> void:
 	gold_label.offset_right = -U.MARGIN
 	gold_label.offset_top = U.XP_BAR_HEIGHT + 4
 	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	curse_label = _label(U.SIZE_BODY, U.CRIMSON, Vector2.ZERO)
+	curse_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	curse_label.offset_left = -300
+	curse_label.offset_right = -U.MARGIN
+	curse_label.offset_top = U.XP_BAR_HEIGHT + 36
+	curse_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var skull := TextureRect.new()
+	skull.texture = load(PD.SKULL_LIT_SPRITE)
+	skull.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	skull.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	skull.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	skull.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	skull.offset_left = -90
+	skull.offset_right = -58
+	skull.offset_top = -16
+	skull.offset_bottom = 16
+	curse_label.add_child(skull)
+	curse_label.visible = false
 	_slots(weapon_icons, weapon_levels, R.WEAPON_SLOTS, 2.0)
 	_slots(tome_icons, tome_levels, R.TOME_SLOTS, 1.0)
 	speed_label = _label(U.SIZE_HERO, Color.WHITE, Vector2.ZERO)
@@ -124,6 +145,8 @@ func update(sim: Sim) -> void:
 		clock_label.text = "%s   Stage %d/%d" % [clock_text, sim.depth, sim.last_stage]
 	clock_label.modulate = U.CRIMSON if sim.reckoning.active or left < 60.0 else Color.WHITE
 	gold_label.text = "%d gold   %d kills" % [sim.gold, sim.kills]
+	curse_label.visible = sim.curses > 0
+	curse_label.text = "×%d" % sim.curses
 	for i in R.WEAPON_SLOTS:
 		var has: bool = i < sim.arsenal.weapons.size()
 		weapon_icons[i].texture = load(sim.arsenal.weapons[i].row["icon"]) if has else null

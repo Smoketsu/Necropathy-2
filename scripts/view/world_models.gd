@@ -26,8 +26,8 @@
 ## the feet-together frame's mesh with the dithered crowd_corpse shader; Sir Alaric sinks slowly
 ## as his own instance); a crowd enemy touching the necromancer (the sim's contact reach) jabs at
 ## him (its attack clip); the necromancer flashes red when his damage taken rises.
-## Props (GDD §15.0 "Props in the game"): map objects (Soul Font, coffin, grave mound, Boss Gate)
-## and pickups (soul crystals bob and turn, gold coins spin on edge) are scripted prop models, one
+## Props (GDD §15.0 "Props in the game"): map objects (Soul Font, coffin, grave mound, Boss Gate,
+## Curse Skull), the Coin Jars and pickups (soul crystals bob and turn, gold coins spin on edge) are scripted prop models, one
 ## MultiMesh per model (prop_mesh() merges a prop's parts and keeps its vertex-colour and glow
 ## materials); the clutter props are built once by Clutter.
 ## WorldSprites hands it every figure (put_player / put_enemy / put_ghost answer false for one
@@ -43,6 +43,7 @@ const C := preload("res://scripts/data/combat_data.gd")
 const H := preload("res://scripts/data/host_data.gd")
 const FX := preload("res://scripts/data/fx_data.gd")
 const R := preload("res://scripts/data/run_data.gd")
+const PD := preload("res://scripts/data/poi_data.gd")
 
 ## A baked crowd model, per model path (+ ":ghost" for the ghost look): {"frames": Array of
 ## MultiMesh (one per pose), "used": Array of int (instances filled this frame per pose; an Array,
@@ -320,6 +321,14 @@ func put_object(o: MapObject) -> bool:
 	if path == MD.GATE_MODEL:
 		yaw = _yaw_of(WorldData.START - Vector2(o.pos.x, o.pos.z))
 	_put_prop(path, V.OBJECT_CAP, Transform3D(Basis(Vector3.UP, yaw), o.pos - Vector3(0.0, MD.PROP_SINK, 0.0)))
+	return true
+
+
+## Draws Coin Jar j standing at feet position p as its prop, turned by a fixed hash of its index
+## (always true: the jar has a model).
+func put_jar(j: int, p: Vector3) -> bool:
+	var yaw: float = fposmod(float(j) * 0.618034, 1.0) * TAU
+	_put_prop(PD.JAR_MODEL, PD.JAR_CAP, Transform3D(Basis(Vector3.UP, yaw), p - Vector3(0.0, MD.PROP_SINK, 0.0)))
 	return true
 
 

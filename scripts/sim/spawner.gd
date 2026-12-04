@@ -1,7 +1,7 @@
 ## Spawner: puts enemies on the map (GDD §7, §8). It runs the stage's spawn timeline
-## (SpawnData: steady streams and one-off waves, the Curse stat and the stage's spawn_mult
-## multiplying the rates, read timeline_shift further on per stage), scales each new enemy's HP with
-## the stage's time and hp_mult and its contact damage with the stage's time,
+## (SpawnData: steady streams and one-off waves, the Curse stat, the Curse Skulls' stacks and the stage's
+## spawn_mult multiplying the rates, read timeline_shift further on per stage), scales each new enemy's HP with
+## the stage's time, hp_mult and the curse stacks and its contact damage with the stage's time and the curse stacks,
 ## owns each kind's EnemyBehavior (if its row names one) and counts spawns per kind.
 ## Anything else that needs an enemy on the map (the Reckoning, a boss's call, a
 ## Challenge Cairn) calls spawn_ring() or spawn_at().
@@ -81,7 +81,7 @@ func step(sim: Sim, dt: float) -> void:
 	if sim.stage_t() >= R.DEPTH_TIME:
 		return  # 0:00: the timeline is over (the Reckoning takes over)
 	var t: float = timeline_t(sim)
-	var rate_mult: float = (1.0 + sim.stats.value(S.Stat.CURSE)) * float(sim.stage["spawn_mult"])  # the Curse, then the stage
+	var rate_mult: float = (1.0 + sim.stats.value(S.Stat.CURSE) + CurseSkull.spawn_add(sim.curses)) * float(sim.stage["spawn_mult"])  # the Curse stat and skulls, then the stage
 	for r in SD.STREAMS.size():
 		var row: Dictionary = SD.STREAMS[r]
 		var from: float = row["from"]
@@ -110,12 +110,12 @@ func spawn_ring(sim: Sim, k: int, mult: float = 1.0) -> int:
 
 
 ## Spawns one enemy of kind k at ground point q (x, z) with HP and contact damage scaled
-## for the run time and depth, times `mult`; returns its slot or -1 if the pool is full.
+## for the run time, depth and curse stacks (Sim.curses), times `mult`; returns its slot or -1 if the pool is full.
 func spawn_at(sim: Sim, k: int, q: Vector2, mult: float = 1.0) -> int:
 	var row: Dictionary = E.KINDS[k]
 	var minutes: float = sim.stage_t() / 60.0
-	var hp: float = float(row["hp"]) * (1.0 + SD.HP_GROWTH * minutes) * float(sim.stage["hp_mult"]) * mult
-	var dmg: float = float(row["contact_dps"]) * (1.0 + SD.DAMAGE_GROWTH * minutes) * mult
+	var hp: float = float(row["hp"]) * (1.0 + SD.HP_GROWTH * minutes) * float(sim.stage["hp_mult"]) * mult * CurseSkull.hp_mult(sim.curses)
+	var dmg: float = float(row["contact_dps"]) * (1.0 + SD.DAMAGE_GROWTH * minutes) * mult * CurseSkull.damage_mult(sim.curses)
 	var i: int = sim.swarm.spawn(k, q.x, q.y, hp, dmg, float(row["speed"]), float(row["radius"]),
 			float(row["centre"]), sim.ground)
 	if i >= 0:

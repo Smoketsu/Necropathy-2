@@ -7,7 +7,7 @@ results, restart), soul crystals and gold, levels and the level-up card screen w
 weapons (Shadow Bolt, Bone Spear, Shadow Blast, Orb Shield, Soul Chains and the Skeleton Warrior, Archer
 and Bone Hounds) with their evolutions, twelve tomes through one run-stat path, a seeded Graveyard layout
 on a ~500 m disc with a bowl rim (half-pipes, quarter-pipes, bowls, rollers, gaps, ramps, slide lines and a
-landmark hill; walls are not ground), Soul Fonts, coffins, grave mounds, the Boss Gate and 19 relics,
+landmark hill; walls are not ground), Soul Fonts, coffins, grave mounds, Curse Skulls, Coin Jars, the Boss Gate and 19 relics,
 the Covenant's enemy kinds on a spawn timeline (ranged, heavy, the Radiant Inquisitor's holy ground, the
 Banner Bearer's aura, elites, the Cathedral Guardian miniboss),
 Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as described in
@@ -35,7 +35,7 @@ godot                                              # play (opens scenes/main.tsc
 godot -- --bot                                     # watch the autotest bot play in the 3D view
 godot --headless -- --selfcheck                    # movement asserts; exit code 1 on any failure
 godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T]
-godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god] [--stages=3] [--stage=N]
+godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god] [--stages=3] [--stage=N] [--curses=N]
 ```
 
 The game opens on a small **title screen** (Play, Arsenal, Settings, the seed of the next run; GDD §15.0 "Save, title
@@ -254,6 +254,9 @@ scripts/sim/                        the simulation (headless)
   map_gen.gd                        the seeded layout: hill phases, arenas, landmarks, flow chains, point-of-interest placement
   features.gd                       the height of one terrain feature (ramp, line, half-pipe, rollers, quarter, bowl, gap, hill)
   soul_font.gd, coffin.gd, grave_mound.gd, boss_gate.gd   the points of interest
+  poi_gen.gd                        places the later points of interest from its own seeded stream (MapGen's _spot() rules)
+  curse_skull.gd                    Curse Skull: E adds a curse stack (Sim.curses); the curse's factors
+  coin_jars.gd                      Coin Jars as plain arrays: broken by passing through, spill gold pickups
   relics.gd                         relics held: grant / roll, triggered effects
   ground.gd                         height(x, z) / normal(x, z): the world as a pure function (disc, rim, hills, indexed features)
   necro_motor.gd                    the necromancer's momentum simulation
@@ -362,7 +365,12 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
 - **Points of interest:** the **Boss Gate** (E opens it and the stage's boss arrives; a crimson marker shows where it is), 12 **Soul Fonts** (E wakes one, then stay 8 s in its 4 m
   circle, drawn on the ground in soul-teal and filling as it charges; 1 of 3 small stat boosts), 18
   **coffins** (30 gold, ×1.25 per coffin opened; an evolution if a weapon is ready, else a relic) and
-  15 **grave mounds** (run over one: +1 ghost per summon class for 45 s); the **portal** once the boss is dead.
+  15 **grave mounds** (run over one: +1 ghost per summon class for 45 s), 15 **Curse Skulls** (E curses the
+  run for good: each stack gives enemies spawned after it +12% HP and +8% contact damage, the spawn timeline
+  +10%, and XP and gold collected +15%; stacks add; the HUD shows a lit skull ×N under the gold); the **portal** once the boss is dead.
+- **Coin Jars:** ~90 clay jars in 30 small clusters (2-4 each) per stage. Run, slide, Grave-Step or land through one and it
+  breaks with a shard burst, spilling 1-3 gold (a rare rich jar: 8) as ordinary coins; a hop clean over it misses.
+  Attacks do not break them.
 - **Stage maps** (`stage_data.gd` rows: features, size overrides, hills kept, ground / feature / sky colours, clutter):
   the Graveyard as above; the **Crimson March** in trampled earth and crimson clay under a smoky sky, three long
   slide lines, three long trenches (half-pipes), rollers, ramps, quarter-pipes and gaps, N1's stakes, crimson
@@ -411,7 +419,8 @@ weapon / tome is offered (offers fill with upgrades, then gold and heal), and th
 (for testing content). `--evolve-at=T`: from T s of play, every weapon that becomes eligible evolves
 at once (testing; in play coffins and the miniboss evolve). `--god`: the necromancer cannot be hurt, to
 measure a whole run's level and card pacing (`pacing:` line). Before the run the evolution check asserts
-the rule on a fresh Sim; a failure makes the exit code 1.
+the rule on a fresh Sim; a failure makes the exit code 1. `--curses=N`: the bot ignores Curse Skulls; this
+activates N of them (map order), the first at 60 s and then every 45 s (`curses:` line).
 
 The bot commits to a build: it fills its weapon slots, takes only the held weapons' paired tomes
 (another tome only into a slot no paired tome will need), then levels the held weapons (the highest
@@ -442,6 +451,8 @@ hops: chained=… best_chain=… grave_steps=… ramps_slid=… bot_farm=…
 grave_step_slide: carries=… peak=… last_after_2s=…
 map: stage=… disc=… rim=…..… features=N (hill=… line=… …) tallest=… shape=… objects=… edge_clamps=…   shape = a ground checksum
 objects: fonts=claimed/placed coffins=opened/placed next_coffin=… mounds=taken/placed gate=… boss_requested=… bot_poi=…
+curses: stacks=… skulls=… enemy_hp_x=… damage_x=… spawn_add=… reward_x=…
+jars: placed=… broken=… rich=… gold_on_map=… gold_from_jars=…   gold_from_jars = coins spilled (before the curse's step)
 relics: total=… banner_novas=… banner_dmg=… healed=… skull_volleys=… skull_dmg=… step_bursts=… step_dmg=… sled_cuts=… sled_dmg=… held: <id> x…, …
 boss: none | spawned_at=… killed_at=… fight=… hp_left=… damage_to_player=… (fight total …) charges=… slams=… calls=… wrath_at=…
 elites: spawned=… killed=… killed/spawned: <elite or miniboss kind> k/s, …
@@ -468,7 +479,7 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 
 ## Known limitations (M1)
 
-- Of the GDD §8 points of interest only the Soul Font, coffin, grave mound and Boss Gate exist;
+- Of the GDD §8 points of interest only the Soul Font, coffin, grave mound, Curse Skull and Boss Gate exist;
   Marshal Vael and Seraphine are placeholders (Sir Alaric's row and kit, renamed) on stages 2 and 3. Relics are granted at once (no relic pickup).
 - With four weapons a full build (4 weapons to Lv 8 and 4 paired tomes to Lv 5) is about 52
   level-ups, more than a 10:00 run gives (the bot reaches level 17-20 by 4-6 min); an evolution needs

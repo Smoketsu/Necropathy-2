@@ -135,6 +135,15 @@ Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `host
    bottom); the HUD shows `prompt()` in range. Examples: `soul_font.gd` (interact + stand),
    `coffin.gd` (gold), `grave_mound.gd` (walk-in, a timed stat), `boss_gate.gd` (one press).
    The autotest's `objects:` line counts each kind (add yours in `Autotest._map_lines()`).
+   **Newer objects go in `PoiGen.generate()` (`scripts/sim/poi_gen.gd`) instead**, numbers in
+   `scripts/data/poi_data.gd`: it places from its own seeded stream through `MapGen._spot()`'s rules, so
+   older objects keep their positions and the sim's RNG is untouched (example: `curse_skull.gd`). A prop
+   model for a sprite is one `ModelData.OBJECT_MODELS` row; an object that changes its look switches its
+   `sprite` (a used Curse Skull's lit eyes). A burst on use is one
+   `sim.fx.add(FxEvents.Kind.BLAST, at, r, "<id>")` plus a colour row in `FxData.WEAPON_COLORS` and a sound
+   row in `SoundData.BLAST_SOUNDS`. Many small walk-through things (Coin Jars) are not MapObjects but
+   plain parallel arrays stepped once a tick (`coin_jars.gd`: one `Sim.jars` field, one step line), drawn
+   as one prop MultiMesh (`WorldModels.put_jar()`).
 3. Boss Gate: opening it sets `sim.boss_requested = true`; the boss's behaviour (`alaric_kit.gd`)
    spawns him and calls `sim.clear_depth()` when he dies (the portal opens at the gate). The Reckoning at
    a stage's 0:00 is `scripts/sim/reckoning.gd`, its numbers in `SpawnData.RECKONING_*`.
