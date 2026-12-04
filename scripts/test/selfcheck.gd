@@ -42,6 +42,10 @@
 ##  21. Settings in the save: a fresh save holds SettingsData.DEFAULTS; changed settings written and
 ##      read back are the same; a number out of range is clamped, a wrong type gives its default, a
 ##      settings section of another version gives the defaults, and so does a corrupt file.
+##  22. Curse Skulls (CurseSkull, GDD §15.0): pressing one adds one stack (a second press adds
+##      none); a new enemy's HP and contact damage carry the HP and damage steps, an enemy alive
+##      before keeps its stats; the spawn rate share and the XP and gold steps apply, and gold keeps
+##      its fraction (20 coins at +15% pay 23).
 class_name SelfCheck
 extends RefCounted
 
@@ -75,6 +79,7 @@ static func run() -> int:
 	_offer_filter()
 	_save_round_trip()
 	_settings_round_trip()
+	_curse_skull()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -584,3 +589,35 @@ static func _settings_round_trip() -> void:
 	SaveGame.erase(p)
 	_check(fresh_ok and same and clamp_ok and version_ok and corrupt_ok,
 			"settings: defaults %s, round trip %s, clamp / wrong type %s, other version -> defaults %s, corrupt -> defaults %s" % [fresh_ok, same, clamp_ok, version_ok, corrupt_ok])
+
+
+static func _curse_skull() -> void:
+	var PD := preload("res://scripts/data/poi_data.gd")
+	var sim := Sim.new(5)
+	var skull: CurseSkull = null
+	for o: MapObject in sim.objects:
+		if o is CurseSkull:
+			skull = o
+			break
+	_check(skull != null, "curse skulls are placed on the map")
+	if skull == null:
+		return
+	var k: int = sim.spawner.kind_index("recruit")
+	var before: int = sim.spawner.spawn_at(sim, k, Vector2(30.0, 30.0))
+	var hp0: float = sim.swarm.hp[before]
+	var dps0: float = sim.swarm.dps[before]
+	skull.interact(sim)
+	skull.interact(sim)
+	_check(sim.curses == 1 and skull.used and skull.radius == 0.0 and skull.alive, "a curse skull adds one stack once and stays (used)")
+	var after: int = sim.spawner.spawn_at(sim, k, Vector2(32.0, 30.0))
+	_check(is_equal_approx(sim.swarm.hp[after], hp0 * (1.0 + PD.CURSE_HP_STEP)) and is_equal_approx(sim.swarm.dps[after], dps0 * (1.0 + PD.CURSE_DAMAGE_STEP)),
+			"a new enemy carries the curse's HP and damage steps")
+	_check(sim.swarm.hp[before] == hp0 and sim.swarm.dps[before] == dps0, "an enemy alive before the curse keeps its stats")
+	_check(is_equal_approx(CurseSkull.spawn_add(3), 3.0 * PD.CURSE_SPAWN_STEP), "curse spawn steps add up")
+	var xp0: float = sim.xp_total
+	sim.collect(Pickups.CRYSTAL, 1.0)
+	_check(is_equal_approx(sim.xp_total - xp0, 1.0 + PD.CURSE_REWARD_STEP), "a crystal pays the curse's XP step")
+	var g0: int = sim.gold
+	for i in 20:
+		sim.collect(Pickups.GOLD, 1.0)
+	_check(sim.gold - g0 == int(20.0 * (1.0 + PD.CURSE_REWARD_STEP) + 0.0001), "gold pays the curse's step and keeps its fraction")

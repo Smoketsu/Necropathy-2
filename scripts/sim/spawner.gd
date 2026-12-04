@@ -1,6 +1,6 @@
 ## Spawner: puts enemies on the map (GDD §7, §8). It runs the depth's spawn timeline
-## (SpawnData: steady streams and one-off waves, the Curse stat multiplying the
-## rates), scales each new enemy's HP and contact damage with run time and depth,
+## (SpawnData: steady streams and one-off waves, the Curse stat and the Curse Skulls'
+## stacks multiplying the rates), scales each new enemy's HP and contact damage with run time and depth,
 ## owns each kind's EnemyBehavior (if its row names one) and counts spawns per kind.
 ## Anything else that needs an enemy on the map (the Reckoning, a boss's call, a
 ## Challenge Cairn) calls spawn_ring() or spawn_at().
@@ -54,7 +54,7 @@ func step(sim: Sim, dt: float) -> void:
 	if held or sim.spawns_off:  # spawns_off: the debug menu's "stop spawning"
 		return
 	var t: float = sim.t
-	var curse: float = 1.0 + sim.stats.value(S.Stat.CURSE)
+	var curse: float = 1.0 + sim.stats.value(S.Stat.CURSE) + CurseSkull.spawn_add(sim.curses)
 	for r in SD.STREAMS.size():
 		var row: Dictionary = SD.STREAMS[r]
 		var from: float = row["from"]
@@ -83,12 +83,12 @@ func spawn_ring(sim: Sim, k: int, mult: float = 1.0) -> int:
 
 
 ## Spawns one enemy of kind k at ground point q (x, z) with HP and contact damage scaled
-## for the run time and depth, times `mult`; returns its slot or -1 if the pool is full.
+## for the run time, depth and curse stacks (Sim.curses), times `mult`; returns its slot or -1 if the pool is full.
 func spawn_at(sim: Sim, k: int, q: Vector2, mult: float = 1.0) -> int:
 	var row: Dictionary = E.KINDS[k]
 	var minutes: float = sim.t / 60.0
-	var hp: float = float(row["hp"]) * (1.0 + SD.HP_GROWTH * minutes) * R.DEPTH_HP_MULT[sim.depth - 1] * mult
-	var dmg: float = float(row["contact_dps"]) * (1.0 + SD.DAMAGE_GROWTH * minutes) * mult
+	var hp: float = float(row["hp"]) * (1.0 + SD.HP_GROWTH * minutes) * R.DEPTH_HP_MULT[sim.depth - 1] * mult * CurseSkull.hp_mult(sim.curses)
+	var dmg: float = float(row["contact_dps"]) * (1.0 + SD.DAMAGE_GROWTH * minutes) * mult * CurseSkull.damage_mult(sim.curses)
 	var i: int = sim.swarm.spawn(k, q.x, q.y, hp, dmg, float(row["speed"]), float(row["radius"]),
 			float(row["centre"]), sim.ground)
 	if i >= 0:

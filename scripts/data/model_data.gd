@@ -48,6 +48,8 @@ const OBJECT_MODELS: Dictionary = {
 	"res://assets/sprites/objects/coffin.png": "res://assets/models/props/coffin.glb",  # TUNING (not in GDD)
 	"res://assets/sprites/objects/grave_mound.png": "res://assets/models/props/grave_mound.glb",  # TUNING (not in GDD)
 	"res://assets/sprites/objects/boss_gate.png": "res://assets/models/props/boss_gate.glb",  # TUNING (not in GDD)
+	"res://assets/sprites/objects/curse_skull.png": "res://assets/models/props/curse_skull.glb",  # TUNING (not in GDD)
+	"res://assets/sprites/objects/curse_skull_lit.png": "res://assets/models/props/curse_skull_lit.glb",  # TUNING (not in GDD)
 }
 ## The map object whose door turns toward the necromancer's start (the others take a hashed yaw).
 const GATE_MODEL: String = "res://assets/models/props/boss_gate.glb"  # TUNING (not in GDD)

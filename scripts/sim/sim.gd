@@ -76,6 +76,10 @@ var level: int = 1
 var xp: float = 0.0
 ## Gold held.
 var gold: int = 0
+## Curse stacks taken this run (Curse Skulls), 0+: the one count Spawner and collect() read.
+var curses: int = 0
+## Fraction of a gold coin owed by the curse's reward step, 0..1 (paid once it reaches a whole coin).
+var gold_carry: float = 0.0
 ## RunStats.version last pushed into max_hp and the motor (-1 = never).
 var stats_seen: int = -1
 ## Seconds until the next stuck check.
@@ -139,6 +143,7 @@ var carry_age: float = 1e9
 func _init(seed_value: int) -> void:
 	rng.seed = seed_value
 	MapGen.generate(self)  # shapes the ground and places the points of interest; before anything reads the ground
+	PoiGen.generate(self, seed_value)  # the later points of interest, from their own seeded stream
 	motor = NecroMotor.new(ground, Vector3(WorldData.START.x, 0.0, WorldData.START.y))
 	for id: String in R.START_WEAPONS:
 		arsenal.add_weapon(id)
@@ -283,13 +288,17 @@ func heal(amount: float) -> void:
 
 
 ## A pickup reached the necromancer: XP (× XP Gain, levelling up as it crosses
-## thresholds) or gold.
+## thresholds) or gold; both × the curse's reward factor (CurseSkull.reward_mult()).
 func collect(kind: int, value: float) -> void:
+	var reward: float = CurseSkull.reward_mult(curses)
 	if kind == Pickups.GOLD:
-		gold += int(value)
-		gold_picked += int(value)
+		var g: float = value * reward + gold_carry
+		var whole: int = int(g + 1e-6)  # 1e-6: a sum such as 20 × 1.15 lands a hair under 23
+		gold_carry = g - float(whole)
+		gold += whole
+		gold_picked += whole
 		return
-	var v: float = value * stats.value(S.Stat.XP_GAIN)
+	var v: float = value * stats.value(S.Stat.XP_GAIN) * reward
 	crystals += 1
 	xp_total += v
 	xp += v

@@ -93,6 +93,12 @@ static func add_gold(sim: Sim) -> void:
 	sim.gold += D.GOLD
 
 
+## Adds one curse stack, as a Curse Skull does (no skull is used up).
+static func add_curse(sim: Sim) -> void:
+	sim.cheated = true
+	sim.curses += 1
+
+
 ## Spawns n enemies of kind `kind_id` around the necromancer (an even spiral, no RNG). A boss kind
 ## opens the Boss Gate instead (its own kit brings it, once). Returns how many appeared.
 static func spawn(sim: Sim, kind_id: String, n: int) -> int:

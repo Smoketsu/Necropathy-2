@@ -6,7 +6,8 @@
 ## same seed and options; the "perf" line after them is wall time and varies.
 ## Before the run, EvolutionCheck asserts the evolution rule; `--evolve-at=T` evolves
 ## every eligible weapon at T s (testing; coffins and the miniboss do it in play);
-## `--boss-at=T` opens the Boss Gate at T s; `--god` makes the necromancer unkillable (Sim.god),
+## `--boss-at=T` opens the Boss Gate at T s; `--curses=N` activates N Curse Skulls (the bot ignores
+## them), the first at AUTOTEST_CURSE_FIRST and then every AUTOTEST_CURSE_GAP s; `--god` makes the necromancer unkillable (Sim.god),
 ## to measure a whole run's level and card pacing (the bot's survival is only a crash check).
 ## Returns the exit code: 0 = completed with no NaN, no stuck unit and a passing
 ## evolution check, 1 = otherwise.
@@ -17,6 +18,7 @@ const R := preload("res://scripts/data/run_data.gd")
 const S := preload("res://scripts/data/stat_data.gd")
 const E := preload("res://scripts/data/enemy_data.gd")
 const RD := preload("res://scripts/data/relic_data.gd")
+const PD := preload("res://scripts/data/poi_data.gd")
 
 ## Length of the autotest run, s of game time: the whole depth clock, then up to
 ## RECKONING_SECONDS of the Reckoning (it should end the run well before that).
@@ -41,6 +43,10 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	var n: int = int(round(seconds / MovementData.TICK))
 	var first_max: float = -1.0  # sim time the first weapon reached WEAPON_MAX_LEVEL, s (-1 = never)
 	sim.god = OS.get_cmdline_user_args().has("--god")
+	var curses_wanted: int = 0  # --curses=N: Curse Skulls the autotest activates (in map order)
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--curses="):
+			curses_wanted = int(a.trim_prefix("--curses="))
 	var eligible_at: Dictionary = {}  # weapon id -> sim time its evolution recipe was first met, s
 	var level_at := PackedInt32Array()  # level reached at each PACING_MARKS time (filled as they pass)
 	var t0: int = Time.get_ticks_usec()  # perf report only, never gameplay
@@ -54,6 +60,11 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 					first_max = sim.t
 		elif sim.state == Sim.State.PLAYING:
 			sim.step(bot.think(sim))
+			if sim.curses < curses_wanted and sim.t >= PD.AUTOTEST_CURSE_FIRST + PD.AUTOTEST_CURSE_GAP * float(sim.curses):
+				for o: MapObject in sim.objects:
+					if o is CurseSkull and not (o as CurseSkull).used:
+						o.interact(sim)  # stands in for walking there and pressing E
+						break
 			if level_at.size() < PACING_MARKS.size() and sim.t >= PACING_MARKS[level_at.size()]:
 				level_at.append(sim.level)
 			for wid: String in sim.arsenal.eligible_evolutions():
@@ -159,6 +170,11 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 			var g := o as BossGate
 			gate = "opened@%.1f s" % g.opened_at if g.opened_at >= 0.0 else "shut (%.0f m from start)" % Vector2(g.pos.x, g.pos.z).length()
 	print("objects: fonts=%d/%d coffins=%d/%d next_coffin=%d gold mounds=%d/%d gate=%s boss_requested=%s bot_poi=%.0f s" % [n[0], n[1], n[2], n[3], Coffin.price(sim), n[4], n[5], gate, sim.boss_requested, bot.poi_ticks * MovementData.TICK])
+	var skulls: int = 0
+	for o: MapObject in sim.objects:
+		skulls += 1 if o is CurseSkull else 0
+	print("curses: stacks=%d skulls=%d enemy_hp_x=%.2f damage_x=%.2f spawn_add=%.2f reward_x=%.2f" % [sim.curses, skulls,
+			CurseSkull.hp_mult(sim.curses), CurseSkull.damage_mult(sim.curses), CurseSkull.spawn_add(sim.curses), CurseSkull.reward_mult(sim.curses)])
 	var rl := PackedStringArray()
 	for i in RD.ROWS.size():
 		if sim.relics.counts[i] > 0:
