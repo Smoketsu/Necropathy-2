@@ -17,8 +17,9 @@ const E := preload("res://scripts/data/enemy_data.gd")
 static var spawns: int = 0
 
 
-## Takes weapon `id` if a slot is free, or raises it one level (up to the max). True if anything changed.
-static func weapon_up(sim: Sim, id: String) -> bool:
+## Takes weapon `id` if a slot is free (that counts as one level), else raises it up to n levels (to
+## WEAPON_MAX_LEVEL at most, through Weapon.level_up()). True if anything changed.
+static func weapon_up(sim: Sim, id: String, n: int = 1) -> bool:
 	sim.cheated = true
 	var w: Weapon = sim.arsenal.weapon(id)
 	if w == null:
@@ -26,10 +27,10 @@ static func weapon_up(sim: Sim, id: String) -> bool:
 			return false
 		sim.arsenal.add_weapon(id)
 		return true
-	if w.level >= R.WEAPON_MAX_LEVEL:
-		return false
-	w.level_up(1.0)
-	return true
+	var changed: bool = false
+	for i in n:
+		changed = w.level_up(1.0) or changed
+	return changed
 
 
 ## Evolves every weapon that meets the recipe (Arsenal.evolve). Returns how many evolved.
@@ -41,25 +42,27 @@ static func evolve_eligible(sim: Sim) -> int:
 	return n
 
 
-## Evolves held weapon `id` now, recipe or not: raised to the max level, then Arsenal.evolve(force).
+## Evolves held weapon `id` now, recipe or not: raised to EVO_READY_WEAPON if below, then Arsenal.evolve(force).
 static func force_evolve(sim: Sim, id: String) -> bool:
 	sim.cheated = true
 	var w: Weapon = sim.arsenal.weapon(id)
 	if w == null:
 		return false
-	while w.level < R.WEAPON_MAX_LEVEL:
+	while w.level < R.EVO_READY_WEAPON:
 		w.level_up(1.0)
 	return sim.arsenal.evolve(id, sim.t, "debug", true)
 
 
-## Takes tome `id` if a slot is free, or raises it one level (up to the max). True if anything changed.
-static func tome_up(sim: Sim, id: String) -> bool:
+## Takes tome `id` if a slot is free, or raises it up to n levels (to its top level at most, through
+## Arsenal.add_tome()). True if anything changed.
+static func tome_up(sim: Sim, id: String, n: int = 1) -> bool:
 	sim.cheated = true
-	var lv: int = sim.arsenal.tome_level(id)
-	if (lv == 0 and sim.arsenal.tomes.size() >= R.TOME_SLOTS) or lv >= R.TOME_MAX_LEVEL:
+	if sim.arsenal.tome_level(id) == 0 and sim.arsenal.tomes.size() >= R.TOME_SLOTS:
 		return false
-	sim.arsenal.add_tome(id, 1.0, sim.stats)
-	return true
+	var changed: bool = false
+	for i in n:
+		changed = sim.arsenal.add_tome(id, 1.0, sim.stats) or changed
+	return changed
 
 
 ## Grants one copy of the relic at RelicData row i.

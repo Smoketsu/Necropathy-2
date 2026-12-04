@@ -1,19 +1,21 @@
 ## Weapon: the base of every weapon a run holds (GDD §5), a spell or a summon class.
 ## It carries its WeaponData row, its level (1..WEAPON_MAX_LEVEL) and its current
 ## numbers (`stats`: the row's base plus every level's gains, float gains × the
-## card's rarity). Arsenal steps every held weapon once a tick through step(); hits
+## card's rarity; levels 2-8 from the row's "levels", later ones from its "beyond" cycle, held to
+## its "beyond_limit": gains_for()). Arsenal steps every held weapon once a tick through step(); hits
 ## go through Sim.damage_enemy() with `id` as the source. Subclasses: Spell, SummonClass.
 class_name Weapon
 extends RefCounted
 
 const S := preload("res://scripts/data/stat_data.gd")
 const W := preload("res://scripts/data/weapon_data.gd")
+const R := preload("res://scripts/data/run_data.gd")
 
 ## Weapon id (the row's "id"; also the damage source id).
 var id: String = ""
 ## The WeaponData row.
 var row: Dictionary = {}
-## Current level, 1..RunData.WEAPON_MAX_LEVEL.
+## Current level, 1..RunData.WEAPON_MAX_LEVEL (50).
 var level: int = 1
 ## Current numbers by key (see WeaponData for the keys and units).
 var stats: Dictionary = {}
@@ -31,16 +33,64 @@ func setup(row_: Dictionary, slot_: int) -> void:
 	stats = (row["base"] as Dictionary).duplicate()
 
 
-## Goes up one level: adds that level's gains (float gains × rarity_mult, int gains as they are).
-func level_up(rarity_mult: float) -> void:
-	var gains: Dictionary = (row["levels"] as Array)[level - 1]
+## The gains for reaching level `to` (2..WEAPON_MAX_LEVEL) from the current numbers, before rarity:
+## the row's "levels" entry up to WEAPON_TABLE_LEVEL, then its "beyond" cycle; a beyond step whose stat
+## already sits at its "beyond_limit" gives the cycle's first step (a damage step) instead. Evolved
+## weapons keep their base row's cycle (Weapon.evolve() keeps the keys).
+func gains_for(to: int) -> Dictionary:
+	if to <= R.WEAPON_TABLE_LEVEL:
+		return (row["levels"] as Array)[to - 2]
+	var cycle: Array = row["beyond"]
+	var step: Dictionary = cycle[(to - R.WEAPON_TABLE_LEVEL - 1) % cycle.size()]
+	var lim: Dictionary = row["beyond_limit"]
+	for k: String in step:
+		if lim.has(k) and _past(float(stats.get(k, 0.0)), float(step[k]), float(lim[k])):
+			return cycle[0]
+	return step
+
+
+## True if a gain of sign `g` cannot move value `v` any further toward limit `lim`.
+static func _past(v: float, g: float, lim: float) -> bool:
+	return v >= lim - 1e-6 if g > 0.0 else v <= lim + 1e-6
+
+
+## What the next level would add to each number, given the card's rarity: gains_for() the next level,
+## float gains × rarity_mult, int gains as they are, and past WEAPON_TABLE_LEVEL no gain carries a stat
+## past the row's "beyond_limit" (the card text shows exactly this). Empty at WEAPON_MAX_LEVEL.
+func next_gains(rarity_mult: float) -> Dictionary:
+	if level >= R.WEAPON_MAX_LEVEL:
+		return {}
+	var beyond: bool = level >= R.WEAPON_TABLE_LEVEL
+	var gains: Dictionary = gains_for(level + 1)
+	var lim: Dictionary = row.get("beyond_limit", {})
+	var out: Dictionary = {}
+	for k: String in gains:
+		var g: Variant = gains[k]
+		if typeof(g) == TYPE_INT:
+			var n: int = int(g)
+			if beyond and lim.has(k):
+				var cur: int = int(stats.get(k, 0))
+				n = mini(cur + n, int(lim[k])) - cur if n > 0 else maxi(cur + n, int(lim[k])) - cur
+			out[k] = n
+		else:
+			var f: float = float(g) * rarity_mult
+			if beyond and lim.has(k):
+				var cur2: float = float(stats.get(k, 0.0))
+				f = minf(cur2 + f, float(lim[k])) - cur2 if f > 0.0 else maxf(cur2 + f, float(lim[k])) - cur2
+			out[k] = f
+	return out
+
+
+## Goes up one level, adding next_gains(rarity_mult); refused at WEAPON_MAX_LEVEL (returns false).
+func level_up(rarity_mult: float) -> bool:
+	if level >= R.WEAPON_MAX_LEVEL:
+		return false
+	var gains: Dictionary = next_gains(rarity_mult)
 	level += 1
 	for k: String in gains:  # sums only, so the key order does not matter
 		var g: Variant = gains[k]
-		if typeof(g) == TYPE_INT:
-			stats[k] = int(stats.get(k, 0)) + int(g)
-		else:
-			stats[k] = float(stats.get(k, 0.0)) + float(g) * rarity_mult
+		stats[k] = (int(stats.get(k, 0)) + int(g)) if typeof(g) == TYPE_INT else (float(stats.get(k, 0.0)) + float(g))
+	return true
 
 
 ## Turns the weapon into its evolved form (an EvolutionData row): the row's view fields

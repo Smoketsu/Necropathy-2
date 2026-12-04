@@ -20,6 +20,8 @@ const SPAWN_RING: int = 12  # TUNING (not in GDD)
 const KILL_PASSES: int = 4  # TUNING (not in GDD)
 ## Gold one "+gold" press gives.
 const GOLD: int = 100  # TUNING (not in GDD), owner brief
+## Levels the "+10" button of a weapon or tome row adds at once (each through the normal level-up, so caps hold).
+const LEVEL_JUMP: int = 10  # TUNING (not in GDD), added Dec 4, 2026 with the 50 / 99 caps
 ## Seconds one "skip clock" press moves the run forward, s.
 const SKIP_SECONDS: float = 60.0  # TUNING (not in GDD), owner brief
 ## Levels the two "+level" buttons give.

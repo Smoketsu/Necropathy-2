@@ -39,6 +39,26 @@ const BASE: Array[float] = [
 	0.0,    # CURSE  # GDD §6
 ]
 
+## Ceiling of each stat's value, indexed by Stat (INF = none), applied once in RunStats.add() to every
+## source (tomes, relics, fonts, mounds). Added Dec 4, 2026 with the tomes to Lv 99 (GDD §15.0 "Levels to 50
+## and 99"): set where an unbounded stat breaks the game (attack speed against MIN_INTERVAL, the ghost count
+## against the screen, a pickup radius past the screen, Luck past any meaning, Curse past playable spawn
+## rates); each sits above what Lv 5 of its tome gives today with common cards.
+const CAP: Array[float] = [
+	INF,    # DAMAGE  # TUNING (not in GDD)
+	2.5,    # ATTACK_SPEED  # TUNING (not in GDD)
+	3.0,    # AREA  # TUNING (not in GDD)
+	3.0,    # DURATION  # TUNING (not in GDD)
+	INF,    # MAX_HP  # TUNING (not in GDD)
+	INF,    # MOVE_SPEED  # TUNING (not in GDD): its tome stops at Lv 5 instead (TomeData "max_level")
+	20.0,   # PICKUP_RADIUS  # TUNING (not in GDD)
+	4.0,    # LUCK  # TUNING (not in GDD)
+	3.0,    # XP_GAIN  # TUNING (not in GDD)
+	8.0,    # GHOST_COUNT  # TUNING (not in GDD)
+	2.5,    # STRIKE_RANGE  # TUNING (not in GDD)
+	2.0,    # CURSE  # TUNING (not in GDD)
+]
+
 ## Display name of each stat, indexed by Stat.
 const NAMES: Array[String] = [
 	"Damage", "Attack Speed", "Area", "Duration", "Max HP", "Move Speed",

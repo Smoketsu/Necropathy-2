@@ -9,9 +9,10 @@
 ## sheds the hop speed, so it can turn onto the pickup); an enemy within SEEK_SAFE sends
 ## it back to hopping for at least FLEE_TIME. A careful farmer: once the
 ## map is littered with crystals it spends most of the run farming, not on the ramps.
-## On a card offer it commits to a build (choose()): a new weapon while a slot is free, then
-## the paired tome of a held weapon (WeaponData "tome", the evolution recipe), then upgrades of
-## held weapons (the nearest to Lv 8 first) and of their paired tomes; another new tome
+## On a card offer it commits to a build (choose()): an Evolve card always, a new weapon while a slot is
+## free, then the paired tome of a held weapon (WeaponData "tome", the evolution recipe), then that tome's
+## upgrades until the weapon could be Mastered, then upgrades of held weapons (the nearest to Lv 8 first)
+## and of their paired tomes; another new tome
 ## (TOME_PREFERENCE order) only while a tome slot is spare beyond the paired tomes still to come;
 ## then heal or gold. With --weapons / --tomes given it takes no new weapon or tome outside those
 ## lists; when every card on an offer is refused it takes an unlisted tome before an unlisted weapon.
@@ -24,6 +25,10 @@
 ## gold for a coffin it goes to the nearest coffin first (any distance); otherwise, after POI_START, an
 ## affordable coffin within POI_RANGE comes before fonts, mounds and farming (both from COFFIN_SAFE_HP).
 ## Near enemies (within SEEK_SAFE) it keeps hopping on such trips instead of running.
+## A free coffin (the miniboss's, a boss's beside the portal) counts as affordable at any distance; with the
+## portal open it opens the boss's free coffin first. With a weapon Ready, HP to spare and no coffin it can
+## pay for, it starts the nearest usable Evolution Altar's challenge within POI_RANGE and runs loops inside
+## ALTAR_LOOP_RADIUS of it until the challenge ends (a running challenge comes before everything but a boss).
 ## While a boss lives it fights him instead (BossBot.goal(): circle him, step out of his charge lanes).
 ## It reads the Sim and writes a PlayerInput or a card index; it never touches the simulation.
 class_name Bot
@@ -82,8 +87,11 @@ const COFFIN_SAFE_HP: float = 0.3  # TUNING (not in GDD), bot behaviour only
 const SCORE_NEW_WEAPON: float = 100.0  # TUNING (not in GDD), bot behaviour only
 ## A new tome that a held weapon's evolution needs.
 const SCORE_PAIRED_TOME: float = 90.0  # TUNING (not in GDD), bot behaviour only
-## A held weapon's upgrade, + SCORE_RARITY × rarity + its current level (nearest to Lv 8 first).
+## A held weapon's upgrade, + SCORE_RARITY × rarity + its current level up to Lv 8 (nearest to Lv 8 first).
 const SCORE_WEAPON_UP: float = 60.0  # TUNING (not in GDD), bot behaviour only
+## A paired tome's upgrade while a held, unevolved weapon still needs it for Mastered (Lv 10, or the tome's own top),
+## + SCORE_RARITY × rarity: above every weapon upgrade, so the bot reaches the Evolve card.
+const SCORE_PAIRED_TOME_NEEDED: float = 69.0  # TUNING (not in GDD), bot behaviour only
 ## A paired tome's upgrade, + SCORE_RARITY × rarity.
 const SCORE_PAIRED_TOME_UP: float = 58.0  # TUNING (not in GDD), bot behaviour only
 ## Another new tome (a spare slot), − 0.5 per place down TOME_PREFERENCE.
@@ -98,6 +106,10 @@ const SCORE_HEAL_LOW: float = 30.0  # TUNING (not in GDD), bot behaviour only
 const SCORE_FALLBACK: float = 10.0  # TUNING (not in GDD), bot behaviour only
 ## A refused tome (unlisted, or no spare slot); a refused weapon scores one less (taken last).
 const SCORE_REFUSED: float = -1.0  # TUNING (not in GDD), bot behaviour only
+## Radius of the loop the bot runs around an altar while its challenge runs, m (well inside ALTAR_RING_RADIUS).
+const ALTAR_LOOP_RADIUS: float = 9.0  # TUNING (not in GDD), bot behaviour only
+## A free coffin within this distance of the open portal is opened before the bot takes the portal, m.
+const PORTAL_COFFIN_RANGE: float = 20.0  # TUNING (not in GDD), bot behaviour only
 ## Radius of the loop the bot runs inside a charging Soul Font, m (inside FONT_RADIUS).
 const FONT_LOOP_RADIUS: float = 3.0  # TUNING (not in GDD), bot behaviour only
 
@@ -150,7 +162,7 @@ func choose(sim: Sim) -> int:
 			"weapon_new":
 				score = SCORE_NEW_WEAPON if allowed_weapons.is_empty() or allowed_weapons.has(id) else SCORE_REFUSED - 1.0
 			"weapon_up":
-				score = SCORE_WEAPON_UP + SCORE_RARITY * rarity + float(ars.weapon(id).level)
+				score = SCORE_WEAPON_UP + SCORE_RARITY * rarity + float(mini(ars.weapon(id).level, RUN.WEAPON_TABLE_LEVEL))  # held to Lv 8: past it a level never outranks a new weapon or tome
 			"tome_new":
 				if not allowed_tomes.is_empty():
 					score = SCORE_PAIRED_TOME if allowed_tomes.has(id) else SCORE_REFUSED
@@ -163,6 +175,11 @@ func choose(sim: Sim) -> int:
 					score = SCORE_REFUSED
 			"tome_up":
 				score = (SCORE_PAIRED_TOME_UP if paired.has(id) else SCORE_OTHER_TOME_UP) + SCORE_RARITY * rarity
+				for w: Weapon in ars.weapons:
+					if not w.evolved and w.row.get("tome", "") == id and ars.tome_level(id) < Arsenal.tome_needed(id, RUN.EVO_MASTERED_TOME):
+						score = SCORE_PAIRED_TOME_NEEDED + SCORE_RARITY * rarity
+			"evolve":
+				score = INF  # always: the Evolve card
 			"heal":
 				score = SCORE_HEAL_LOW if sim.hp < sim.max_hp * 0.5 else SCORE_FALLBACK * 0.5
 		if score > best_score:
@@ -242,7 +259,7 @@ func _think(sim: Sim) -> PlayerInput:
 		sliding = false
 	var poi: MapObject = null if sliding or fighting else _poi(sim, p)
 	var urgent: bool = poi is BossGate or poi is Portal or (poi is SoulFont and (poi as SoulFont).woken) \
-		or poi is Coffin \
+		or poi is Coffin or (poi is EvoAltar and (poi as EvoAltar).active) \
 		or (poi != null and p.distance_to(Vector2(poi.pos.x, poi.pos.z)) < POI_PREFER)
 	if urgent and dash_slide_left <= 0.0:
 		return _visit(sim, poi, p, threat)
@@ -338,6 +355,9 @@ func _steer(m: NecroMotor, to_goal: Vector2, threat: bool) -> void:
 ## coffin within POI_RANGE, or grave mound within MOUND_DETOUR. sim.objects is in a fixed order.
 func _poi(sim: Sim, p: Vector2) -> MapObject:
 	if sim.portal != null:
+		for o: MapObject in sim.objects:  # the boss's free coffin beside the portal first
+			if o.alive and o is Coffin and (o as Coffin).free and o.pos.distance_to(sim.portal.pos) < PORTAL_COFFIN_RANGE:
+				return o
 		return sim.portal  # the stage's boss is dead: on to the next stage (it also escapes the Reckoning)
 	var best: MapObject = null
 	var best_d: float = INF
@@ -347,19 +367,31 @@ func _poi(sim: Sim, p: Vector2) -> MapObject:
 			continue
 		if o is SoulFont and (o as SoulFont).woken and safe:
 			return o
+		if o is EvoAltar and (o as EvoAltar).active:
+			return o  # its challenge runs: stay in the ring
 		if o is BossGate and (o as BossGate).opened_at < 0.0 and sim.clock() <= GATE_CLOCK:
 			best = o
 			best_d = -1.0
 	if best != null:
 		return best
-	var coffin_price: int = Coffin.price(sim)
 	var evo_ready: bool = not sim.arsenal.eligible_evolutions().is_empty()
-	if sim.gold >= coffin_price and sim.hp >= sim.max_hp * COFFIN_SAFE_HP and (evo_ready or sim.t >= POI_START):
-		best_d = INF if evo_ready else POI_RANGE  # an evolution is ready: the nearest coffin at any distance
-		for o: MapObject in sim.objects:  # gold to spend: coffins come before fonts and mounds
-			var dc: float = p.distance_to(Vector2(o.pos.x, o.pos.z))
-			if o.alive and o is Coffin and dc <= best_d:
+	if sim.hp >= sim.max_hp * COFFIN_SAFE_HP:
+		for o: MapObject in sim.objects:  # gold to spend (or a free one): coffins come before fonts and mounds
+			if not (o.alive and o is Coffin) or (o as Coffin).cost(sim) > sim.gold:
+				continue
+			var reach: float = INF if (o as Coffin).free or evo_ready else (POI_RANGE if sim.t >= POI_START else -1.0)
+			var dc: float = p.distance_to(Vector2(o.pos.x, o.pos.z))  # an evolution is ready: the nearest coffin at any distance
+			if dc <= reach and dc <= best_d:
 				best_d = dc
+				best = o
+		if best != null:
+			return best
+		best_d = INF
+	if evo_ready and safe:
+		for o: MapObject in sim.objects:  # a Ready weapon and no coffin to open: the nearest usable altar
+			var da: float = p.distance_to(Vector2(o.pos.x, o.pos.z))
+			if o is EvoAltar and da <= POI_RANGE and da < best_d and (o as EvoAltar).can_start(sim):
+				best_d = da
 				best = o
 		if best != null:
 			return best
@@ -371,7 +403,7 @@ func _poi(sim: Sim, p: Vector2) -> MapObject:
 			continue
 		var d: float = p.distance_to(Vector2(o.pos.x, o.pos.z))
 		var ok: bool = false
-		if o is SoulFont or (o is Coffin and sim.gold >= coffin_price):
+		if o is SoulFont or (o is Coffin and (o as Coffin).cost(sim) <= sim.gold):
 			ok = d <= POI_RANGE
 		elif o is GraveMound and not (o as GraveMound).taken:
 			ok = d <= MOUND_DETOUR
@@ -388,10 +420,11 @@ func _visit(sim: Sim, o: MapObject, p: Vector2, threat: bool) -> PlayerInput:
 	poi_ticks += 1
 	var c := Vector2(o.pos.x, o.pos.z)
 	var to: Vector2 = c - p
-	if o is SoulFont and (o as SoulFont).woken:
+	var altar_on: bool = o is EvoAltar and (o as EvoAltar).active
+	if (o is SoulFont and (o as SoulFont).woken) or altar_on:
 		# Run loops inside the circle (standing still would read as stuck, and moving dodges a little).
 		var out: Vector2 = -to.normalized() if to.length() > 0.01 else Vector2(1.0, 0.0)
-		var loop_to: Vector2 = c + out.rotated(1.2) * FONT_LOOP_RADIUS - p
+		var loop_to: Vector2 = c + out.rotated(1.2) * (ALTAR_LOOP_RADIUS if altar_on else FONT_LOOP_RADIUS) - p
 		if flee_left > 0.0:
 			_steer(m, loop_to, threat)  # a crowd is close: keep the hop speed on the loop
 		else:

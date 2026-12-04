@@ -148,6 +148,8 @@ func update(sim: Sim) -> void:
 		var has: bool = i < sim.arsenal.weapons.size()
 		weapon_icons[i].texture = load(sim.arsenal.weapons[i].row["icon"]) if has else null
 		weapon_levels[i].text = str(sim.arsenal.weapons[i].level) if has else ""
+		var ready: bool = has and sim.arsenal.eligible_evolutions().has(sim.arsenal.weapons[i].id)
+		weapon_levels[i].add_theme_color_override("font_color", U.GOLD if ready else Color.WHITE)  # gold: Ready to evolve
 	for i in R.TOME_SLOTS:
 		var has2: bool = i < sim.arsenal.tomes.size()
 		tome_icons[i].texture = load(Arsenal.tome_row(sim.arsenal.tomes[i])["icon"]) if has2 else null
@@ -226,7 +228,9 @@ func _slots(icons: Array[TextureRect], levels: Array[Label], n: int, row: float)
 		lv.add_theme_font_size_override("font_size", U.SIZE_SMALL)
 		lv.add_theme_color_override("font_outline_color", Color.BLACK)
 		lv.add_theme_constant_override("outline_size", 5)
-		lv.position = Vector2(U.SLOT_SIZE - 16, U.SLOT_SIZE - 22)
+		lv.position = Vector2(U.SLOT_SIZE - 40, U.SLOT_SIZE - 22)  # right-aligned in a 36 px box: two-digit levels (50, 99) fit
+		lv.size = Vector2(36, 20)
+		lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		back.add_child(lv)
 		levels.append(lv)

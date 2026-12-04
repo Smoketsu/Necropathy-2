@@ -1,6 +1,6 @@
 ## EvolutionCheck: asserts the evolution rule (GDD §5, §6) on a fresh Sim, run by the
 ## autotest before its run: every weapon row has an evolution row and a real paired
-## tome; a weapon at WEAPON_MAX_LEVEL with its tome at TOME_MAX_LEVEL is eligible and
+## tome; a weapon at EVO_READY_WEAPON with its tome at EVO_READY_TOME (Ready) is eligible and
 ## evolves (stronger, new sprite) exactly once; a maxed weapon without its tome and a
 ## weapon one level short with its tome maxed are not eligible and do not evolve.
 ## Then every weapon, maxed and evolved, fights for EVOLVED_FIGHT s on a fresh Sim (the
@@ -33,9 +33,9 @@ static func run() -> bool:
 	ars.add_weapon("skeleton_warrior")  # maxed below, but its tome (Command) is never taken
 	ars.add_weapon("bone_spear")  # its tome is maxed below, but it stops one level short
 	for w: Weapon in ars.weapons:
-		for n in R.WEAPON_MAX_LEVEL - 1 - (1 if w.id == "bone_spear" else 0):
+		for n in R.EVO_READY_WEAPON - 1 - (1 if w.id == "bone_spear" else 0):
 			w.level_up(1.0)
-	for n in R.TOME_MAX_LEVEL:
+	for n in R.EVO_READY_TOME:
 		ars.add_tome(Arsenal.weapon_row("shadow_bolt")["tome"], 1.0, sim.stats)
 		ars.add_tome(Arsenal.weapon_row("bone_spear")["tome"], 1.0, sim.stats)
 	var bolt: Weapon = ars.weapon("shadow_bolt")
@@ -51,14 +51,14 @@ static func run() -> bool:
 	return _evolved_fight() and ok
 
 
-## Every weapon at Lv 8 and evolved (the recipe bypassed) on one Sim; true if each dealt damage.
+## Every weapon at EVO_READY_WEAPON and evolved (the recipe bypassed) on one Sim; true if each dealt damage.
 static func _evolved_fight() -> bool:
 	var sim := Sim.new(1)
 	for row: Dictionary in W.ROWS:
 		var w: Weapon = sim.arsenal.weapon(row["id"])
 		if w == null:
 			w = sim.arsenal.add_weapon(row["id"])  # past WEAPON_SLOTS on purpose: a test Sim
-		for n in R.WEAPON_MAX_LEVEL - 1:
+		for n in R.EVO_READY_WEAPON - 1:
 			w.level_up(1.0)
 		w.evolve(Arsenal.evolution_row(w.id))
 	var inp := PlayerInput.new()

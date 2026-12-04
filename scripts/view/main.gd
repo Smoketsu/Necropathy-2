@@ -127,6 +127,8 @@ var atmo: Atmosphere
 var beacon: PortalBeacon
 ## The terrain's material (its mist follows the Atmosphere setting).
 var terrain_mat: ShaderMaterial
+## The Evolution Altars' columns, the challenge's ring and its marked enemies.
+var altar_beacons: AltarBeacons
 ## The screenshot helper (`--shot=`, testing; its path is "" in a normal run).
 var shot: ShotTool
 
@@ -219,6 +221,8 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	add_child(marks)
 	beacon = PortalBeacon.new()
 	add_child(beacon)
+	altar_beacons = AltarBeacons.new()
+	add_child(altar_beacons)
 	fx = WorldFx.new()
 	add_child(fx)
 	_build_hud()
@@ -411,6 +415,7 @@ func _process(delta: float) -> void:
 		_apply_settings()
 	sprites.player_pos = view_pos
 	beacon.update(sim, delta)
+	altar_beacons.update(sim)
 	_camera(m, cam_right, delta)
 	atmo.update(cam, delta)
 	if shot.path != "":

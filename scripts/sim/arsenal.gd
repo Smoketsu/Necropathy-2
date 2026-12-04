@@ -3,8 +3,11 @@
 ## summon classes alike; the ghost host is kept in step with the summon classes
 ## first). A weapon is made from its WeaponData row by loading the row's script,
 ## so adding a weapon never touches this file. Evolutions (EvolutionData) are checked
-## and applied here too: eligible_evolutions(), evolve(). A tome is a level plus RunStats
-## modifiers: taking or levelling one adds its gain through RunStats.add().
+## and applied here too: eligible_evolutions() (Ready: weapon Lv 8 + its paired tome Lv 5; an altar
+## or a coffin evolves these), mastered_evolutions() (Mastered: Lv 15 + tome Lv 10; the gold Evolve card)
+## and evolve(), the one function that performs an evolution (GDD §15.0 "Evolutions: Ready and
+## Mastered"). A tome is a level plus RunStats modifiers: taking or levelling one adds its gain
+## (tome_gain()) through RunStats.add().
 class_name Arsenal
 extends RefCounted
 
@@ -17,11 +20,11 @@ const EV := preload("res://scripts/data/evolution_data.gd")
 var weapons: Array[Weapon] = []
 ## Held tome ids in slot order.
 var tomes: PackedStringArray = PackedStringArray()
-## Level of each held tome, 1..TOME_MAX_LEVEL (parallel to `tomes`).
+## Level of each held tome, 1..tome_max() (parallel to `tomes`).
 var tome_levels: PackedInt32Array = PackedInt32Array()
 ## Weapon id -> sim time it evolved, s (read by key only: the HUD and the autotest).
 var evolved_at: Dictionary = {}
-## Weapon id -> what evolved it ("coffin", "miniboss", "autotest"; read by key only).
+## Weapon id -> what evolved it ("card", "altar", "coffin", "free_coffin", "autotest", "debug"; read by key only).
 var evolved_by: Dictionary = {}
 ## Id of the latest weapon evolved ("" = none yet; the HUD's reward line).
 var last_evolved: String = ""
@@ -65,14 +68,31 @@ static func evolution_row(weapon_id: String) -> Dictionary:
 	return {}
 
 
-## Ids of the held weapons ready to evolve, in slot order (GDD §5, §6): not evolved yet,
-## at WEAPON_MAX_LEVEL, with an evolution row, and their paired tome at TOME_MAX_LEVEL.
-## A coffin offers these; evolve() applies one.
+## Ids of the held weapons that are Ready, in slot order (GDD §15.0 "Evolutions: Ready and Mastered"):
+## not evolved yet, with an evolution row, at EVO_READY_WEAPON or higher and their paired tome at
+## EVO_READY_TOME or higher. An altar's challenge or a coffin evolves one of these; evolve() applies it.
 func eligible_evolutions() -> Array[String]:
+	return _evolvable(R.EVO_READY_WEAPON, R.EVO_READY_TOME)
+
+
+## Ids of the held weapons that are Mastered (Ready, and at EVO_MASTERED_WEAPON with the paired tome at
+## EVO_MASTERED_TOME), in slot order: each is owed a gold Evolve card on the next level-up offer.
+## A tome that stops sooner (the Tome of the Shade, Lv 5) counts as Mastered at its own top level.
+func mastered_evolutions() -> Array[String]:
+	return _evolvable(R.EVO_MASTERED_WEAPON, R.EVO_MASTERED_TOME)
+
+
+## Paired-tome level that counts for a threshold of `tome_lv`: tome_lv, or the tome's own top level if lower.
+static func tome_needed(tome_id: String, tome_lv: int) -> int:
+	return mini(tome_lv, tome_max(tome_id))
+
+
+func _evolvable(weapon_lv: int, tome_lv: int) -> Array[String]:
 	var out: Array[String] = []
 	for w: Weapon in weapons:
-		if not w.evolved and w.level >= R.WEAPON_MAX_LEVEL \
-				and tome_level(String(w.row.get("tome", ""))) >= R.TOME_MAX_LEVEL \
+		var t: String = String(w.row.get("tome", ""))
+		if not w.evolved and w.level >= weapon_lv and t != "" \
+				and tome_level(t) >= tome_needed(t, tome_lv) \
 				and not evolution_row(w.id).is_empty():
 			out.append(w.id)
 	return out
@@ -104,16 +124,35 @@ func add_weapon(weapon_id: String) -> Weapon:
 	return w
 
 
-## Takes a tome or raises its level by one; its gain × rarity_mult goes into the run stats.
-func add_tome(tome_id: String, rarity_mult: float, stats: RunStats) -> void:
+## Top level of tome `tome_id`: its row's "max_level", else TOME_MAX_LEVEL.
+static func tome_max(tome_id: String) -> int:
+	return int(tome_row(tome_id).get("max_level", R.TOME_MAX_LEVEL))
+
+
+## The gain [flat, pct] tome `tome_id` gives for reaching level `lv`, before rarity: the row's full step
+## up to TOME_TABLE_LEVEL, its "beyond" share of it after (GDD §15.0 "Levels to 50 and 99").
+static func tome_gain(tome_id: String, lv: int) -> Array[float]:
+	var r: Dictionary = tome_row(tome_id)
+	var k: float = 1.0 if lv <= R.TOME_TABLE_LEVEL else float(r["beyond"])
+	return [float(r["flat"]) * k, float(r["pct"]) * k]
+
+
+## Takes a tome or raises its level by one (refused at tome_max(): returns false); its gain × rarity_mult
+## goes into the run stats.
+func add_tome(tome_id: String, rarity_mult: float, stats: RunStats) -> bool:
 	var r: Dictionary = tome_row(tome_id)
 	var i: int = tomes.find(tome_id)
+	if i >= 0 and tome_levels[i] >= tome_max(tome_id):
+		return false
 	if i < 0:
 		tomes.append(tome_id)
 		tome_levels.append(1)
+		i = tomes.size() - 1
 	else:
 		tome_levels[i] += 1
-	stats.add(int(r["stat"]), float(r["flat"]) * rarity_mult, float(r["pct"]) * rarity_mult)
+	var g: Array[float] = tome_gain(tome_id, tome_levels[i])
+	stats.add(int(r["stat"]), g[0] * rarity_mult, g[1] * rarity_mult)
+	return true
 
 
 ## The one dispatch: keeps the ghost ring laid out, then steps every held weapon.

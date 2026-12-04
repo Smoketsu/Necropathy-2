@@ -4,7 +4,9 @@
 ## spawner, the card rarity roll) reads value(). A stat's value is
 ##     (BASE + sum of flat gains) × (1 + sum of pct gains) × product of mult factors,
 ## so flat bonuses stack first, percentage bonuses add with each other, and mult
-## factors (for relics that should compound) multiply on top. `version` rises on
+## factors (for relics that should compound) multiply on top, and the result never passes the
+## stat's ceiling (StatData.CAP; the sums keep counting, so a temporary gain taken back still
+## comes off the uncapped total). `version` rises on
 ## every change so Sim can push the stats that live elsewhere (max HP, run speed).
 class_name RunStats
 extends RefCounted
@@ -39,7 +41,7 @@ func add(stat: int, flat_gain: float, pct_gain: float = 0.0, mult_factor: float 
 	flat[stat] += flat_gain
 	pct[stat] += pct_gain
 	mult[stat] *= mult_factor
-	cache[stat] = (S.BASE[stat] + flat[stat]) * (1.0 + pct[stat]) * mult[stat]
+	cache[stat] = minf(S.CAP[stat], (S.BASE[stat] + flat[stat]) * (1.0 + pct[stat]) * mult[stat])
 	version += 1
 
 

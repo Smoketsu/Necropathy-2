@@ -93,3 +93,28 @@ const LOCKED_ICON: Color = Color(0.08, 0.07, 0.12, 1.0)  # TUNING (not in GDD)
 const MUTED: Color = Color(0.62, 0.6, 0.7)  # TUNING (not in GDD)
 ## Distance of the unlock banner from the top of the screen in a run, px (under the clock and boss bar).
 const UNLOCK_BANNER_TOP: float = 104.0  # TUNING (not in GDD)
+
+# --- Evolution Altars (GDD §15.0 "Evolutions: Ready and Mastered") ----------------------------------
+
+## An altar's column of light (AltarBeacons): radius, m.
+const ALTAR_BEAM_RADIUS: float = 1.0  # TUNING (not in GDD)
+## Height of the column, m (it shows across the map, like the portal's).
+const ALTAR_BEAM_HEIGHT: float = 90.0  # TUNING (not in GDD)
+## Colour of the column while a weapon is Ready and the altar can be used (gold, GDD §10; additive).
+const ALTAR_BEAM_COLOR: Color = Color(1.0, 0.78, 0.3, 0.55)  # TUNING (not in GDD)
+## Colour of the column otherwise (no Ready weapon, resting or cold): a faint gold.
+const ALTAR_BEAM_IDLE_COLOR: Color = Color(1.0, 0.78, 0.3, 0.12)  # TUNING (not in GDD)
+## Height of the challenge's ring wall at ALTAR_RING_RADIUS, m.
+const ALTAR_RING_HEIGHT: float = 2.0  # TUNING (not in GDD)
+## Colour of the ring wall (gold, additive).
+const ALTAR_RING_COLOR: Color = Color(1.0, 0.75, 0.25, 0.45)  # TUNING (not in GDD)
+## Radius of the gold ring under each marked challenge enemy, m.
+const ALTAR_MARK_RADIUS: float = 1.0  # TUNING (not in GDD)
+## Height of that ring, m.
+const ALTAR_MARK_HEIGHT: float = 0.35  # TUNING (not in GDD)
+## Colour of that ring (gold, additive).
+const ALTAR_MARK_COLOR: Color = Color(1.0, 0.8, 0.3, 0.9)  # TUNING (not in GDD)
+## Height above an altar's feet its HUD marker points at, m.
+const ALTAR_MARKER_HEIGHT: float = 3.0  # TUNING (not in GDD)
+## Seconds the altar's won / failed banner stays on screen, s (sim time).
+const ALTAR_BANNER_TIME: float = 4.0  # TUNING (not in GDD)

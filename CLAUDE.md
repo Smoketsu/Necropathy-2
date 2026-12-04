@@ -8,8 +8,8 @@ Guidance for Claude Code (and any agent) working in this repo. Read this first, 
 **Necropathy 2** is a 3D third-person horde survivor with momentum movement, the sequel-in-spirit
 to Necropathy ("N1", the 2D game). Godot **4.3**, **GDScript**, GL Compatibility renderer,
 billboard pixel sprites in a 3D world, desktop and desktop Web. M0 (the movement toy) is accepted;
-the repository holds **M1** (GDD §14, §15.0): the run on a ~500 m disc of skate-park terrain, pickups, level-up cards, eight weapons and
-their evolutions, tomes through one stat path, the seeded map with its points of interest (Soul
+the repository holds **M1** (GDD §14, §15.0): the run on a ~500 m disc of skate-park terrain, pickups, level-up cards, eight weapons (levels to 50, tomes to 99) and
+their evolutions (Ready: a coffin or an Evolution Altar; Mastered: a gold Evolve card), tomes through one stat path, the seeded map with its points of interest (Soul
 Fonts, coffins, grave mounds, the Boss Gate) and 19 relics, three stages played one after another (Act I:
 the Graveyard, the Crimson March, the Sanctum; a portal after each boss; `StageData` rows), the Covenant's kinds (the Radiant Inquisitor's holy ground, the Banner Bearer's aura) with elites, the
 Cathedral Guardian miniboss, Sir Alaric, the Reckoning, the HUD and the bot, plus a title screen, the
@@ -59,7 +59,8 @@ godot --headless --import                                  # must print no SCRIP
 godot --headless -- --selfcheck                            # movement asserts, exit 1 on failure
 godot --headless --fixed-fps 60 -- --autotest --seed=N     # the 10:00 depth + up to 4:00 of the Reckoning, ~60-90 s
 #   options: --seconds=S (shorter run), --weapons=a,b / --tomes=a,b (always offered, no others; the bot takes only these)
-#            --evolve-at=T (evolves every eligible weapon from T s; in play coffins and the miniboss do it)
+#            --evolve-at=T (evolves every Ready weapon from T s; in play coffins, altars and Evolve cards do it)
+#            --altar-at=T (starts an Evolution Altar's challenge T s into each stage: its crash check)
 #            --boss-at=T (opens the Boss Gate at T s: Sir Alaric arrives, the bot fights him)
 #            --god (the necromancer cannot be hurt: measures a whole run's level and card pacing)
 #            --stages=N (play N stages, taking each portal; default 1) / --stage=N (start on stage N with a mid-run build)

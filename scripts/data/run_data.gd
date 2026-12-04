@@ -26,8 +26,10 @@ const XP_STEP_SQUARED: float = 0.05  # TUNING (not in GDD)
 # --- Slots and cards -------------------------------------------------------------------
 
 ## Evolution pacing (GDD §15.0 "Evolutions within reach"): once a held weapon is at this level or
-## higher, the card for its paired tome (new, or +1 while below TOME_MAX_LEVEL) goes into the offer's
-## draw PAIR_TOME_COPIES times instead of once, so a committed pairing completes. Revert: copies 1.
+## higher, the card for its paired tome (new, or +1) goes into the offer's draw PAIR_TOME_COPIES times
+## instead of once, so a committed pairing completes. The boost stops once the weapon has evolved or
+## is Mastered (EVO_MASTERED_*; changed Dec 4, 2026 with the 50 / 99 caps, GDD §15.0 "Evolutions: Ready
+## and Mastered": it would otherwise crowd every offer for the rest of the run). Revert: copies 1.
 const PAIR_TOME_FROM_LEVEL: int = 5  # TUNING (not in GDD), added Dec 2, 2026: evolutions were rarely reached
 ## Times a boosted paired-tome card is entered in the draw (1 = no boost; the old game exactly), count.
 const PAIR_TOME_COPIES: int = 4  # TUNING (not in GDD), added Dec 2, 2026: evolutions were rarely reached
@@ -40,10 +42,30 @@ const PAIR_BOOSTS_WEAPON: bool = true  # TUNING (not in GDD), added Dec 2, 2026:
 const WEAPON_SLOTS: int = 4  # GDD §5
 ## Tomes a run can hold.
 const TOME_SLOTS: int = 4  # GDD §5
-## Top level of a weapon (the level at which it could evolve, M2).
-const WEAPON_MAX_LEVEL: int = 8  # GDD §5
-## Top level of a tome.
-const TOME_MAX_LEVEL: int = 5  # GDD §5
+## Top level of a weapon, level. Changed Dec 4, 2026 (owner: "Make it so the items and tomes can keep
+## leveling up to 50 for weapons and 99 for tomes"; GDD §15.0 "Levels to 50 and 99"): was 8.
+const WEAPON_MAX_LEVEL: int = 50  # GDD §15.0
+## Top level of a tome (a TomeData row may stop sooner with "max_level"), level. Changed Dec 4, 2026
+## (same decision): was 5.
+const TOME_MAX_LEVEL: int = 99  # GDD §15.0
+## Last weapon level with a hand-written gain (WeaponData "levels"); past it the row's "beyond" cycle, level.
+const WEAPON_TABLE_LEVEL: int = 8  # GDD §5 (the old top level)
+## Last tome level that gives the row's full step; past it the row's "beyond" share of it, level.
+const TOME_TABLE_LEVEL: int = 5  # GDD §5 (the old top level)
+
+# --- Evolutions (owner Dec 4, 2026: "Let's find a new way to do evolutions"; "Lets go with a mix of A
+# and C. Maybe a free coffin on miniboss and boss kills?"; GDD §15.0 "Evolutions: Ready and Mastered")
+
+## Weapon level at which a weapon is Ready (with its paired tome at EVO_READY_TOME): an Evolution
+## Altar's challenge or a coffin (bought or free) evolves it, level.
+const EVO_READY_WEAPON: int = 8  # GDD §5 (the old recipe, unchanged)
+## Paired tome level for Ready, level.
+const EVO_READY_TOME: int = 5  # GDD §5 (the old recipe, unchanged)
+## Weapon level at which a weapon is Mastered (with its paired tome at EVO_MASTERED_TOME): a gold
+## Evolve card is guaranteed in every level-up offer until it is taken, level.
+const EVO_MASTERED_WEAPON: int = 15  # GDD §15.0 (lead's proposal, owner-approved route A)
+## Paired tome level for Mastered, level.
+const EVO_MASTERED_TOME: int = 10  # GDD §15.0 (lead's proposal, owner-approved route A)
 ## Cards shown on a level-up.
 const CARDS_PER_LEVEL: int = 3  # GDD §5
 ## Rarity names, common to legendary.

@@ -35,7 +35,13 @@ and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
 2. One row in `WeaponData.ROWS` (`scripts/data/weapon_data.gd`): id, name, desc, `"kind": "spell"`,
    script, icon (`assets/icons/`, 32×32), sprite, tome, evolution, `base` numbers and 7 `levels`
    gain dictionaries (float gains scale with rarity, int gains do not). New number keys get a
-   `LABELS` entry for card text.
+   `LABELS` entry for card text. Levels 9-50 come from two more keys (GDD §15.0 "Levels to 50 and 99"):
+   `beyond`, a short cycle of gain dictionaries (level L takes `beyond[(L - 9) % size]`; **its first entry
+   must be a damage step**, given instead of any step whose stat is at its limit), and `beyond_limit`,
+   key → the furthest a beyond step takes that stat (a ceiling for a rising stat, a floor for interval).
+   Aim for Lv 50 at about ×3.5 the Lv 8 damage per second: mostly flat damage steps, one small interval
+   step and one count / reach step per cycle, counts held small. Work the Lv 8 / 20 / 35 / 50 DPS out on
+   paper and put it in the row's comment.
 3. Anything the view must draw beyond shots: shots are drawn automatically by sprite. A weapon with
    bodies that stay around the necromancer (Orb Shield's orbs) overrides `bodies(sim, out)` with their
    offsets from his feet; the view draws the row's `sprite` there around his drawn position, with a glow and
@@ -46,9 +52,12 @@ and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
 
 3. Its evolution: one row in `EvolutionData.ROWS` (`scripts/data/evolution_data.gd`) naming the
    weapon, the evolved name / desc / icon / sprite, and `gains` (added once) and `mult` (multiplied
-   once). The recipe is the weapon row's `tome` at Lv 5 with the weapon at Lv 8; `Arsenal`
-   checks and applies it (`eligible_evolutions()`, `evolve()`); in play a coffin or the miniboss's
-   drop evolves it (`Coffin.grant_reward()`). A new rule the evolution brings
+   once). The recipe is the weapon row's `tome`: **Ready** at weapon Lv 8 + tome Lv 5, **Mastered** at Lv 15 +
+   tome Lv 10 (`RunData.EVO_*`; a tome that stops sooner counts at its own top). `Arsenal` checks and applies
+   it (`eligible_evolutions()`, `mastered_evolutions()`, `evolve()`, the one function that evolves); in play a
+   coffin, bought or free (`Coffin.grant_reward()`), or an Evolution Altar's won challenge evolves a Ready
+   weapon, and a Mastered one gets a gold Evolve card (`LevelUps`). Nothing else to register. An evolved weapon
+   keeps levelling with its base row's `beyond` cycle. A new rule the evolution brings
    (pierce, a second hit, a wider bite) is a key your script reads with `stats.get(key, 0)`.
 
 Test: `-- --autotest --weapons=<id>` (the bot is always offered it and takes only it); add
@@ -78,7 +87,9 @@ that way, and a pounce (`pounce_tick` / `pounce_at`) carries it along `BoneHound
 ## Add a tome
 
 One row in `TomeData.ROWS`: id, name, `stat` (a `StatData.Stat`), `flat` and / or `pct` per level,
-icon. Card text is generated. Nothing else.
+`beyond` (the share of that step each level past Lv 5 gives, 0..1), optionally `max_level` (a tome that
+must stop sooner than 99), icon. If the stat breaks the game when unbounded, give it a ceiling in
+`StatData.CAP`. Card text is generated. Nothing else.
 
 ## Add a run stat or a modifier source
 
@@ -90,7 +101,7 @@ icon. Card text is generated. Nothing else.
   "name": ..., "tag": ..., "desc": ..., "icon": ...}` and `sim.level_ups.queue(cards)`; the game
   pauses on the card screen after the current tick. New card types are a `match` branch in
   `LevelUps.pick()` (the only shared edit).
-- A new stat: append to `StatData.Stat`, `BASE`, `NAMES`, bump `COUNT`, and read it where it acts.
+- A new stat: append to `StatData.Stat`, `BASE`, `CAP`, `NAMES`, bump `COUNT`, and read it where it acts.
 
 ## Add an enemy kind
 

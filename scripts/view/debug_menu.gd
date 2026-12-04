@@ -1,7 +1,7 @@
 ## DebugMenu: the in-game debug overlay for testing (GDD §15.0 "Debug menu"), opened and
 ## closed with F1 or the backquote key (DebugData.TOGGLE_KEYS) in every build, desktop and
-## Web. Plain Controls built in code, in tabs: weapons (+1 / take, force-evolve, evolve all
-## eligible), tomes (+1), relics (take), player and run (levels, heal, god mode, gold, skip
+## Web. Plain Controls built in code, in tabs: weapons (+1 / take, +10, force-evolve, evolve all
+## eligible), tomes (+1, +10), relics (take), player and run (levels, heal, god mode, gold, skip
 ## the clock, the Boss Gate, the Reckoning, restart with a typed seed), enemies (spawn 1 / 10 /
 ## 50 of any kind, kill all, stop spawning) and View (opens the Settings screen, which holds the
 ## effects and 3D model switches since the settings pass), with
@@ -191,6 +191,7 @@ func _weapons_tab(tabs: TabContainer) -> void:
 		var h: HBoxContainer = _row(v, row["name"])
 		weapon_labels.append(h.get_child(0) as Label)
 		_button(h, "Take / +1", "%s +1" % row["name"], func() -> Variant: return DebugCheats.weapon_up(sim, id))
+		_button(h, "+%d" % D.LEVEL_JUMP, "%s +%d" % [row["name"], D.LEVEL_JUMP], func() -> Variant: return DebugCheats.weapon_up(sim, id, D.LEVEL_JUMP))
 		_button(h, "Evolve", "%s evolved" % row["name"], func() -> Variant: return DebugCheats.force_evolve(sim, id))
 
 
@@ -201,6 +202,7 @@ func _tomes_tab(tabs: TabContainer) -> void:
 		var h: HBoxContainer = _row(v, row["name"])
 		tome_labels.append(h.get_child(0) as Label)
 		_button(h, "Take / +1", "%s +1" % row["name"], func() -> Variant: return DebugCheats.tome_up(sim, id))
+		_button(h, "+%d" % D.LEVEL_JUMP, "%s +%d" % [row["name"], D.LEVEL_JUMP], func() -> Variant: return DebugCheats.tome_up(sim, id, D.LEVEL_JUMP))
 
 
 func _relics_tab(tabs: TabContainer) -> void:
