@@ -8,7 +8,7 @@ Guidance for Claude Code (and any agent) working in this repo. Read this first, 
 **Necropathy 2** is a 3D third-person horde survivor with momentum movement, the sequel-in-spirit
 to Necropathy ("N1", the 2D game). Godot **4.3**, **GDScript**, GL Compatibility renderer,
 billboard pixel sprites in a 3D world, desktop and desktop Web. M0 (the movement toy) is accepted;
-the repository holds **M1** (GDD §14, §15.0): the run, pickups, level-up cards, eight weapons and
+the repository holds **M1** (GDD §14, §15.0): the run on a ~500 m disc of skate-park terrain, pickups, level-up cards, eight weapons and
 their evolutions, tomes through one stat path, the seeded map with its points of interest (Soul
 Fonts, coffins, grave mounds, the Boss Gate) and 19 relics, the Covenant's kinds (the Radiant Inquisitor's holy ground, the Banner Bearer's aura) with elites, the
 Cathedral Guardian miniboss, Sir Alaric, the Reckoning, the HUD and the bot, plus a title screen, the
@@ -39,8 +39,8 @@ is a crash check: never tune game numbers to it (owner decision, GDD §15.0).
 4. **Single paths.** `Sim.damage_enemy()` is the one path for damage to enemies and for kills;
    `Sim.damage_player()` for damage to the necromancer; `RunStats.add()` for every stat modifier;
    `Arsenal.step()` is the one weapon dispatch; `Ground.height()` / `normal()` is the one answer to
-   "where is the ground". Movement (`movement_data.gd`, `necro_motor.gd`) is owner-accepted: do not
-   change how it feels.
+   "where is the ground". Movement (`movement_data.gd`, `necro_motor.gd`) is owner-accepted, walls
+   included (see the pillars): do not change how it feels.
 5. **Determinism.** The simulation is deterministic per seed: one seeded `RandomNumberGenerator`
    in `Sim`, no wall-clock time, no unseeded RNG, no instance IDs, no dictionary-order dependence
    in gameplay. Pooled slots carry a `gen` counter; check it on stored references.
@@ -72,6 +72,12 @@ The machine usually has 4 cores: run at most 4 Godot processes at once.
 - **Speed comes out of the physics** (owner decision): bunny-hops and ramp slides emerge from
   `NecroMotor`, never from scripted boosts. A Grave Step ending into a slide keeps the dash's own
   velocity (owner decision Nov 30, 2026); that is conservation, not a boost.
+- **Walls are not ground** (owner decision Dec 4, 2026): past grade 0.8 ground blends into a wall
+  (fully at 0.95). There the necromancer slides whatever is held, cannot jump (or re-jump, or coyote
+  jump), and rising speed above `RISE_SOFT_CAP` bleeds off as in the air: momentum carries him up, a
+  wall never holds him. Build every face meant to be ridden up under `MapData.RIDE_GRADE` 0.55. The map
+  is a disc from a `StageData` row; place things through `MapGen._spot()` and clamp with
+  `Ground.clamp_inside()` / `clamp_floor()`, never a square bound.
 - **Speed effects are view-only** (FOV, camera, streaks, ground detail, clutter in `scripts/view/`,
   numbers in `view_data.gd`): they must never change a seed's autotest summary. No shader may read
   the screen (it crashed phone browsers in N1).

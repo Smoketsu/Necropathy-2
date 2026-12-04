@@ -11,9 +11,10 @@ const S := preload("res://scripts/data/stat_data.gd")
 # --- Ground shape ----------------------------------------------------------------------
 
 ## Steepest grade (rise per m) MapGen gives any face meant to be ridden up or walked up (ramp and
-## line backs, kickers, hills, the lower part of pipe walls, landings): under MovementData's wall
-## grade with the hills' own ~0.28 on top, so only pipe lips, ramp sides and the rim are walls.
-const RIDE_GRADE: float = 0.72  # TUNING (not in GDD), owner Dec 4, 2026: walls are not ground
+## line backs, kickers, hills, landings, the bowl's exit lane): about MovementData.WALL_GRADE_LO
+## (0.8) with the hills' own grade on top (~0.1 typically, ~0.28 where every wave lines up), so the
+## upper pipe and quarter walls, ramp sides and the rim are walls and the rest is ground.
+const RIDE_GRADE: float = 0.55  # TUNING (not in GDD), owner Dec 4, 2026: walls are not ground
 ## Landmark kinds placed first, anywhere on the floor (everything else keeps clear of them; the long
 ## slide lines go first, or the scattered flow chains leave them no straight run).
 const LANDMARKS: Array[String] = ["line", "hill"]  # TUNING (not in GDD)
@@ -42,16 +43,18 @@ const PIPE_WALL_END: float = 10.0  # TUNING (not in GDD)
 const SHAPES: Dictionary = {
 	# A landmark hill or ridge, readable from anywhere: up to ~20 m, 80-120 m long.
 	"hill": {"height": Vector2(14.0, 20.0), "length": Vector2(40.0, 60.0), "width": Vector2(70.0, 90.0)},  # TUNING (not in GDD)
-	# A slide line: the M1 lines (52-64 m tall, 145-175 m long) lowered to 30-35 m and 95-115 m, as their backs now must be rideable
+	# A slide line: the M1 lines (52-64 m tall, 145-175 m long) lowered to 26-30 m and 95-115 m, as their backs now must be rideable
 	# (taller lines added only ~1 m/s, GDD §15.0 "M1 map generation"), ending in a kicker.
-	"line": {"height": Vector2(30.0, 35.0), "length": Vector2(95.0, 115.0), "back": Vector2(64.0, 74.0), "width": Vector2(30.0, 36.0), "edge": 7.0,
-		"kick": Vector2(2.2, 2.8), "kick_len": 8.0, "kick_gap": 6.0, "kick_drop": 5.0},  # TUNING (not in GDD)
+	"line": {"height": Vector2(26.0, 30.0), "length": Vector2(95.0, 115.0), "back": Vector2(70.0, 82.0), "width": Vector2(30.0, 36.0), "edge": 7.0,
+		"kick": Vector2(2.0, 2.4), "kick_len": 9.0, "kick_gap": 6.0, "kick_drop": 5.0},  # TUNING (not in GDD)
 	# A half-pipe running down a gentle descent (so carving keeps speed), ending in a kicker.
 	"halfpipe": {"height": Vector2(8.0, 12.0), "length": Vector2(60.0, 80.0), "back": Vector2(20.0, 30.0), "edge": 8.0,
 		"wall": Vector2(5.0, 7.0), "floor": Vector2(3.5, 5.0), "curve": 7.0, "grade": 2.2, "deck": 2.5,
-		"kick": Vector2(1.6, 2.2), "kick_len": 6.0, "kick_gap": 4.0, "kick_drop": 4.0},  # TUNING (not in GDD)
+		"kick": Vector2(1.5, 1.8), "kick_len": 6.5, "kick_gap": 4.0, "kick_drop": 4.0},  # TUNING (not in GDD)
 	# A quarter-pipe: ride into its curve, up its lip and back out (or over the deck and down its back).
-	"quarter": {"height": Vector2(5.0, 7.0), "curve": 8.0, "grade": 2.4, "deck": 3.0, "back": Vector2(14.0, 20.0),
+	# 9.5-11 m tall: measured on a 10.1 m one, 13-15 m/s rides up its wall and back out, 16-20 m/s
+	# tops it and lands on the deck, 25+ m/s leaves the lip and comes down its back.
+	"quarter": {"height": Vector2(9.5, 11.0), "curve": 8.0, "grade": 2.4, "deck": 3.0, "back": Vector2(14.0, 20.0),
 		"width": Vector2(22.0, 30.0), "edge": 6.0},  # TUNING (not in GDD)
 	# A dug bowl with a berm and an exit lane toward the next feature.
 	"bowl": {"depth": Vector2(4.5, 6.0), "berm": 1.5, "floor": Vector2(8.0, 12.0), "curve": 7.0, "grade": 2.2, "deck": 3.0,
@@ -61,11 +64,11 @@ const SHAPES: Dictionary = {
 	"rollers": {"height": Vector2(8.0, 11.0), "length": Vector2(60.0, 80.0), "back": Vector2(17.0, 23.0), "width": Vector2(16.0, 22.0), "edge": 5.0,
 		"bump": Vector2(1.2, 1.6), "bumps": Vector2(4.0, 5.0)},  # TUNING (not in GDD)
 	# A gap: kicker, pit, landing (cleared from ~18 m/s; coming up short lands on the knuckle).
-	"gap": {"kick": Vector2(2.2, 2.8), "kick_len": 7.0, "gap": Vector2(13.0, 16.0), "pit": 0.8, "land": Vector2(2.0, 2.4),
+	"gap": {"kick": Vector2(2.0, 2.4), "kick_len": 8.5, "gap": Vector2(13.0, 16.0), "pit": 0.8, "land": Vector2(2.0, 2.4),
 		"land_len": Vector2(14.0, 20.0), "width": Vector2(16.0, 22.0), "edge": 5.0},  # TUNING (not in GDD)
-	# An ordinary ramp: a little under the M0 range (14-20 m tall, 50-85 m long), its back now at least
+	# An ordinary ramp: under the M0 range (14-20 m tall, 50-85 m long), its back now at least
 	# 1.5 × height / RIDE_GRADE long (was 16-25 m).
-	"ramp": {"height": Vector2(12.0, 18.0), "length": Vector2(45.0, 70.0), "back": Vector2(26.0, 34.0), "width": Vector2(20.0, 30.0), "edge": 7.0},  # TUNING (not in GDD)
+	"ramp": {"height": Vector2(10.0, 15.0), "length": Vector2(45.0, 70.0), "back": Vector2(28.0, 40.0), "width": Vector2(20.0, 30.0), "edge": 7.0},  # TUNING (not in GDD)
 }
 ## The first ordinary ramp's top lies this far from the start, m (min, max): a slide close to where
 ## the run begins, as on the M0 map (far ramps pulled the bot away from its kills).

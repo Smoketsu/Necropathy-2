@@ -6,7 +6,8 @@ This repository now holds **M1** (GDD §14): one 10:00 depth with the run loop (
 results, restart), soul crystals and gold, levels and the level-up card screen with rarities, eight
 weapons (Shadow Bolt, Bone Spear, Shadow Blast, Orb Shield, Soul Chains and the Skeleton Warrior, Archer
 and Bone Hounds) with their evolutions, twelve tomes through one run-stat path, a seeded Graveyard layout
-(hills, ramps and three long slide lines), Soul Fonts, coffins, grave mounds, the Boss Gate and 19 relics,
+on a ~500 m disc with a bowl rim (half-pipes, quarter-pipes, bowls, rollers, gaps, ramps, slide lines and a
+landmark hill; walls are not ground), Soul Fonts, coffins, grave mounds, the Boss Gate and 19 relics,
 the Covenant's enemy kinds on a spawn timeline (ranged, heavy, the Radiant Inquisitor's holy ground, the
 Banner Bearer's aura, elites, the Cathedral Guardian miniboss),
 Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as described in
@@ -14,7 +15,8 @@ Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as describ
 
 ![The HUD in the Web build](docs/m1/hud.png)
 ![The level-up card screen](docs/m1/level_up.png)
-![A generated map with a slide line and a point of interest](docs/m1/map.png)
+![The whole disc from above: rim, features, flat arenas](docs/models/map_overview.png)
+![Riding up a half-pipe's wall](docs/models/map_pipe_ride.png)
 ![Sir Alaric: a Hammerfall ring, a charge lane and his guard](docs/m1/alaric.png)
 ![A level-up offering two new weapons](docs/m1/level_up_new_weapon.png)
 ![The relic row and a coffin's reward line](docs/m1/relic_row.png)
@@ -204,8 +206,9 @@ scripts/data/                       every tunable number, no logic
   boss_data.gd                      Sir Alaric's arrival, melee, Call to Arms and Wrath
   host_data.gd                      GDD §4 ghost host: cap, ring shape
   combat_data.gd                    enemy pool and contact, spawn ring, shot pool, stuck check
-  world_data.gd                     the hill waves, ramp falloff, world size (the M0 grey box's ramps as the fallback)
-  map_data.gd                       map generation (ramps, slide lines, placement) and the points of interest's numbers
+  world_data.gd                     the hill waves, the bounding square, flat arenas, the terrain mesh's resolution
+  stage_data.gd                     one row per stage: the disc and rim, feature counts, ground colours
+  map_data.gd                       map generation (feature shapes, flow chains, placement) and the points of interest's numbers
   relic_data.gd                     the 19 relics: one row each, rarity odds, triggered-relic numbers
   view_data.gd, ui_data.gd          camera, sprite scale, colours, fog; HUD fonts, sizes, colours
   model_data.gd                     which figures are 3D models, bake frames, walk rate, turn rate, ghost look
@@ -236,12 +239,13 @@ scripts/sim/                        the simulation (headless)
   pickups.gd                        soul crystals and gold: lie, fly in, collect
   level_ups.gd                      card offers: draw, rarity, apply, queue
   map_object.gd                     the base of points of interest
-  map_gen.gd                        the seeded layout: hill phases, ramps and slide lines, point-of-interest placement
+  map_gen.gd                        the seeded layout: hill phases, arenas, landmarks, flow chains, point-of-interest placement
+  features.gd                       the height of one terrain feature (ramp, line, half-pipe, rollers, quarter, bowl, gap, hill)
   soul_font.gd, coffin.gd, grave_mound.gd, boss_gate.gd   the points of interest
   relics.gd                         relics held: grant / roll, triggered effects
-  ground.gd                         height(x, z) / normal(x, z): the world as a pure function (shape set by MapGen)
+  ground.gd                         height(x, z) / normal(x, z): the world as a pure function (disc, rim, hills, indexed features)
   necro_motor.gd                    the necromancer's momentum simulation
-  spatial_hash.gd                   grid on the ground plane, rebuilt every tick
+  spatial_hash.gd                   wrapping grid on the ground plane, rebuilt every tick
   player_input.gd                   one tick of intent (from the view or the bot)
   bot.gd                            farms crystals, hops to and slides the ramps, visits points of interest, picks cards
 scripts/data/unlock_data.gd         the original weapons, the locks (achievement, target, condition, text), save path and version
@@ -325,10 +329,22 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   everything within 1.0 m (× Area) of the landing point, back in 0.25 s.
 - **Tomes:** 4 slots, 5 levels, all twelve GDD §6 lines. Every modifier goes through `RunStats`:
   `(base + flat) × (1 + pct) × mult`. Move Speed multiplies `RUN_SPEED` only.
-- **Map:** generated from the seed (`map_gen.gd`, `map_data.gd`): the hill waves with seeded phases,
-  one ordinary ramp 35-60 m from the start, three long slide lines (52-64 m tall, 145-175 m long; a
-  straight slide reaches ~36-38 m/s from a hop-chain entry and ~45-48 from a dash-slide entry, against
-  ~24 / ~41 on the ordinary ramps) and the other ordinary ramps.
+- **Map:** a disc (owner, Dec 4, 2026): a 436 m floor inside a rim that curves up like a bowl's edge to 40 m
+  at ~503 m across; size, rim and feature counts are a `stage_data.gd` row. Generated from the seed
+  (`map_gen.gd`, `features.gd`, `map_data.gd`): the hill waves with seeded phases, flattened in arenas around
+  the start (34 m) and the Boss Gate (28 m); landmarks first (2 slide lines 26-30 m tall ending in a kicker, a
+  hill), then flow chains of half-pipes (down a descent, ending in a kicker), roller lines, ramps, gaps
+  (kicker, pit, landing), bowls (dug, with an exit lane) and quarter-pipes, each entry 14-34 m past the
+  last one's exit. Measured with a slide and no other input (self-check "feature rides"): ramp 12 → 16 m/s,
+  line 12 → 19 (0.8 s air off its kicker), half-pipe 12 → 12 straight and 14 → 17 carving wall to wall,
+  rollers 12 → 13.5, hill 6 → 17, gap 22 m/s clears it (1.2 s air), a quarter-pipe sends 13-15 m/s back
+  out and lets 25+ m/s over its lip, a bowl is left through its exit lane.
+- **Walls** (GDD §15.0 "Walls are not ground"): ground steeper than grade 0.8 (39°) starts to be a wall,
+  fully one from 0.95 (43.5°). There the necromancer slides whatever is held (gravity pulls back down,
+  nothing holds him), cannot jump, re-jump or coyote-jump, and rising speed above 12 m/s bleeds off as in
+  the air: carried speed rides up as far as that allows. Every face meant to be ridden up stays under
+  grade 0.55; the upper half of pipe and quarter walls, ramp sides and the rim are walls. The rim stops
+  even a 48 m/s slide at ~24 m of its 40 (a clamp at its top is only a safety net and never acts).
 - **Points of interest:** the **Boss Gate** (E opens it and Sir Alaric arrives; a crimson marker shows where it is), 8 **Soul Fonts** (E wakes one, then stay 8 s in its 4 m
   circle, drawn on the ground in soul-teal and filling as it charges; 1 of 3 small stat boosts), 12
   **coffins** (30 gold, ×1.25 per coffin opened; an evolution if a weapon is ready, else a relic) and
@@ -399,7 +415,7 @@ player: hp_end=…/max damage_taken=… deaths=… pos=(…)
 speed: top=… avg=…                               horizontal m/s (Grave Step's fixed dash speed excluded)
 hops: chained=… best_chain=… grave_steps=… ramps_slid=… bot_farm=…
 grave_step_slide: carries=… peak=… last_after_2s=…
-map: ramps=… lines=… tallest=… longest=… shape=… objects=…   shape = a ground checksum (differs per seed)
+map: stage=… disc=… rim=…..… features=N (hill=… line=… …) tallest=… shape=… objects=… edge_clamps=…   shape = a ground checksum
 objects: fonts=claimed/placed coffins=opened/placed next_coffin=… mounds=taken/placed gate=… boss_requested=… bot_poi=…
 relics: total=… banner_novas=… banner_dmg=… healed=… skull_volleys=… skull_dmg=… step_bursts=… step_dmg=… sled_cuts=… sled_dmg=… held: <id> x…, …
 boss: none | spawned_at=… killed_at=… fight=… hp_left=… damage_to_player=… (fight total …) charges=… slams=… calls=… wrath_at=…
@@ -497,11 +513,15 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - Enemies seek in a straight line; the GDD §13 flow field waits for obstacles.
 - The slide lines top out near 48 m/s (horizontal); taller lines barely help against the speed drag,
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).
-- Running ignores slope steepness, so the steep backs of the ramps can be run straight up.
+- The generator places 16-18 of the stage row's 19 features on most seeds (the long ones crowd the
+  disc); it skips what does not fit. A half-pipe's speed comes from its descent: the motor has no pumping.
+- `--shot=FILE.png [--shot-cam=x,y,z,tx,ty,tz] [--shot-nofog] [--shot-ride=x,z,heading,speed] [--shot-after=S]`
+  saves one rendered frame and quits (documentation screenshots, `scripts/view/shot_tool.gd`).
 - Menus are the title screen, the Arsenal, Settings, the results panel and the debug overlay; no pause menu (Settings in
   a run is reached through the debug menu). The save holds the unlock state and the settings. Sounds are not panned
   (only quieter with distance); a sound's choice of sample is a first pick made without listening (every value is a
   row in `sound_data.gd`). The corrupt-settings self-check prints a second expected ConfigFile parse ERROR. The title screen has a plain background (no 3D scene behind it). The corrupt-save
   self-check makes the engine print one expected ConfigFile parse ERROR (labelled in the output).
-- The clutter is built once for the whole 300 m map at startup (~8,000 quads); a bigger map would
-  want it built per chunk around the player.
+- The clutter is built once for the whole disc at startup (none on faces steeper than grade 0.55, no props on
+  features). Terrain: 119k triangles at 2 m quads over the disc and a 24 m skirt (45k on the old square);
+  terrain + clutter build in ~0.5-0.8 s under xvfb (0.88 s before, normals now come from the samples).

@@ -53,6 +53,23 @@ const STEEP_FRICTION: float = 150.0  # TUNING (not in GDD) owner Dec 1, 2026: "p
 ## is scaled by (1 - speed / this). Near top speed (a dash-slide, ~37-40 m/s) a sheer back is
 ## climbed and launched from as before; a walk (7 m/s) gets 78% of the brake.
 const STEEP_FREE_SPEED: float = 32.0  # TUNING (not in GDD) owner Dec 1, 2026: "avoid some of those launches unless you're at max speed"
+## Walls (owner Dec 4, 2026: "I'd like to keep the boosting but not the ability to stand on the wall
+## or jump up it repeatedly"): ground steeper than WALL_GRADE_LO starts to be a wall, fully one from
+## WALL_GRADE_HI (a smooth blend between, so nothing flips tick to tick). On a wall the necromancer
+## moves as a slide whatever is held (slide friction and gravity's pull along the slope; no running,
+## no standing, no stopping brake), cannot jump or re-jump (and no coyote jump after leaving one),
+## and rising speed above RISE_SOFT_CAP bleeds off as in the air: carried speed takes him up as far
+## as that allows and he slides back down. Every face MapGen means to be ridden up stays under
+## MapData.RIDE_GRADE (0.55, plus the hills' ~0.28 at the very worst); the upper parts of pipe walls,
+## quarter-pipes and bowls, ramp sides and the rim are walls.
+## Grade (rise per m, unitless) where ground starts to be a wall: STEEP_GRADE (0.8 = 39°), where the
+## steep-ground brake already began (that brake fades out as the wall blend comes in).
+const WALL_GRADE_LO: float = 0.8  # TUNING (not in GDD)
+## Grade from which ground is fully a wall (0.95 = 43.5°). Standing (or running in place) holds only up
+## to a grade of ~0.88, where the run's share of the blend still matches gravity's pull.
+const WALL_GRADE_HI: float = 0.95  # TUNING (not in GDD)
+## A jump (or a landing re-jump) works only where the wall blend is below this, 0..1 (0.5 = grade ~0.875).
+const WALL_JUMP_MAX: float = 0.5  # TUNING (not in GDD)
 ## Steering strength while sliding, m/s² (turns the slide without adding speed).
 const SLIDE_STEER: float = 6.0  # TUNING (not in GDD)
 
@@ -63,7 +80,8 @@ const SLIDE_STEER: float = 6.0  # TUNING (not in GDD)
 ## where one hop's loss equals AIR_STRAFE_GAIN: v = sqrt(AIR_STRAFE_GAIN / (SPEED_DRAG * hop air time)),
 ## ~28 m/s. Fast speeds bleed away over seconds (1/v grows by SPEED_DRAG per second: 60 -> 40 m/s in ~5.6 s).
 ## Upward speed above which the vertical soft cap acts, m/s (a jump is JUMP_SPEED, well below it).
-## Only rising speed is capped: falling and all horizontal speed are untouched.
+## Only rising speed is capped: falling and all horizontal speed are untouched. In the air, and on a
+## wall (owner Dec 4, 2026; there only the uphill part of the speed is cut, so the climb stays on the face).
 const RISE_SOFT_CAP: float = 12.0  # TUNING (not in GDD) owner request Nov 30, 2026: crest launches were too high
 ## Rate at which rising speed above RISE_SOFT_CAP bleeds off, 1/s (fraction of the excess per second).
 ## 8 means the excess halves about every 0.09 s: a 40 m/s launch tops out near 9.5 m instead of 40 m.

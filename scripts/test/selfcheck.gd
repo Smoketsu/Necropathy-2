@@ -12,6 +12,10 @@
 ##   8. Grave Step covers GRAVE_STEP_DISTANCE and gives i-frames.
 ##   9. A Grave Step ending into a slide (held, or pressed within the grace window) keeps
 ##      the dash's speed, which then only decays; without slide the old speed comes back.
+##  9b. Walls (ground past WALL_GRADE_LO): a standing start slides down; holding jump and forward
+##      gains no height (no hop); a fast slide up rides about as high as its speed allows and comes
+##      back with no sawtooth in its speed; on the rim even ~48 m/s does not reach the top (the
+##      disc's clamp never acts); walking, hopping and sliding on rideable grades never see a wall.
 ##  10. The Skeleton Warrior's slash cone (SkeletonWarrior.in_cone): an enemy in front within
 ##      reach is hit; one behind, one outside the arc and one beyond reach are not.
 ##  11. The Skeleton Archer's target (SkeletonArcher.pick): the nearest enemy within range of
@@ -39,6 +43,11 @@
 ##      offer it when it is not blocked.
 ##  20. SaveGame: a save written and read back is the same; a corrupt file, another version and a
 ##      missing file all give the defaults without a crash (a scratch file outside user://).
+##  22. Feature rides (MapGen's shapes on a hill-free Ground, the motor sliding with no other input):
+##      every downhill feature (ramp, line, half-pipe straight and carving, rollers, hill) ends faster
+##      than it began; line and half-pipe kickers and the gap launch (the gap is cleared); a
+##      quarter-pipe sends the rider back out; a bowl entered at speed is left through its exit lane.
+##      Prints entry / exit speed and air time per feature.
 ##  21. Settings in the save: a fresh save holds SettingsData.DEFAULTS; changed settings written and
 ##      read back are the same; a number out of range is clamped, a wrong type gives its default, a
 ##      settings section of another version gives the defaults, and so does a corrupt file.
@@ -63,6 +72,7 @@ static func run() -> int:
 	_grave_step_slide()
 	_rise_soft_cap()
 	_steep_friction()
+	_walls()
 	_slash_cone()
 	_archer_pick()
 	_hound_bite()
@@ -75,6 +85,7 @@ static func run() -> int:
 	_offer_filter()
 	_save_round_trip()
 	_settings_round_trip()
+	_feature_rides()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -165,15 +176,17 @@ static func _steep_friction() -> void:
 	var run_wall: float = _climb(wall, M.RUN_SPEED, false)
 	var run_hill: float = _climb(hill, M.RUN_SPEED, false)
 	var free: float = M.RUN_SPEED * hill * 3.0  # unbraked climb of the hill in 3 s, m
-	# At top speed the brake is off: 0.5 s up the wall loses only what the slide itself costs.
-	var m := NecroMotor.new(Ground.plane(Vector2(0.0, -wall)), Vector3.ZERO)
+	# At top speed the brake is off: 0.25 s up the steepest face that is not yet a wall (walls cap the
+	# rise instead, _walls()) loses only what the slide itself costs.
+	var steep: float = M.WALL_GRADE_LO - 0.02
+	var m := NecroMotor.new(Ground.plane(Vector2(0.0, -steep)), Vector3.ZERO)
 	m.vel = Vector3(0.0, 0.0, -40.0)
 	var inp := _forward()
 	inp.slide_held = true
-	for i in 30:
+	for i in 15:
 		m.step(inp)
 	_check(run_wall < 0.25 * run_hill and absf(run_hill - free) < 0.01 and m.speed() > M.STEEP_FREE_SPEED,
-		"steep ground brakes a walk, not top speed (3 s up a %.2f wall: run %.1f m; up a %.2f hill %.1f m, unbraked; a 40 m/s slide still at %.1f m/s after 0.5 s)" % [wall, run_wall, hill, run_hill, m.speed()])
+		"steep ground brakes a walk, not top speed (3 s up a %.2f wall: run %.1f m; up a %.2f hill %.1f m, unbraked; a 40 m/s slide up a %.2f face still at %.1f m/s after 0.25 s)" % [wall, run_wall, hill, run_hill, steep, m.speed()])
 
 
 static func _slide_flat_loses() -> void:
@@ -584,3 +597,208 @@ static func _settings_round_trip() -> void:
 	SaveGame.erase(p)
 	_check(fresh_ok and same and clamp_ok and version_ok and corrupt_ok,
 			"settings: defaults %s, round trip %s, clamp / wrong type %s, other version -> defaults %s, corrupt -> defaults %s" % [fresh_ok, same, clamp_ok, version_ok, corrupt_ok])
+
+
+## A hill-free world Ground holding one feature of `kind` at the origin heading +x (mid-range sizes from a fixed seed).
+static func _feature_ground(kind: String) -> Ground:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var g := Ground.new()
+	g.hills = []
+	g.features = [MapGen._make(kind, rng, Vector2.ZERO, 0.0)]
+	g.build_index()
+	return g
+
+
+## Slides a motor from (x, z) along `heading` at `speed` m/s for `seconds` (slide held, facing the
+## velocity, `carve` = a steady sideways lean rad, `fwd` = forward held too); returns entry, exit and peak speed, air time and
+## the farthest along-x point reached, plus the end position.
+static func _ride(g: Ground, x: float, z: float, heading: float, speed: float, seconds: float, carve: float = 0.0, fwd: bool = false) -> Dictionary:
+	var m := NecroMotor.new(g, Vector3(x, 0.0, z))
+	m.vel = Vector3(cos(heading), 0.0, sin(heading)) * speed
+	var inp := PlayerInput.new()
+	inp.slide_held = true
+	var air: float = 0.0
+	var peak: float = speed
+	var far: float = x
+	var top: float = m.pos.y
+	for i in int(seconds / M.TICK):
+		var v := Vector2(m.vel.x, m.vel.z)
+		if v.length() > 0.1:
+			inp.yaw = atan2(-v.x, -v.y)
+		inp.move = Vector2(signf(carve), 0.0) if carve != 0.0 and m.on_ground else (Vector2(0.0, 1.0) if fwd else Vector2.ZERO)
+		m.step(inp)
+		if not m.on_ground:
+			air += M.TICK
+		peak = maxf(peak, m.speed())
+		far = maxf(far, m.pos.x)
+		top = maxf(top, m.pos.y)
+	return {"entry": speed, "exit": m.speed(), "peak": peak, "air": air, "far": far, "end": m.pos, "top": top, "vel": m.vel}
+
+
+static func _feature_rides() -> void:
+	var lines := PackedStringArray()
+	var ok: bool = true
+	# Downhill channels: start on the top at 12 m/s, ride to past the bottom.
+	for kind: String in ["ramp", "line", "halfpipe", "rollers"]:
+		var g: Ground = _feature_ground(kind)
+		var f: Dictionary = g.features[0]
+		var to: float = float(f["length"]) + 25.0
+		var r: Dictionary = _ride(g, 0.0, 0.0, 0.0, 12.0, to / 15.0)
+		var good: bool = r["exit"] > r["entry"] and (not f.has("kick") or r["air"] > 0.3)
+		ok = ok and good
+		lines.append("%s %.1f -> %.1f m/s (peak %.1f, air %.2f s)%s" % [kind, r["entry"], r["exit"], r["peak"], r["air"], "" if good else " FAIL"])
+	# Carving down the half-pipe: start on its floor heading 0.5 rad off the axis, wall to wall.
+	var gp: Ground = _feature_ground("halfpipe")
+	var rc: Dictionary = _ride(gp, 0.0, 0.0, 0.5, 14.0, 5.0)
+	var carve_ok: bool = rc["exit"] > rc["entry"] and (rc["end"] as Vector3).x > float(gp.features[0]["length"]) * 0.5
+	ok = ok and carve_ok
+	lines.append("halfpipe carving %.1f -> %.1f m/s, %.0f m down (top %.1f m)%s" % [rc["entry"], rc["exit"], (rc["end"] as Vector3).x, rc["top"], "" if carve_ok else " FAIL"])
+	# The hill: from its crest at 6 m/s down its long axis.
+	var gh: Ground = _feature_ground("hill")
+	var rh: Dictionary = _ride(gh, 0.0, 0.0, 0.0, 6.0, 6.0)
+	var hill_ok: bool = rh["exit"] > 12.0
+	ok = ok and hill_ok
+	lines.append("hill %.1f -> %.1f m/s%s" % [rh["entry"], rh["exit"], "" if hill_ok else " FAIL"])
+	# The gap: approach at 22 m/s, the kicker launches, the landing is reached.
+	var gg: Ground = _feature_ground("gap")
+	var fg: Dictionary = gg.features[0]
+	var rg: Dictionary = _ride(gg, -12.0, 0.0, 0.0, 22.0, 3.0)
+	var clear: float = float(fg["kick_len"]) + float(fg["gap"]) * 0.75  # past the pit, onto the knuckle or the landing
+	var gap_ok: bool = rg["air"] > 0.4 and rg["far"] > clear and rg["exit"] > 10.0
+	ok = ok and gap_ok
+	lines.append("gap %.1f -> %.1f m/s (air %.2f s, cleared %s)%s" % [rg["entry"], rg["exit"], rg["air"], rg["far"] > clear, "" if gap_ok else " FAIL"])
+	# The quarter-pipe: in at 14 m/s, up the curve onto its wall and back out the way it came (slower,
+	# the slide stalls on the curve's lower, rideable part and stands there); at 30 m/s off the lip,
+	# over the deck and down its back.
+	var gq: Ground = _feature_ground("quarter")
+	var rq: Dictionary = _ride(gq, -15.0, 0.0, 0.0, 14.0, 4.0)
+	var ro: Dictionary = _ride(gq, -15.0, 0.0, 0.0, 30.0, 4.0)
+	var q_ok: bool = (rq["vel"] as Vector3).x < -4.0 and rq["top"] > 2.0 and ro["air"] > 0.3 and (ro["end"] as Vector3).x > float(gq.features[0]["b"].x) - 5.0
+	ok = ok and q_ok
+	lines.append("quarter %.1f in, %.1f m/s back out (top %.1f m); %.1f in, over the lip (air %.2f s), %.1f m/s down the back%s" % [rq["entry"], rq["exit"], rq["top"], ro["entry"], ro["air"], ro["exit"], "" if q_ok else " FAIL"])
+	# The bowl: dropped into at 16 m/s from the far side, forward held, out through the exit lane (toward +x):
+	# the slide dies on the lane (the fall into a flat floor is lost), and the run walks out (nothing is trapped).
+	var gb: Ground = _feature_ground("bowl")
+	var rb: Dictionary = _ride(gb, -float(gb.features[0]["r"]) - 3.0, 0.0, 0.0, 16.0, 8.0, 0.0, true)
+	var b_ok: bool = (rb["end"] as Vector3).x > float(gb.features[0]["r"]) and rb["exit"] > 4.0
+	ok = ok and b_ok
+	lines.append("bowl %.1f -> %.1f m/s, out at x %.0f%s" % [rb["entry"], rb["exit"], (rb["end"] as Vector3).x, "" if b_ok else " FAIL"])
+	print("feature rides: " + "; ".join(lines))
+	_check(ok, "every feature rides: downhill ones end faster, kickers and the gap launch, the quarter-pipe and the bowl send the rider out")
+
+
+## A hill-free world Ground with the default stage's rim and nothing else.
+static func _rim_ground() -> Ground:
+	var g := Ground.new()
+	g.hills = []
+	g.build_index()
+	return g
+
+
+## Slides straight out at the rim from radius 150 m at `speed` m/s for 8 s (slide held, and forward if `fwd`;
+## with forward held the slide stops and starts at SLIDE_MIN_SPEED near the stall, as on any upslope);
+## returns the peak height, whether it came back down off the wall (a slow one stalls on the rim's
+## rideable foot and stands there), the clamps, and the uphill
+## speed series' sign changes and largest tick-to-tick jump after the first second.
+static func _rim_ride(speed: float, fwd: bool) -> Dictionary:
+	var g: Ground = _rim_ground()
+	var m := NecroMotor.new(g, Vector3(150.0, 0.0, 0.0))
+	m.vel = Vector3(speed, 0.0, 0.0)
+	var inp := PlayerInput.new()
+	inp.slide_held = true
+	inp.move = Vector2(0.0, 1.0) if fwd else Vector2.ZERO
+	inp.yaw = atan2(-1.0, 0.0)  # forward = +x, out at the rim
+	var peak: float = 0.0
+	var flips: int = 0
+	var saw := _Saw.new()
+	var prev: float = speed
+	var far: float = 0.0
+	for i in 480:
+		m.step(inp)
+		peak = maxf(peak, m.pos.y)
+		far = maxf(far, m.pos.x)
+		if m.on_ground and m.pos.x > g.rim_start:
+			if signf(m.vel.x) != signf(prev) and m.vel.x != 0.0:
+				flips += 1
+			saw.add(m.vel.x)
+		prev = m.vel.x
+	return {"peak": peak, "back": m.pos.x < far - 1.0 and not m.on_wall, "clamps": m.clamps, "flips": flips, "saw": saw.reversals}
+
+
+## Counts sawtooth in a series: reversals of the sign of its tick-to-tick change (changes under
+## 0.02 ignored). A smooth ride up a face and back has a handful at most (where the cap lets go,
+## the turn, the foot); a state flipping each tick would give one per tick.
+class _Saw:
+	## Reversals counted.
+	var reversals: int = 0
+	## The last value and the sign of the last change (0 = none yet).
+	var last: float = NAN
+	## See last.
+	var dir: float = 0.0
+
+	func add(v: float) -> void:
+		if not is_nan(last) and absf(v - last) > 0.02:
+			var d: float = signf(v - last)
+			if dir != 0.0 and d != dir:
+				reversals += 1
+			dir = d
+		last = v
+
+
+static func _walls() -> void:
+	var wall: float = M.WALL_GRADE_HI + 0.25  # a full wall (56°)
+	# Standing still on it: gravity wins, it slides down (no friction holds it).
+	var m := NecroMotor.new(Ground.plane(Vector2(0.0, -wall)), Vector3.ZERO)  # -z is uphill
+	var idle := PlayerInput.new()
+	for i in 120:
+		m.step(idle)
+	var slid: float = m.pos.y
+	# Holding jump and forward up it from a standstill: no hop, no height.
+	var c := NecroMotor.new(Ground.plane(Vector2(0.0, -wall)), Vector3.ZERO)
+	var hop := _forward()
+	hop.jump_held = true
+	var top: float = 0.0
+	for i in 300:
+		c.step(hop)
+		top = maxf(top, c.pos.y)
+	# A ride straight up it at 20 m/s: up to about what the speed allows (never more), then back down.
+	var r := NecroMotor.new(Ground.plane(Vector2(0.0, -wall)), Vector3.ZERO)
+	r.vel = Vector3(0.0, 0.0, -20.0)
+	var up := _forward()
+	up.slide_held = true
+	var peak: float = 0.0
+	var flips: int = 0
+	var prev: float = r.vel.z
+	var saw := _Saw.new()
+	for i in 240:
+		r.step(up)
+		peak = maxf(peak, r.pos.y)
+		if signf(r.vel.z) != signf(prev):
+			flips += 1
+		saw.add(r.vel.z)
+		prev = r.vel.z
+	var energy: float = 20.0 * 20.0 * (1.0 + wall * wall) / (2.0 * M.GRAVITY)  # the slide model's frictionless climb, m
+	_check(slid < -1.0 and top < 0.05 and c.chain == 0 and peak > 2.0 and peak < energy and flips == 1 and r.pos.y < peak - 2.0 and saw.reversals <= 3,
+		"walls: a standstill slides down (%.1f m in 2 s), jump + forward gains %.2f m (no hop), a 20 m/s ride rises %.1f m (frictionless %.0f) and comes back (one turn, %d reversals in its speed)" % [slid, top, peak, energy, saw.reversals])
+	# The rim: a ride out at 25 m/s climbs it and comes back; one at 48 m/s does not reach its top; no clamp.
+	var slow: Dictionary = _rim_ride(25.0, false)
+	var fast: Dictionary = _rim_ride(48.0, false)
+	var held: Dictionary = _rim_ride(48.0, true)  # running into it after the slide dies does not hold him up there
+	var rim: float = _rim_ground().rim_height
+	_check(slow["back"] and fast["back"] and held["back"] and held["peak"] < rim - 5.0 and fast["peak"] < rim - 5.0 and slow["peak"] > 3.0 and fast["clamps"] == 0 and slow["clamps"] == 0
+			and fast["flips"] <= 1 and fast["saw"] <= 4 and slow["saw"] <= 4,
+		"rim: 25 m/s rides %.1f m up and back, 48 m/s (slide, or slide and forward) rides %.1f m (the top is %.0f m) and back, no clamp (%d), smooth (one turn %s, %d / %d reversals in the speed)" % [slow["peak"], fast["peak"], rim, fast["clamps"], fast["flips"] <= 1, slow["saw"], fast["saw"]])
+	# Rideable grades never see a wall: run, hop and slide traces up and down the steepest ridden face.
+	var none: bool = true
+	for grade: float in [0.0, 0.3, MapGen.MD.RIDE_GRADE + 0.2]:
+		for mode in 3:
+			var t := NecroMotor.new(Ground.plane(Vector2(0.0, -grade)), Vector3.ZERO)
+			t.vel = Vector3(0.0, 0.0, -12.0)
+			var inp := _forward()
+			inp.jump_held = mode == 1
+			inp.slide_held = mode == 2
+			for i in 120:
+				t.step(inp)
+				none = none and t.wall == 0.0 and not t.on_wall
+	_check(none, "rideable grades (up to %.2f) never count as a wall: running, hopping and sliding as before" % [MapGen.MD.RIDE_GRADE + 0.2])

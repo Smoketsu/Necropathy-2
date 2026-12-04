@@ -42,7 +42,7 @@ static func from_args(args: PackedStringArray) -> ShotTool:
 			s.cam_at = Vector3(v[3], v[4], v[5])
 			s.has_cam = true
 		elif a.begins_with("--shot-ride="):
-			s.ride_row = PackedFloat32Array(a.get_slice("=", 1).split_floats(","))
+			s.ride_row = PackedFloat32Array(Array(a.get_slice("=", 1).split_floats(",")))
 			s.ride = true
 		elif a == "--shot-nofog":
 			s.no_fog = true

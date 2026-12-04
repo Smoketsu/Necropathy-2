@@ -38,8 +38,9 @@ const AIM_DEADZONE: float = 0.04  # TUNING (not in GDD), bot behaviour only
 const TOP_REACH: float = 5.0  # TUNING (not in GDD), bot behaviour only
 ## Distance ahead at which the bot checks for ground too steep to climb, m.
 const WALL_LOOK: float = 2.0  # TUNING (not in GDD), bot behaviour only
-## Grade (rise per metre, unitless) the bot will not walk up: it turns along the face (a run crawls at ~0.6 m/s there).
-const WALL_AVOID_GRADE: float = 1.3  # TUNING (not in GDD), bot behaviour only
+## Grade (rise per metre, unitless) the bot will not walk up: it turns along the face (from
+## MovementData.WALL_GRADE_LO a face is a wall: nothing can be climbed there by running or hopping).
+const WALL_AVOID_GRADE: float = 1.0  # TUNING (not in GDD), bot behaviour only (was 1.3, before walls)
 ## Share of a ramp's length after which the bot jumps off the slide (0..1).
 const SLIDE_END: float = 0.9  # TUNING (not in GDD), bot behaviour only
 ## Seconds a phase may last before the bot gives up on that ramp.

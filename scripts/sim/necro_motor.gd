@@ -14,6 +14,10 @@
 ##     turns the fall into forward speed. No fall damage.
 ##   - Drag: in the air and while sliding, horizontal speed v loses SPEED_DRAG * v² per
 ##     second. No cap: gaining speed simply gets harder the faster you go.
+##   - Walls (ground steeper than WALL_GRADE_LO, fully from WALL_GRADE_HI, blended between):
+##     not ground to stand on or jump from. The motion there is a slide whatever is held (gravity
+##     pulls back down, nothing holds), no jump, re-jump or coyote jump, and rising speed above
+##     RISE_SOFT_CAP bleeds off as in the air. Carried speed rides up as far as that allows.
 ##   - Grave Step: a short fixed-speed dash with i-frames, on a cooldown. When it ends
 ##     the earlier speed comes back, unless slide is held at that moment or pressed
 ##     within GRAVE_STEP_SLIDE_GRACE after it: then the dash's own velocity (times
@@ -70,6 +74,10 @@ var landings: int = 0
 var landed_tick: bool = false
 ## Grave Steps used this run.
 var steps_used: int = 0
+## Wall blend of the ground under the necromancer at the last ground tick, 0 (ground) .. 1 (wall).
+var wall: float = 0.0
+## True while on a wall (blend above 0.6; it stays true until the blend falls under 0.4), for the view and the bot.
+var on_wall: bool = false
 ## Ticks on which the disc's edge held the necromancer in (_clamp_to_world; 0 when the rim alone turns riders back).
 var clamps: int = 0
 
@@ -124,11 +132,11 @@ func step(inp: PlayerInput, dt: float = M.TICK) -> void:
 			carry_left = maxf(0.0, carry_left - dt)
 
 	if on_ground:
-		if want_jump:
+		if want_jump and wall_blend(ground.gradient(pos.x, pos.z).length()) < M.WALL_JUMP_MAX:
 			_jump()
 		else:
 			_ground_move(inp, wish_dir, wish_len, dt)
-	elif want_jump and not jumped and air_time < M.COYOTE_TIME:
+	elif want_jump and not jumped and air_time < M.COYOTE_TIME and wall < M.WALL_JUMP_MAX:
 		_jump()
 	if not on_ground:
 		_air_move(inp, wish_dir, wish_len, yaw_rate, dt)
@@ -142,7 +150,13 @@ func step(inp: PlayerInput, dt: float = M.TICK) -> void:
 		facing = h.normalized()
 
 
+## How much ground of this grade (rise per m) is a wall: 0 up to WALL_GRADE_LO, 1 from WALL_GRADE_HI.
+static func wall_blend(grade: float) -> float:
+	return smoothstep(M.WALL_GRADE_LO, M.WALL_GRADE_HI, grade)
+
+
 func _jump() -> void:
+	on_wall = false
 	vel.y = M.JUMP_SPEED
 	on_ground = false
 	jumped = true
@@ -156,6 +170,7 @@ func _ground_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, dt: floa
 	air_time = 0.0
 	jumped = false
 	var h := Vector2(vel.x, vel.z)
+	var h0: Vector2 = h  # the speed before this tick (the wall's slide starts from it)
 	var spd: float = h.length()
 	sliding = inp.slide_held and spd >= M.SLIDE_MIN_SPEED
 	if sliding:
@@ -178,17 +193,36 @@ func _ground_move(inp: PlayerInput, wish_dir: Vector2, wish_len: float, dt: floa
 		h = h.move_toward(Vector2.ZERO, maxf(M.RUN_ACCEL, M.GROUND_FRICTION * spd) * dt)
 
 	var grad: Vector2 = ground.gradient(pos.x, pos.z)
+	var g: float = grad.length()
+	wall = wall_blend(g)
+	on_wall = wall > 0.6 or (on_wall and wall > 0.4)
+	if wall > 0.0 and not sliding:
+		# A wall moves as a slide whatever is held: friction and gravity's pull along the slope, no
+		# running and no stopping brake (so nothing stands on it), blended in by the wall weight. The
+		# run keeps (1 - wall)² of its say: its 60 m/s² would otherwise out-pull gravity's ~10 and hold
+		# the necromancer well up the blend band.
+		var n: Vector3 = ground.normal(pos.x, pos.z)
+		var hw: Vector2 = h0.move_toward(Vector2.ZERO, M.SLIDE_FRICTION * dt) + Vector2(n.x, n.z) * (M.SLIDE_SLOPE_GAIN * M.GRAVITY * n.y * dt)
+		h = h.lerp(hw, 1.0 - (1.0 - wall) * (1.0 - wall))
 	# Steep-ground friction: past STEEP_GRADE the uphill part of the speed is braked, harder the
 	# steeper the ground (rate STEEP_FRICTION x the square of the grade past the limit) and the
 	# slower the necromancer (the brake fades to nothing at STEEP_FREE_SPEED). It only ever shrinks
 	# uphill speed toward zero (never reverses it), so there is no edge to bounce on.
-	var g: float = grad.length()
-	if g > M.STEEP_GRADE:
+	# On a wall the rise cap below takes over from this brake (it fades out with the wall weight).
+	if g > M.STEEP_GRADE and wall < 1.0:
 		var up: float = h.dot(grad) / g  # uphill speed, m/s
 		var grip: float = clampf(1.0 - h.length() / M.STEEP_FREE_SPEED, 0.0, 1.0)  # 1 = full brake (standing) .. 0 = none (fast)
 		if up > 0.0 and grip > 0.0:
 			# Exact for the tick (du/dt = -rate x u), so it cannot overshoot below zero.
-			h -= grad / g * (up - up / (1.0 + M.STEEP_FRICTION * grip * (g - M.STEEP_GRADE) * (g - M.STEEP_GRADE) * dt))
+			h -= grad / g * (up - up / (1.0 + M.STEEP_FRICTION * (1.0 - wall) * grip * (g - M.STEEP_GRADE) * (g - M.STEEP_GRADE) * dt))
+	if wall > 0.0:
+		# On a wall, rising speed above RISE_SOFT_CAP bleeds off as in the air: only the uphill part
+		# of the speed is cut (the climb stays on the face), blended in by the wall weight.
+		var up2: float = h.dot(grad) / g  # uphill speed, m/s
+		var rise: float = up2 * g  # vertical speed of following the face, m/s
+		if rise > M.RISE_SOFT_CAP:
+			var capped: float = M.RISE_SOFT_CAP + (rise - M.RISE_SOFT_CAP) * maxf(0.0, 1.0 - M.RISE_OVERSPEED_DECAY * dt)
+			h -= grad / g * ((up2 - capped / g) * wall)
 	var vy: float = h.dot(grad)  # vertical speed of following the surface
 	var nx: float = pos.x + h.x * dt
 	var nz: float = pos.z + h.y * dt
@@ -242,7 +276,8 @@ func _land(inp: PlayerInput, want_jump: bool) -> void:
 	on_ground = true
 	air_time = 0.0
 	jumped = false
-	if want_jump:
+	wall = wall_blend(ground.gradient(pos.x, pos.z).length())
+	if want_jump and wall < M.WALL_JUMP_MAX:
 		# Hold-to-rehop: jump again on the landing tick, before any ground friction.
 		chain += 1
 		hops_total += 1
