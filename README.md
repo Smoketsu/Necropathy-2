@@ -112,6 +112,7 @@ reads them.
 | Field of view | 60-85° resting (70); the speed widening and the Grave Step kick go on top |
 | Fullscreen | desktop: restored at launch; Web: follows the browser's real state, never restored (needs a click) |
 | Combat effects, 3D models | moved here from the debug menu (on) |
+| Atmosphere: full | on = Full: the motes, the hollow mist (ground tint and sheets) and the moon / sun shadow map; off = Low: the fog, sky and light only (on) |
 
 ![Settings](docs/models/menu_settings.png)
 
@@ -219,9 +220,10 @@ scripts/data/                       every tunable number, no logic
   combat_data.gd                    enemy pool and contact, spawn ring, shot pool, stuck check
   world_data.gd                     the hill waves, the bounding square, flat arenas, the terrain mesh's resolution
   stage_data.gd                     one row per stage: the disc and rim, feature counts, ground colours
+  atmosphere_data.gd                one row per stage id: fog, sky, light, ground tones, hollow mist, motes (view only)
   map_data.gd                       map generation (feature shapes, flow chains, placement) and the points of interest's numbers
   relic_data.gd                     the 19 relics: one row each, rarity odds, triggered-relic numbers
-  view_data.gd, ui_data.gd          camera, sprite scale, colours, fog; HUD fonts, sizes, colours
+  view_data.gd, ui_data.gd          camera, sprite scale, colours; HUD fonts, sizes, colours
   model_data.gd                     which figures are 3D models, bake frames, walk rate, turn rate, ghost look
   debug_data.gd                     the debug menu's keys, spawn counts, cheat amounts, panel size
   fx_data.gd                        the combat effects: slash arc, warrior swing, bursts, trails, rings, puffs, colours per weapon, caps (view only)
@@ -290,7 +292,9 @@ scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
 scripts/view/hurt_vignette.gd       the red screen edge that pulses when the necromancer is hurt
 scripts/view/map_hud.gd             Boss Gate (or portal) marker, relic row, new-relic line
-scripts/view/portal_beacon.gd       the open portal's column of light and ring
+scripts/view/portal_beacon.gd       the open portal's column of light and ring (not fogged)
+scripts/view/atmosphere.gd          the stage's depth fog, sky, moon / sun and ambient, the motes around the camera, the
+                                    mist sheets in the hollows, the arrival fade and title card; the Atmosphere setting
 scripts/view/shot_tool.gd           --shot screenshots for documentation
 scripts/view/boss_bar.gd            the boss's (or miniboss's) health bar
 scripts/view/hazard_marks.gd        the enemies' telegraphs: charge lanes, slam discs, shockwave rings, aim lines
@@ -301,7 +305,8 @@ scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per spr
 scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
 shaders/                            upright billboard, additive soul-teal ghost, ghost model (teal rim), crowd model / corpse
-                                    (lit, per-instance tint, flash, rim, dithered fade) and terrain shaders
+                                    (lit, per-instance tint, flash, rim, dithered fade), terrain (slope / rim / noise tones,
+                                    hollow mist), sky, motes and mist shaders; none reads the screen or the depth buffer
 assets/models/                      the rigged models (`*_rigged.glb`: `walk`, `idle`, `attack` each) and the earlier model tests
 assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Covenant kinds, Sir Alaric, bolts, crystal; objects/:
                                     font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the 19 relics); the Dec 3
@@ -371,12 +376,24 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
 - **Coin Jars:** ~90 clay jars in 30 small clusters (2-4 each) per stage. Run, slide, Grave-Step or land through one and it
   breaks with a shard burst, spilling 1-3 gold (a rare rich jar: 8) as ordinary coins; a hop clean over it misses.
   Attacks do not break them.
-- **Stage maps** (`stage_data.gd` rows: features, size overrides, hills kept, ground / feature / sky colours, clutter):
+- **Stage maps** (`stage_data.gd` rows: features, size overrides, hills kept, ground / feature colours, clutter):
   the Graveyard as above; the **Crimson March** in trampled earth and crimson clay under a smoky sky, three long
   slide lines, three long trenches (half-pipes), rollers, ramps, quarter-pipes and gaps, N1's stakes, crimson
   standards, barricades and braziers as clutter; the **Sanctum** in pale and gilded stone, nearly flat (a fifth of
   the hills), a great bowl, wide ramps and quarter-pipes with crisp sides, gaps, N1's pillars, gargoyles and bronze
   braziers. (Real stairs and terraces would be walls in a heightfield; wide ramps stand in for them.)
+- **Atmosphere** (GDD §15.0 "Atmosphere and a finished world", `atmosphere_data.gd`, `Atmosphere`; view only): each
+  stage has its own depth fog (clear to 55 m, full at 270-300 m, so the far rim melts into the horizon), a sky (a
+  gradient from the fog colour up, a moon or sun with a halo, stars, cloud or smoke bands, light shafts), a low moon /
+  sun with a real shadow map and its ambient light, ground tones by slope (walls steeper than grade 0.8 their own
+  darker colour, rideable faces a worn tint), the rim's own tone, stepped large-scale noise (patches of a second tone,
+  the checker fading out in places), hollows darker with pale mist drifting over them (and soft mist sheets on Full)
+  and ambient motes around the camera that stretch into streaks at speed. The **Graveyard**: a cold night, a pale
+  moon, stars, teal-grey fog, soul-teal wisps. The **Crimson March**: a smoky dusk, a low swollen sun behind smoke
+  bands, a red-orange horizon, embers and ash. The **Sanctum**: a pale gold dawn haze, shafts of light around the sun,
+  dust and light motes. A stage starts with a 1.6 s fade from its fog colour and its name as a gold title card (the
+  HUD no longer repeats it under the clock). Screenshots: `docs/models/atmo_*.png` (before / after:
+  `atmo_before_graveyard.png`, `atmo_after_graveyard.png`).
 - **Relics:** 19, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line. Four play
   off movement (GDD §15.0 "Movement relics"): **Leaper's Skull** (every 5th chained hop fires 4 homing soul
   bolts per copy, GDD §6), **Shroud of the Step** (each Grave Step leaves a 40-damage soul burst, 3.5 m, where it
@@ -551,6 +568,16 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   so 55-60 m/s would need a Grave Step boost mid-line or a movement change (not done: movement is frozen).
 - The generator places 16-18 of the stage row's 19 features on most seeds (the long ones crowd the
   disc); it skips what does not fit. A half-pipe's speed comes from its descent: the motor has no pumping.
+- Atmosphere costs (GDD §15.0 "Atmosphere and a finished world"; xvfb + Mesa llvmpipe, 1280×720, bot run, wall-clock
+  frame times, software rendering so pessimistic and fill-bound): empty scene 75 ms before → 81-83 ms on Low → 107-116
+  ms on Full (84 → 83 → 113 draw calls); 250 enemies 124-126 → 129-134 → 155-167 ms (124 → 123 → 168 draw calls).
+  Almost all of Full's cost is the directional shadow map (2048 px over 45 m; the motes and mist sheets are within
+  noise), so the Web build has no shadow map even on Full (`AtmosphereData.SHADOWS_WEB`, not measured on a real GPU).
+  The Web export runs in headless Chromium (SwiftShader) with no console errors. The fog is clearer near the camera
+  than the old exponential fog (none to 55 m), so clutter props, still cut at 100 m (`MD.PROP_RANGE`), can pop in the
+  distance. The sky's clouds drift very slowly; there are no worn paths along the flow lines, no world-space light
+  shafts and no cloud shadows. The half-pipes' mist is mostly the ground tint (their floors are wide and on a
+  descent); the sheets gather in bowls and at the features' feet.
 - `--shot=FILE.png [--shot-cam=x,y,z,tx,ty,tz] [--shot-nofog] [--shot-ride=x,z,heading,speed] [--shot-after=S]`
   saves one rendered frame and quits (documentation screenshots, `scripts/view/shot_tool.gd`).
 - Menus are the title screen, the Arsenal, Settings, the results panel and the debug overlay; no pause menu (Settings in
