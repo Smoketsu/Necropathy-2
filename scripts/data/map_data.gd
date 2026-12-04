@@ -1,6 +1,6 @@
 ## MapData: the numbers of a generated depth (GDD §8 "Maps, Depths and the Run Clock",
 ## "Points of interest"): how MapGen shapes the ground from the run seed (hill phases,
-## ordinary ramps, long slide lines) and where it puts the points of interest, plus
+## the terrain features) and where it puts the points of interest, plus
 ## each point of interest's own numbers (Soul Font charge, coffin price, grave mound
 ## ghost, Boss Gate). Read by MapGen and the map objects. Data only, no logic.
 class_name MapData
@@ -10,52 +10,88 @@ const S := preload("res://scripts/data/stat_data.gd")
 
 # --- Ground shape ----------------------------------------------------------------------
 
-## Feature kinds in the order MapGen places them (how many of each: the stage row's "features").
-const FEATURE_ORDER: Array[String] = ["line", "ramp"]  # TUNING (not in GDD)
-## Height of an ordinary ramp's top above the hills, m (min, max).
-const RAMP_HEIGHT: Vector2 = Vector2(14.0, 20.0)  # TUNING (not in GDD), the M0 range
+## Steepest grade (rise per m) MapGen gives any face meant to be ridden up or walked up (ramp and
+## line backs, kickers, hills, the lower part of pipe walls, landings): under MovementData's wall
+## grade with the hills' own ~0.28 on top, so only pipe lips, ramp sides and the rim are walls.
+const RIDE_GRADE: float = 0.72  # TUNING (not in GDD), owner Dec 4, 2026: walls are not ground
+## Landmark kinds placed first, anywhere on the floor (everything else keeps clear of them; the long
+## slide lines go first, or the scattered flow chains leave them no straight run).
+const LANDMARKS: Array[String] = ["line", "hill"]  # TUNING (not in GDD)
+## Flow kinds, placed in chains: each one's entry lies FLOW_GAP past the last one's exit, turned by
+## up to FLOW_TURN, so a run through the park leads from feature to feature.
+## Listed largest first (MapGen takes them round-robin in this order, so the big ones find room).
+const FLOW_KINDS: Array[String] = ["halfpipe", "rollers", "ramp", "gap", "bowl", "quarter"]  # TUNING (not in GDD)
+## Every kind MapGen knows, in the order the autotest prints them.
+const FEATURE_ORDER: Array[String] = ["hill", "line", "halfpipe", "quarter", "bowl", "rollers", "gap", "ramp"]  # TUNING (not in GDD)
+## Distance from one flow feature's exit to the next one's entry, m (min, max).
+const FLOW_GAP: Vector2 = Vector2(14.0, 34.0)  # TUNING (not in GDD)
+## Most a flow chain turns from one feature to the next, rad.
+const FLOW_TURN: float = 0.7  # TUNING (not in GDD)
+## Tries to continue a chain before the next feature starts a new chain at a random spot, count.
+const FLOW_TRIES: int = 60  # TUNING (not in GDD)
+## Flat arena around the start where no feature stands and the hills are flattened, m (radius).
+const START_ARENA: float = 34.0  # TUNING (not in GDD)
+## Flat arena around the Boss Gate, m (radius).
+const GATE_ARENA: float = 28.0  # TUNING (not in GDD)
+## Pipe walls fade in and out over this length at a channel's ends, m.
+const PIPE_WALL_END: float = 10.0  # TUNING (not in GDD)
+
+## Sizes of each feature kind (Features rows): key -> a Vector2 (min, max) drawn from the seed, or a
+## float. Keys as in Features.Kind's comment. MapGen then lengthens a back so its grade stays under
+## RIDE_GRADE (1.5 × height / back), lowers a hill to the same, and sizes a pipe's width from its walls.
+const SHAPES: Dictionary = {
+	# A landmark hill or ridge, readable from anywhere: up to ~20 m, 80-120 m long.
+	"hill": {"height": Vector2(14.0, 20.0), "length": Vector2(40.0, 60.0), "width": Vector2(70.0, 90.0)},  # TUNING (not in GDD)
+	# A slide line: the M1 lines (52-64 m tall, 145-175 m long) lowered to 30-35 m and 95-115 m, as their backs now must be rideable
+	# (taller lines added only ~1 m/s, GDD §15.0 "M1 map generation"), ending in a kicker.
+	"line": {"height": Vector2(30.0, 35.0), "length": Vector2(95.0, 115.0), "back": Vector2(64.0, 74.0), "width": Vector2(30.0, 36.0), "edge": 7.0,
+		"kick": Vector2(2.2, 2.8), "kick_len": 8.0, "kick_gap": 6.0, "kick_drop": 5.0},  # TUNING (not in GDD)
+	# A half-pipe running down a gentle descent (so carving keeps speed), ending in a kicker.
+	"halfpipe": {"height": Vector2(8.0, 12.0), "length": Vector2(60.0, 80.0), "back": Vector2(20.0, 30.0), "edge": 8.0,
+		"wall": Vector2(5.0, 7.0), "floor": Vector2(3.5, 5.0), "curve": 7.0, "grade": 2.2, "deck": 2.5,
+		"kick": Vector2(1.6, 2.2), "kick_len": 6.0, "kick_gap": 4.0, "kick_drop": 4.0},  # TUNING (not in GDD)
+	# A quarter-pipe: ride into its curve, up its lip and back out (or over the deck and down its back).
+	"quarter": {"height": Vector2(5.0, 7.0), "curve": 8.0, "grade": 2.4, "deck": 3.0, "back": Vector2(14.0, 20.0),
+		"width": Vector2(22.0, 30.0), "edge": 6.0},  # TUNING (not in GDD)
+	# A dug bowl with a berm and an exit lane toward the next feature.
+	"bowl": {"depth": Vector2(4.5, 6.0), "berm": 1.5, "floor": Vector2(8.0, 12.0), "curve": 7.0, "grade": 2.2, "deck": 3.0,
+		"outer": 4.0, "notch": 0.45, "notch_blend": 0.4, "exit": 13.0},  # TUNING (not in GDD)
+	# A roller line: pump bumps on a descent steep enough to keep a slide's speed (the motor has no
+	# pumping; a shallower 4-6 m descent lost speed), so the crests pop small airs from ~12 m/s.
+	"rollers": {"height": Vector2(8.0, 11.0), "length": Vector2(60.0, 80.0), "back": Vector2(17.0, 23.0), "width": Vector2(16.0, 22.0), "edge": 5.0,
+		"bump": Vector2(1.2, 1.6), "bumps": Vector2(4.0, 5.0)},  # TUNING (not in GDD)
+	# A gap: kicker, pit, landing (cleared from ~18 m/s; coming up short lands on the knuckle).
+	"gap": {"kick": Vector2(2.2, 2.8), "kick_len": 7.0, "gap": Vector2(13.0, 16.0), "pit": 0.8, "land": Vector2(2.0, 2.4),
+		"land_len": Vector2(14.0, 20.0), "width": Vector2(16.0, 22.0), "edge": 5.0},  # TUNING (not in GDD)
+	# An ordinary ramp: a little under the M0 range (14-20 m tall, 50-85 m long), its back now at least
+	# 1.5 × height / RIDE_GRADE long (was 16-25 m).
+	"ramp": {"height": Vector2(12.0, 18.0), "length": Vector2(45.0, 70.0), "back": Vector2(26.0, 34.0), "width": Vector2(20.0, 30.0), "edge": 7.0},  # TUNING (not in GDD)
+}
 ## The first ordinary ramp's top lies this far from the start, m (min, max): a slide close to where
 ## the run begins, as on the M0 map (far ramps pulled the bot away from its kills).
-const FIRST_RAMP_DISTANCE: Vector2 = Vector2(35.0, 60.0)  # TUNING (not in GDD)
-## Length of an ordinary ramp's downslope, m (min, max).
-const RAMP_LENGTH: Vector2 = Vector2(50.0, 85.0)  # TUNING (not in GDD), the M0 range
-## Length of an ordinary ramp's climb behind its top, m (min, max).
-const RAMP_BACK: Vector2 = Vector2(16.0, 25.0)  # TUNING (not in GDD), the M0 range
-## Full width of an ordinary ramp, m (min, max).
-const RAMP_WIDTH: Vector2 = Vector2(20.0, 30.0)  # TUNING (not in GDD), the M0 range
-
-## Long slide lines (the "line" count of a stage): tall, long descents where speeds past ~40 m/s are
-## reachable (GDD §8 "ramps placed so slide lines exist"; the M0 ramps topped out ~37 m/s).
-## Height of a line's top above the hills, m (min, max).
-const LINE_HEIGHT: Vector2 = Vector2(52.0, 64.0)  # TUNING (not in GDD)
-## Length of a line's downslope, m (min, max); steepest grade = 1.5 × height / length (~0.45-0.65, 24-33°), mean ~0.35 (19°).
-const LINE_LENGTH: Vector2 = Vector2(145.0, 175.0)  # TUNING (not in GDD)
-## Length of a line's climb behind its top, m (min, max).
-const LINE_BACK: Vector2 = Vector2(60.0, 80.0)  # TUNING (not in GDD)
-## Full width of a line, m (min, max).
-const LINE_WIDTH: Vector2 = Vector2(30.0, 38.0)  # TUNING (not in GDD)
+const FIRST_RAMP_DISTANCE: Vector2 = Vector2(45.0, 75.0)  # TUNING (not in GDD), was 35-60 (now outside the start arena)
 
 ## Every feature's footprint stays this far inside the rim's foot, m.
 const RAMP_EDGE_CLEARANCE: float = 8.0  # TUNING (not in GDD)
-## Ramp centre lines keep at least this gap beyond their half-widths from each other, m (0+).
-const RAMP_GAP: float = 4.0  # TUNING (not in GDD)
-## Ramp centre lines stay this far beyond their half-width from the start point, m.
-const START_CLEARANCE: float = 12.0  # TUNING (not in GDD)
-## Tries per ramp before the generator gives up on that ramp (the depth then has fewer), count.
+## Feature footprints keep at least this gap beyond their half-widths from each other, m (0+).
+const RAMP_GAP: float = 2.0  # TUNING (not in GDD), was 4 (the side falloffs already part them)
+## Tries per landmark (or chain restart) before the generator gives up on it (the depth then has fewer), count.
 const PLACE_TRIES: int = 800  # TUNING (not in GDD)
 ## Each hill wave's phase is drawn in 0..TAU from the seed; the amplitudes and frequencies stay WorldData.HILLS.
 const HILL_PHASE_RANDOM: bool = true  # TUNING (not in GDD)
 
 # --- Points of interest: placement ---------------------------------------------------------
 
-## Soul Fonts generated on a depth, count.
-## GDD §8 said 8 on the 300 m square; ×1.5 on the disc (its gentle floor is ~1.5× the old map's
-## area once the rim and the features are taken out), so the density stays about the same.
-const FONTS_PER_DEPTH: int = 12  # TUNING (GDD §8 said 8), owner Dec 4, 2026: a larger map
-## Coffins generated on a depth, count (not all affordable). GDD §8 said 12; ×1.5 as the fonts.
-const COFFINS_PER_DEPTH: int = 18  # TUNING (GDD §8 said 12), owner Dec 4, 2026: a larger map
-## Grave mounds generated on a depth, count (was 10; ×1.5 as the fonts).
-const MOUNDS_PER_DEPTH: int = 15  # TUNING (not in GDD)
+## Map-object counts were set for the 300 m square; the disc's gentle floor is about this many times
+## its area once the rim and the features are taken out, so every count is multiplied by it to keep
+## the density (any new map object should scale its count the same way), ×.
+const POI_DENSITY_SCALE: float = 1.5  # TUNING (not in GDD), owner Dec 4, 2026: a larger map
+## Soul Fonts generated on a depth, count: GDD §8's 8 × POI_DENSITY_SCALE (12).
+const FONTS_PER_DEPTH: int = int(8 * POI_DENSITY_SCALE)  # TUNING (GDD §8 said 8)
+## Coffins generated on a depth, count (not all affordable): GDD §8's 12 × POI_DENSITY_SCALE (18).
+const COFFINS_PER_DEPTH: int = int(12 * POI_DENSITY_SCALE)  # TUNING (GDD §8 said 12)
+## Grave mounds generated on a depth, count: 10 × POI_DENSITY_SCALE (15).
+const MOUNDS_PER_DEPTH: int = int(10 * POI_DENSITY_SCALE)  # TUNING (not in GDD)
 ## Points of interest keep this far from each other, m.
 const POI_SPACING: float = 18.0  # TUNING (not in GDD)
 ## Points of interest (but the gate) keep this far from the start, m.

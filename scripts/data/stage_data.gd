@@ -20,12 +20,12 @@ const STAGES: Array[Dictionary] = [
 		"id": "graveyard",  # TUNING (not in GDD)
 		"name": "The Desecrated Graveyard",  # GDD §8
 		# Owner Dec 4, 2026: "a bit larger ... a circular map": the old 300 m square (90,000 m²) is now a
-		# disc ~476 m across at the rim's top (~178,000 m², ~2x); the floor inside the rim is 410 m across.
-		"rim_start": 205.0,  # TUNING (not in GDD)
+		# disc ~500 m across at the rim's top (~196,000 m², ~2.2x); the floor inside the rim is 436 m across.
+		"rim_start": 218.0,  # TUNING (not in GDD)
 		"rim_height": 40.0,  # TUNING (not in GDD)
 		"rim_curve": 30.0,  # TUNING (not in GDD)
 		"rim_grade": 4.0,  # TUNING (not in GDD)
-		"features": {"ramp": 10, "line": 3},  # TUNING (not in GDD)
+		"features": {"hill": 1, "line": 2, "halfpipe": 2, "quarter": 3, "bowl": 2, "rollers": 2, "gap": 3, "ramp": 4},  # TUNING (not in GDD)
 		"ground_color": Color(0.42, 0.45, 0.43),  # TUNING (not in GDD), was ViewData.GROUND_COLOR
 		"feature_color": Color(0.55, 0.47, 0.36),  # TUNING (not in GDD), was ViewData.RAMP_COLOR
 	},
