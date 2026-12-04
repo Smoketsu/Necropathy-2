@@ -1,19 +1,25 @@
 ## LevelUps: the card screen's simulation side (GDD §5). Each level-up owes one offer
 ## of CARDS_PER_LEVEL cards drawn with the run's seeded RNG from: a new weapon (if a
 ## weapon slot is free), a new tome (if a tome slot is free), and +1 level of each
-## weapon or tome held below its top level; the gold and heal cards fill an offer
+## weapon or tome held below its top level (weapons 50, tomes 99; a tome whose stat sits at its
+## StatData.CAP is not offered); the gold and heal cards fill an offer
 ## that runs short. The paired tome of a weapon at PAIR_TOME_FROM_LEVEL or higher (and, with
-## PAIR_BOOSTS_WEAPON, that weapon's own +1) is drawn as if it were PAIR_TOME_COPIES cards (GDD §15.0 "Evolutions within reach"). A new tome and
+## PAIR_BOOSTS_WEAPON, that weapon's own +1) is drawn as if it were PAIR_TOME_COPIES cards (GDD §15.0
+## "Evolutions within reach") until that weapon has evolved or is Mastered. A Mastered weapon
+## (Arsenal.mastered_evolutions()) puts one gold Evolve card on every offer until it is taken (the
+## first in slot order; at most one per offer; GDD §15.0 "Evolutions: Ready and Mastered"). A new tome and
 ## every +1 card roll a rarity (RARITY_ODDS, shifted by Luck) that multiplies the gain
 ## (RARITY_MULT); a new weapon has none. Offers
 ## queue: Sim pauses while `cards` is not empty and opens the next owed offer after
 ## each pick. Other systems (a Soul Font) can queue their own cards with queue();
 ## a card of type "stat" adds its stat gain through RunStats.
 ##
-## A card is a Dictionary: type ("weapon_new", "weapon_up", "tome_new", "tome_up",
+## A card is a Dictionary: type ("weapon_new", "weapon_up", "tome_new", "tome_up", "evolve",
 ## "gold", "heal", "stat"), id, rarity (0..3), mult (× gain), and for the view
-## name, tag (a short line such as "New" or "Lv 3"), desc and icon. A "stat" card
-## also carries stat (StatData.Stat), flat and pct.
+## name, tag (a short line such as "New" or "Lv 3"), desc, icon and hint (a small line: the
+## evolution progress of a weapon or its paired tome; "" = none). A "stat" card
+## also carries stat (StatData.Stat), flat and pct; an "evolve" card (id = the weapon) carries `by`
+## (what evolved it: "card", or "altar" for an altar's choice), and evolves it through Arsenal.evolve().
 class_name LevelUps
 extends RefCounted
 
@@ -36,8 +42,8 @@ var forced_weapons: PackedStringArray = PackedStringArray()
 var forced_tomes: PackedStringArray = PackedStringArray()
 ## Offers shown this run.
 var offers: int = 0
-## Cards shown on rolled level-up offers this run, by type: new weapon, weapon +1, new tome, tome +1, gold / heal.
-var offered: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
+## Cards shown on rolled level-up offers this run, by type: new weapon, weapon +1, new tome, tome +1, gold / heal, evolve.
+var offered: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0])
 ## Cards picked per rarity this run (common, rare, epic, legendary; new weapons and fallbacks count as common).
 var picked_rarity: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
 
@@ -121,10 +127,12 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 			elif forced_tomes.is_empty():
 				pool.append({"type": "tome_new", "id": row["id"]})
 	for id: String in ars.tomes:
-		if ars.tome_level(id) < R.TOME_MAX_LEVEL:
+		var stat: int = int(Arsenal.tome_row(id)["stat"])
+		if ars.tome_level(id) < Arsenal.tome_max(id) and sim.stats.value(stat) < S.CAP[stat]:
 			pool.append({"type": "tome_up", "id": id})
+	var mastered: Array[String] = ars.mastered_evolutions()
 	for w: Weapon in ars.weapons:  # extra copies of a ripe pairing's cards (none when PAIR_TOME_COPIES is 1)
-		if w.level < R.PAIR_TOME_FROM_LEVEL:
+		if w.level < R.PAIR_TOME_FROM_LEVEL or w.evolved or mastered.has(w.id):
 			continue
 		for c: Dictionary in pool.duplicate():
 			if (c["id"] == w.row.get("tome", "") and String(c["type"]).begins_with("tome")) \
@@ -147,44 +155,65 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 			out.append({"type": fill, "id": fill})
 	for c: Dictionary in out:
 		var t: String = c["type"]
-		offered[maxi(0, ["weapon_new", "weapon_up", "tome_new", "tome_up"].find(t)) if t != "gold" and t != "heal" else 4] += 1
+		offered[["weapon_new", "weapon_up", "tome_new", "tome_up", "gold", "evolve"].find("gold" if t == "heal" else t)] += 1
 		c["rarity"] = roll_rarity(sim) if t in ["weapon_up", "tome_new", "tome_up"] else 0
 		c["mult"] = R.RARITY_MULT[int(c["rarity"])]
 		_describe(sim, c)
 	return out
 
 
-## Fills a card's view text (name, tag, desc, icon).
+## Fills a card's view text (name, tag, desc, icon, hint).
 func _describe(sim: Sim, c: Dictionary) -> void:
 	var mult: float = c["mult"]
+	c["hint"] = ""
 	match String(c["type"]):
 		"weapon_new":
 			var row: Dictionary = Arsenal.weapon_row(c["id"])
 			c.merge({"name": row["name"], "tag": "New weapon", "desc": row["desc"], "icon": row["icon"]})
 		"weapon_up":
 			var w: Weapon = sim.arsenal.weapon(c["id"])
-			var gains: Dictionary = (w.row["levels"] as Array)[w.level - 1]
+			var gains: Dictionary = w.next_gains(mult)
 			var parts := PackedStringArray()
 			for k: String in gains:
-				var g: Variant = gains[k]
-				var v: float = float(g) * (1.0 if typeof(g) == TYPE_INT else mult)
+				var v: float = float(gains[k])
 				var label: Array = W.LABELS.get(k, [k, ""])
 				parts.append("%s%s%s %s" % ["+" if v >= 0.0 else "", _num(v), label[1], label[0]])
-			c.merge({"name": w.row["name"], "tag": "Lv %d" % (w.level + 1), "desc": ", ".join(parts), "icon": w.row["icon"]})
+			c.merge({"name": w.row["name"], "tag": "Lv %d" % (w.level + 1), "desc": ", ".join(parts), "icon": w.row["icon"],
+					"hint": evolve_hint(sim, w)})
 		"tome_new", "tome_up":
 			var row2: Dictionary = Arsenal.tome_row(c["id"])
 			var lv: int = sim.arsenal.tome_level(c["id"]) + 1
 			var stat_name: String = S.NAMES[int(row2["stat"])]
+			var g: Array[float] = Arsenal.tome_gain(c["id"], lv)
 			var desc: String
 			if float(row2["pct"]) != 0.0:
-				desc = "+%s%% %s" % [_num(float(row2["pct"]) * mult * 100.0), stat_name]
+				desc = "+%s%% %s" % [_num(g[1] * mult * 100.0), stat_name]
 			else:
-				desc = "+%s %s" % [_num(float(row2["flat"]) * mult), stat_name]
-			c.merge({"name": row2["name"], "tag": "New tome" if lv == 1 else "Lv %d" % lv, "desc": desc, "icon": row2["icon"]})
+				desc = "+%s %s" % [_num(g[0] * mult), stat_name]
+			var hint: String = ""
+			for w2: Weapon in sim.arsenal.weapons:  # the first held weapon this tome evolves
+				if w2.row.get("tome", "") == c["id"] and not w2.evolved:
+					hint = evolve_hint(sim, w2)
+					break
+			c.merge({"name": row2["name"], "tag": "New tome" if lv == 1 else "Lv %d" % lv, "desc": desc, "icon": row2["icon"], "hint": hint})
 		"gold":
 			c.merge({"name": "Grave Tithe", "tag": "", "desc": "+%d gold" % R.FALLBACK_GOLD, "icon": ""})
 		"heal":
 			c.merge({"name": "Dark Mending", "tag": "", "desc": "Heal %d HP" % int(R.FALLBACK_HEAL), "icon": ""})
+
+
+## The evolution progress line of weapon w for its cards ("" once evolved or with no evolution). Names
+## the paired tome and the levels, never the evolved form (GDD §6: recipes are discovered, never hinted
+## by name; the progress is shown because there are now two thresholds and three routes).
+static func evolve_hint(sim: Sim, w: Weapon) -> String:
+	var tome_id: String = w.row.get("tome", "")
+	if w.evolved or Arsenal.evolution_row(w.id).is_empty() or tome_id == "":
+		return ""
+	var tname: String = Arsenal.tome_row(tome_id)["name"]
+	var tl: int = sim.arsenal.tome_level(tome_id)
+	if w.level < R.EVO_READY_WEAPON or tl < R.EVO_READY_TOME:
+		return "Evolution: Lv %d/%d + %s %d/%d, then an altar or a coffin" % [w.level, R.EVO_READY_WEAPON, tname, tl, R.EVO_READY_TOME]
+	return "Ready: an altar or a coffin evolves it. Evolve card at Lv %d/%d + %s %d/%d" % [w.level, R.EVO_MASTERED_WEAPON, tname, tl, R.EVO_MASTERED_TOME]
 
 
 ## A number for card text: whole numbers without decimals, others with up to two.

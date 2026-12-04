@@ -59,6 +59,11 @@
 ##      none); a new enemy's HP and contact damage carry the HP and damage steps, an enemy alive
 ##      before keeps its stats; the spawn rate share and the XP and gold steps apply, and gold keeps
 ##      its fraction (20 coins at +15% pay 23).
+##  24. Level caps (GDD §15.0 "Levels to 50 and 99"): a weapon's Lv 9 takes the first step of its
+##      "beyond" cycle; it reaches Lv 50 with every count and interval held to its limit, and Lv 51 is
+##      refused; a step on a stat at its limit gives the damage step instead. A tome reaches Lv 99 with
+##      the smaller step past Lv 5 and Lv 100 is refused; Attack Speed, Ghost Count and Pickup Radius stop
+##      at their StatData.CAP; the Tome of the Shade stops at Lv 5; a capped tome is never offered.
 ##  23. Coin Jars (CoinJars.touches / smash): feet passing within the break radius on the ground
 ##      break a jar, also along a fast tick's path that jumps over it; feet beyond the radius, or a
 ##      hop high above it, do not; a broken jar spills its gold as gold pickups and stays broken.
@@ -100,6 +105,7 @@ static func run() -> int:
 	_stages()
 	_curse_skull()
 	_coin_jars()
+	_level_caps()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -907,3 +913,58 @@ static func _coin_jars() -> void:
 		if sim.pickups.alive[i] == 1 and sim.pickups.kind[i] == Pickups.GOLD:
 			spilled += sim.pickups.value[i]
 	_check(sim.pickups.count - lying == 3 and is_equal_approx(spilled, 3.0) and jars.alive[0] == 0 and jars.broken == 1, "a broken jar spills its gold as pickups")
+
+
+static func _level_caps() -> void:
+	var R := preload("res://scripts/data/run_data.gd")
+	var S := preload("res://scripts/data/stat_data.gd")
+	var sim := Sim.new(5)
+	var bolt: Weapon = sim.arsenal.weapon("shadow_bolt")
+	while bolt.level < R.WEAPON_TABLE_LEVEL:
+		bolt.level_up(1.0)
+	var d8: float = float(bolt.stats["damage"])
+	bolt.level_up(1.0)
+	var step: float = float((bolt.row["beyond"] as Array)[0]["damage"])
+	_check(bolt.level == 9 and is_equal_approx(float(bolt.stats["damage"]), d8 + step), "weapon Lv 9 takes the first beyond step (+%s damage)" % step)
+	while bolt.level_up(3.0):  # legendary every time: the limits must still hold
+		pass
+	var lim: Dictionary = bolt.row["beyond_limit"]
+	_check(bolt.level == R.WEAPON_MAX_LEVEL and not bolt.level_up(1.0) and bolt.level == R.WEAPON_MAX_LEVEL,
+			"a weapon reaches Lv %d and Lv %d is refused" % [R.WEAPON_MAX_LEVEL, R.WEAPON_MAX_LEVEL + 1])
+	_check(int(bolt.stats["count"]) <= int(lim["count"]) and float(bolt.stats["interval"]) >= float(lim["interval"]) - 1e-6,
+			"Lv 50 counts and intervals stay inside the limits (count %d, interval %.2f s)" % [int(bolt.stats["count"]), float(bolt.stats["interval"])])
+	var war: Weapon = sim.arsenal.add_weapon("skeleton_warrior")
+	while war.level < R.WEAPON_TABLE_LEVEL:
+		war.level_up(1.0)
+	war.stats["ghosts"] = int(war.row["beyond_limit"]["ghosts"])
+	var ghost_lv: int = R.WEAPON_TABLE_LEVEL + 1 + (war.row["beyond"] as Array).find({"ghosts": 1})
+	while war.level < ghost_lv - 1:
+		war.level_up(1.0)
+	var g0: Dictionary = war.gains_for(ghost_lv)
+	_check(g0 == (war.row["beyond"] as Array)[0], "a beyond step on a stat at its limit gives the damage step instead")
+	var dmg_tome: String = "damage"
+	for i in R.TOME_MAX_LEVEL:
+		sim.arsenal.add_tome(dmg_tome, 1.0, sim.stats)
+	var tr: Dictionary = Arsenal.tome_row(dmg_tome)
+	var want: float = 1.0 + float(tr["pct"]) * R.TOME_TABLE_LEVEL + float(tr["pct"]) * float(tr["beyond"]) * float(R.TOME_MAX_LEVEL - R.TOME_TABLE_LEVEL)
+	_check(sim.arsenal.tome_level(dmg_tome) == R.TOME_MAX_LEVEL and not sim.arsenal.add_tome(dmg_tome, 1.0, sim.stats)
+			and is_equal_approx(sim.stats.value(S.Stat.DAMAGE), want), "a tome reaches Lv %d (Damage x%.3f) and Lv %d is refused" % [R.TOME_MAX_LEVEL, sim.stats.value(S.Stat.DAMAGE), R.TOME_MAX_LEVEL + 1])
+	for id: String in ["attack_speed", "ghost_count", "pickup_radius"]:
+		for i in R.TOME_MAX_LEVEL:
+			sim.arsenal.add_tome(id, 3.0, sim.stats)
+	var caps_ok: bool = true
+	for st: int in [S.Stat.ATTACK_SPEED, S.Stat.GHOST_COUNT, S.Stat.PICKUP_RADIUS]:
+		caps_ok = caps_ok and is_equal_approx(sim.stats.value(st), S.CAP[st])
+	_check(caps_ok, "Attack Speed, Ghost Count and Pickup Radius stop at their caps (%.2f, %.2f, %.2f)" % [sim.stats.value(S.Stat.ATTACK_SPEED), sim.stats.value(S.Stat.GHOST_COUNT), sim.stats.value(S.Stat.PICKUP_RADIUS)])
+	var sim2 := Sim.new(6)
+	for i in 10:
+		sim2.arsenal.add_tome("move_speed", 1.0, sim2.stats)
+	_check(sim2.arsenal.tome_level("move_speed") == 5, "the Tome of the Shade stops at Lv 5")
+	var offered_capped: bool = false
+	sim.level_ups.pending = 200
+	for i in 200:
+		sim.level_ups.next(sim)
+		for c: Dictionary in sim.level_ups.cards:
+			offered_capped = offered_capped or (c["type"] == "tome_up" and c["id"] in ["attack_speed", "ghost_count", "pickup_radius", "damage"])
+		sim.level_ups.cards.clear()
+	_check(not offered_capped, "a tome at its top level or its stat's cap is never offered")

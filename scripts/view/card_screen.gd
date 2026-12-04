@@ -1,6 +1,6 @@
 ## CardScreen: the level-up card screen (GDD §5). While the Sim shows an offer it
 ## dims the view and shows the cards (icon, name, "New" or the next level, rarity in
-## its colour, the gain); the player picks with the mouse or keys 1-3 and the
+## its colour, the gain, and a small gold line with the evolution progress when the card has one); the player picks with the mouse or keys 1-3 and the
 ## screen emits `picked`. Main hands the pick to Sim.pick(). It only reads the Sim.
 class_name CardScreen
 extends Control
@@ -119,6 +119,10 @@ func _card(c: Dictionary, i: int) -> Button:
 	var desc := _text(c["desc"], U.SIZE_BODY, Color(0.9, 0.9, 0.9))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(desc)
+	if String(c.get("hint", "")) != "":  # the evolution progress of the weapon (or of the weapon this tome evolves)
+		var hint := _text(c["hint"], U.SIZE_SMALL, U.GOLD.darkened(0.1))
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(hint)
 	return b
 
 

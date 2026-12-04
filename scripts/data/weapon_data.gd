@@ -17,9 +17,17 @@
 ##   tome       String      id of the paired tome (TomeData) for its evolution (M2);
 ##   evolution  String      id of its evolution (M2; nothing reads it yet);
 ##   base       Dictionary  the level 1 numbers (keys below);
-##   levels     Array       WEAPON_MAX_LEVEL - 1 Dictionaries: the gains for reaching level 2, 3, ...
+##   levels     Array       WEAPON_TABLE_LEVEL - 1 Dictionaries: the gains for reaching level 2, 3, ... 8.
 ##                          A float gain is multiplied by the card's rarity (RunData.RARITY_MULT);
-##                          an int gain (ghosts, count) is not (GDD §15.0, M1 foundation).
+##                          an int gain (ghosts, count) is not (GDD §15.0, M1 foundation);
+##   beyond     Array       the gains past WEAPON_TABLE_LEVEL, as a cycle: level L (9..WEAPON_MAX_LEVEL)
+##                          takes beyond[(L - 9) % size] (rarity as above). Its first entry is always a
+##                          damage step: a step whose stat already sits at its limit gives the first
+##                          entry instead (Weapon.gains_for()), so no card is ever empty;
+##   beyond_limit Dictionary key -> the furthest a beyond step takes that stat (a ceiling for a rising
+##                          stat, a floor for a falling one such as interval); levels 2-8 and the
+##                          evolution are never held to it. Counts stay small: the screen and the
+##                          frame time (owner: few warriors, few archers).
 ##
 ## Number keys a row may use (each weapon reads only its own):
 ##   damage      HP per hit (× the Damage stat);
@@ -110,6 +118,9 @@ const ROWS: Array[Dictionary] = [
 			{"damage": 8.0},  # Lv 7  # TUNING (not in GDD)
 			{"count": 1, "damage": 8.0},  # Lv 8  # TUNING (not in GDD)
 		],
+		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): Lv 8 / 20 / 35 / 50 on one target: 353 / 634 / 950 / 1250 DPS (×3.5).
+		"beyond": [{"damage": 2.0}, {"damage": 2.0}, {"interval": -0.02}, {"damage": 2.0}, {"damage": 2.0}, {"count": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"interval": 0.5, "count": 5},  # TUNING (not in GDD)
 	},
 	{
 		"id": "skeleton_warrior",
@@ -140,6 +151,9 @@ const ROWS: Array[Dictionary] = [
 			{"arc": 0.2},  # Lv 7  # TUNING (not in GDD), changed Dec 1, 2026 (rework): was damage +6
 			{"ghosts": 1, "damage": 8.0},  # Lv 8  # TUNING (not in GDD), changed Dec 1, 2026 (rework): was ghosts +2, damage +6
 		],
+		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): per enemy in the arc: 320 / 583 / 887 / 1217 DPS (×3.8); the squad stops at 5 (owner: few warriors).
+		"beyond": [{"damage": 3.0}, {"damage": 3.0}, {"range": 0.1}, {"damage": 3.0}, {"interval": -0.02}, {"damage": 3.0}, {"ghosts": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"range": 3.6, "interval": 0.6, "ghosts": 5},  # TUNING (not in GDD)
 	},
 	{
 		"id": "bone_spear",
@@ -161,6 +175,9 @@ const ROWS: Array[Dictionary] = [
 			{"count": 1},  # Lv 7  # TUNING (not in GDD)
 			{"damage": 10.0, "pierce": 2},  # Lv 8  # TUNING (not in GDD)
 		],
+		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): on one target, standing: 150 / 272 / 391 / 537 DPS (×3.6).
+		"beyond": [{"damage": 2.0}, {"damage": 2.0}, {"pierce": 1}, {"damage": 2.0}, {"interval": -0.03}, {"damage": 2.0}, {"count": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"pierce": 12, "interval": 0.8, "count": 4},  # TUNING (not in GDD)
 	},
 	{
 		"id": "shadow_blast",
@@ -182,6 +199,9 @@ const ROWS: Array[Dictionary] = [
 			{"radius": 0.8},  # Lv 7  # TUNING (not in GDD)
 			{"damage": 14.0, "interval": -0.3},  # Lv 8  # TUNING (not in GDD)
 		],
+		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): per enemy in the blast: 33 / 54 / 84 / 119 DPS (×3.7), radius 6.1 -> 7.3 m.
+		"beyond": [{"damage": 4.5}, {"damage": 4.5}, {"radius": 0.15}, {"damage": 4.5}, {"interval": -0.05}],  # TUNING (not in GDD)
+		"beyond_limit": {"radius": 8.0, "interval": 1.5},  # TUNING (not in GDD)
 	},
 	{
 		"id": "skeleton_archer",
@@ -213,6 +233,9 @@ const ROWS: Array[Dictionary] = [
 			{"damage": 7.0},  # Lv 7  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was damage +6
 			{"ghosts": 1},  # Lv 8  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +1, interval -0.2
 		],
+		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): on one target: 153 / 277 / 413 / 562 DPS (×3.7); 4 archers at most.
+		"beyond": [{"damage": 2.2}, {"damage": 2.2}, {"interval": -0.02}, {"damage": 2.2}, {"pierce": 1}, {"damage": 2.2}, {"ghosts": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"interval": 0.8, "pierce": 3, "ghosts": 4},  # TUNING (not in GDD)
 	},
 	{
 		"id": "bone_hounds",
@@ -247,6 +270,9 @@ const ROWS: Array[Dictionary] = [
 			{"damage": 6.0},  # Lv 7  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was damage +3
 			{"ghosts": 1},  # Lv 8  # TUNING (not in GDD), changed Dec 2, 2026 (rework): was ghosts +2, pack_cap +2
 		],
+		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): one enemy per bite: 200 / 352 / 537 / 743 DPS (×3.7); 6 hounds at most.
+		"beyond": [{"damage": 1.8}, {"damage": 1.8}, {"bite_radius": 0.05}, {"damage": 1.8}, {"interval": -0.02}, {"damage": 1.8}, {"ghosts": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"bite_radius": 2.0, "interval": 0.65, "ghosts": 6},  # TUNING (not in GDD)
 	},
 	{
 		"id": "orb_shield",
@@ -275,6 +301,9 @@ const ROWS: Array[Dictionary] = [
 			{"spin": 0.8},  # Lv 7  # TUNING (not in GDD)
 			{"orbs": 1, "damage": 5.0},  # Lv 8  # TUNING (not in GDD)
 		],
+		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): per enemy in the band: 56 / 84 / 131 / 188 DPS (×3.4).
+		"beyond": [{"damage": 1.5}, {"damage": 1.5}, {"interval": -0.02}, {"damage": 1.5}, {"hit_radius": 0.03}, {"damage": 1.5}, {"orbs": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"interval": 0.35, "hit_radius": 1.2, "orbs": 6},  # TUNING (not in GDD)
 	},
 	{
 		"id": "soul_chains",
@@ -300,5 +329,8 @@ const ROWS: Array[Dictionary] = [
 			{"damage": 7.0},  # Lv 7  # TUNING (not in GDD)
 			{"chains": 2, "damage": 6.0},  # Lv 8  # TUNING (not in GDD)
 		],
+		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): with the chain full: 255 / 418 / 683 / 933 DPS (×3.7); 9 links at most.
+		"beyond": [{"damage": 2.2}, {"damage": 2.2}, {"jump": 0.1}, {"damage": 2.2}, {"interval": -0.02}, {"damage": 2.2}, {"chains": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"jump": 6.0, "interval": 0.9, "chains": 9},  # TUNING (not in GDD)
 	},
 ]

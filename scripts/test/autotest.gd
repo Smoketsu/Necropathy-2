@@ -63,7 +63,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	sim.level_ups.forced_weapons = weapons
 	sim.level_ups.forced_tomes = tomes
 	var n: int = int(round(seconds / MovementData.TICK))
-	var first_max: float = -1.0  # sim time the first weapon reached WEAPON_MAX_LEVEL, s (-1 = never)
+	var first_max: float = -1.0  # sim time the first weapon reached WEAPON_TABLE_LEVEL (Lv 8), s (-1 = never)
 	sim.god = OS.get_cmdline_user_args().has("--god")
 	var curses_wanted: int = 0  # --curses=N: Curse Skulls the autotest activates (in map order)
 	for a: String in OS.get_cmdline_user_args():
@@ -78,7 +78,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 		if sim.state == Sim.State.CARDS:
 			sim.pick(bot.choose(sim))
 			for w: Weapon in sim.arsenal.weapons:
-				if first_max < 0.0 and w.level >= R.WEAPON_MAX_LEVEL:
+				if first_max < 0.0 and w.level >= R.WEAPON_TABLE_LEVEL:
 					first_max = sim.t
 		elif sim.state == Sim.State.PLAYING:
 			sim.step(bot.think(sim))

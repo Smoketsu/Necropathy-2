@@ -160,8 +160,8 @@ autotest and the self-check never read or write it and play with everything unlo
 | Debug menu (testing; pauses the run, frees the mouse) | F1 or ` (backquote; F1 may open the browser's help on the Web) | |
 
 **Debug menu** (every build, the live Web build too; GDD §15.0 "Debug menu"): a paused overlay in
-tabs. *Weapons*: take a weapon (slot free) or +1 level, Evolve (raises it to Lv 8 and evolves it,
-recipe or not), Evolve all eligible (the normal recipe). *Tomes*: take / +1. *Relics*: take one copy.
+tabs. *Weapons*: take a weapon (slot free) or +1 level, +10 levels, Evolve (raises it to Lv 8 and evolves it,
+recipe or not), Evolve all eligible (the normal recipe). *Tomes*: take / +1, +10. *Relics*: take one copy.
 *Run*: +1 / +10 levels (one card offer each when play resumes), heal to full, god mode (no damage
 taken), +100 gold, skip the clock 1:00, start the Reckoning now, open the Boss Gate, open the portal,
 next stage, restart on a
@@ -207,7 +207,7 @@ scripts/data/                       every tunable number, no logic
   run_data.gd                       depth clock, XP curve, slots, cards and rarity, pickups
   stat_data.gd                      the twelve run stats: ids, base values, names
   weapon_data.gd                    the weapon registry: one row per spell / summon class
-  tome_data.gd                      the tomes: one row each
+  tome_data.gd                      the tomes: one row each (its step, and its share of it past Lv 5)
   evolution_data.gd                 the evolved form of each weapon: one row each (Lv 8 + paired tome Lv 5)
   enemy_data.gd                     the enemy kinds: one row each
   spawn_data.gd                     the depth's spawn timeline, HP / damage growth, the placeholder Reckoning
@@ -328,7 +328,15 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   Lv 5+, its own +1 card and its paired tome's card (new or +1) are drawn as 4 cards each
   (`PAIR_TOME_FROM_LEVEL`, `PAIR_TOME_COPIES`, `PAIR_BOOSTS_WEAPON` in `run_data.gd`; copies 1 = off),
   so a pairing in progress completes.
-- **Weapons:** 4 slots, levels 1-8; the run starts with Shadow Bolt, the others are cards.
+- **Levels to 50 and 99** (owner Dec 4, 2026; GDD §15.0 "Levels to 50 and 99"): weapons level to 50, tomes to 99.
+  Levels 1-8 of a weapon and 1-5 of a tome are as before; past them a weapon cycles through its row's short
+  `beyond` list (mostly damage, now and then an interval, reach or count step, each held to the row's
+  `beyond_limit`: e.g. 5 warriors, 4 archers, 6 hounds, 5 bolts) for roughly linear growth, about ×3.5 its Lv 8
+  damage per second at Lv 50; a tome gives a share of its step (`beyond`: 10-25%), and every stat has a ceiling
+  (`StatData.CAP`: Attack Speed ×2.5, Area and Duration ×3, Pickup Radius 20 m, Luck 4, XP Gain ×3, Ghost Count +8,
+  Strike Range ×2.5, Curse 2). The Tome of the Shade stops at Lv 5 (movement). A tome whose stat is at its cap is
+  not offered. Rarity scales these gains as before; the card shows the exact gain.
+- **Weapons:** 4 slots, levels 1-50 (8 hand-written, then the `beyond` cycle); the run starts with Shadow Bolt, the others are cards.
   **Orb Shield** (GDD §15.0 "Orb Shield and Soul Chains"): 2-5 soul orbs ride a ring 1.4 m (× Area) around
   the necromancer at chest height, turning at 3.2-4.0 rad/s; each hits every enemy it touches (one enemy at
   most every 0.5 s ÷ Attack Speed) and catches enemy bolts; paired with the Tome of Flesh, it evolves into

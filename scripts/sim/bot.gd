@@ -82,7 +82,7 @@ const COFFIN_SAFE_HP: float = 0.3  # TUNING (not in GDD), bot behaviour only
 const SCORE_NEW_WEAPON: float = 100.0  # TUNING (not in GDD), bot behaviour only
 ## A new tome that a held weapon's evolution needs.
 const SCORE_PAIRED_TOME: float = 90.0  # TUNING (not in GDD), bot behaviour only
-## A held weapon's upgrade, + SCORE_RARITY × rarity + its current level (nearest to Lv 8 first).
+## A held weapon's upgrade, + SCORE_RARITY × rarity + its current level up to Lv 8 (nearest to Lv 8 first).
 const SCORE_WEAPON_UP: float = 60.0  # TUNING (not in GDD), bot behaviour only
 ## A paired tome's upgrade, + SCORE_RARITY × rarity.
 const SCORE_PAIRED_TOME_UP: float = 58.0  # TUNING (not in GDD), bot behaviour only
@@ -150,7 +150,7 @@ func choose(sim: Sim) -> int:
 			"weapon_new":
 				score = SCORE_NEW_WEAPON if allowed_weapons.is_empty() or allowed_weapons.has(id) else SCORE_REFUSED - 1.0
 			"weapon_up":
-				score = SCORE_WEAPON_UP + SCORE_RARITY * rarity + float(ars.weapon(id).level)
+				score = SCORE_WEAPON_UP + SCORE_RARITY * rarity + float(mini(ars.weapon(id).level, RUN.WEAPON_TABLE_LEVEL))  # held to Lv 8: past it a level never outranks a new weapon or tome
 			"tome_new":
 				if not allowed_tomes.is_empty():
 					score = SCORE_PAIRED_TOME if allowed_tomes.has(id) else SCORE_REFUSED
