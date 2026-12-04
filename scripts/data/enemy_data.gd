@@ -116,30 +116,24 @@ const KINDS: Array[Dictionary] = [
 		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD)
 	},
 	{
-		"id": "vael", "name": "Marshal Vael (placeholder)",  # stage 2's boss: a TEMPORARY copy of Sir Alaric's row and kit until Marshal Vael is built
-		# HP is fixed (no run-time growth: the same boss whenever the gate opens, GDD §8), × the depth's HP multiplier.
-		# Contact damage 0: his melee is his own (AlaricKit), so it counts toward the boss tally.
-		"hp": 22000.0, "speed": 5.0, "contact_dps": 0.0, "xp": 150.0, "gold_chance": 1.0, "gold": 100,  # TUNING (not in GDD)
-		"radius": 1.6, "centre": 2.0, "sprite": "res://assets/sprites/alaric.png",  # TUNING (not in GDD), N1's sprite
-		"behaviour": "res://scripts/sim/enemies/alaric_kit.gd",
+		"id": "vael", "name": "Marshal Vael, the Crimson Bulwark",  # GDD §7 stage 2's boss (N1's name)
+		# HP is the base before the stage's hp_mult (×2.5 on the Crimson March: 55,000; Sir Alaric's base), fixed (no run-time growth, GDD §8).
+		# Contact damage 0: his melee is his own (VaelKit), so it counts toward the boss tally. His kit's numbers: BossData.VAEL_*.
+		"hp": 22000.0, "speed": 4.5, "contact_dps": 0.0, "xp": 200.0, "gold_chance": 1.0, "gold": 150,  # TUNING (not in GDD)
+		"radius": 1.6, "centre": 2.0, "sprite": "res://assets/sprites/vael.png",  # TUNING (not in GDD), N1's sprite (120 px: 4.3 m tall)
+		"behaviour": "res://scripts/sim/enemies/vael_kit.gd",
 		"boss": true,
-		# Divine Charge: a gold lane, then a dash; the necromancer steps out of it sideways.
-		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD)
-		# Hammerfall: the slam's shockwave runs out along the ground; jump it.
-		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD)
 	},
 	{
-		"id": "seraphine", "name": "Grand Inquisitor Seraphine (placeholder)",  # stage 3's boss: a TEMPORARY copy of Sir Alaric's row and kit until Seraphine is built
-		# HP is fixed (no run-time growth: the same boss whenever the gate opens, GDD §8), × the depth's HP multiplier.
-		# Contact damage 0: his melee is his own (AlaricKit), so it counts toward the boss tally.
-		"hp": 22000.0, "speed": 5.0, "contact_dps": 0.0, "xp": 150.0, "gold_chance": 1.0, "gold": 100,  # TUNING (not in GDD)
-		"radius": 1.6, "centre": 2.0, "sprite": "res://assets/sprites/alaric.png",  # TUNING (not in GDD), N1's sprite
-		"behaviour": "res://scripts/sim/enemies/alaric_kit.gd",
+		"id": "seraphine", "name": "Grand Inquisitor Seraphine",  # GDD §7 stage 3's boss, the run's last (N1's name)
+		# HP is the base before the stage's hp_mult (×6 in the Sanctum: 180,000, the longest fight), fixed (no run-time growth, GDD §8).
+		# Contact damage 0: her melee is her own (SeraphineKit). Her kit's numbers: BossData.SERAPHINE_*.
+		"hp": 30000.0, "speed": 3.5, "contact_dps": 0.0, "xp": 300.0, "gold_chance": 1.0, "gold": 200,  # TUNING (not in GDD)
+		"radius": 1.4, "centre": 2.2, "sprite": "res://assets/sprites/seraphine.png",  # TUNING (not in GDD), N1's sprite (130 px: 4.7 m tall)
+		"behaviour": "res://scripts/sim/enemies/seraphine_kit.gd",
 		"boss": true,
-		# Divine Charge: a gold lane, then a dash; the necromancer steps out of it sideways.
-		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD)
-		# Hammerfall: the slam's shockwave runs out along the ground; jump it.
-		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD)
+		# Her blink's arrival nova: a shockwave ring out along the ground (jump it). Range -1: she never slams on her own (CovenantKit).
+		"slam": {"range": -1.0, "windup": 0.0, "speed": 13.0, "max_radius": 22.0, "width": 1.0, "damage": 20.0, "jump_clear": 0.5, "cooldown": 0.0},  # TUNING (not in GDD)
 	},
 	{
 		"id": "executioner", "name": "Inquisitor of the End",  # GDD §8 the Reckoning's enemy (N1's name); never on the timeline

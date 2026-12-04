@@ -220,15 +220,15 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 
 ## The boss, elite / miniboss, hostile shot and Reckoning summary lines.
 static func _enemy_lines(sim: Sim) -> void:
-	var boss: AlaricKit = sim.stage_boss()  # the current stage's (each stage's times: the stage lines)
+	var boss: BossKit = sim.stage_boss()  # the current stage's (each stage's times: the stage lines)
 	if boss == null or boss.spawned_at < 0.0:
 		print("boss: none")
 	else:
 		var end: float = boss.killed_at if boss.killed_at >= 0.0 else sim.t
 		var i: int = boss.boss_slot(sim)
-		print("boss: spawned_at=%.1f s killed_at=%.1f s fight=%.1f s hp_left=%.0f damage_to_player=%.1f (fight total %.1f) charges=%d slams=%d calls=%d wrath_at=%.1f s" % [
+		print("boss: spawned_at=%.1f s killed_at=%.1f s fight=%.1f s hp_left=%.0f damage_to_player=%.1f (fight total %.1f) %s" % [
 			boss.spawned_at, boss.killed_at, end - boss.spawned_at, sim.swarm.hp[i] if i >= 0 else 0.0,
-			boss.dealt, sim.damage_taken - boss.taken_at_spawn, boss.charges, boss.slams, boss.calls, boss.wrath_at])
+			boss.dealt, sim.damage_taken - boss.taken_at_spawn, boss.counts()])
 	var el := PackedStringArray()
 	var es: int = 0
 	var ek: int = 0

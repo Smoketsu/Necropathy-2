@@ -28,9 +28,17 @@ func on_death(_sim: Sim, _i: int) -> void:
 	pass
 
 
+## Multiplier on damage to slot i of this kind (override; Sim.damage_enemy() applies it once): a
+## boss's window to punish (Marshal Vael planted with his standard). 1 = normal, ×.
+func damage_taken_mult(_sim: Sim, _i: int) -> float:
+	return 1.0
+
+
 ## Appends this kind's telegraphs to `out` for the view (override; view only, never
 ## gameplay). Each is a Dictionary with "type": "lane" (x, z, dx, dz, length, width,
-## k = fill 0..1), "disc" (x, z, r, k), "ring" (x, z, r, width) or "line" (from, to).
+## k = fill 0..1), "disc" (x, z, r, k), "ring" (x, z, r, width), "line" (from, to), "zone" (x, z, r,
+## k = life left), "aura" (x, z, r), "beam" (a burning lane: x, z, dx, dz, length, width), "judge"
+## (x, z, r, k, safe = safe centres, sr = their radius) or "wall" (x, z, r: all outside burns).
 func marks(_sim: Sim, _out: Array) -> void:
 	pass
 

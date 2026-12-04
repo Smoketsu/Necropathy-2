@@ -2,7 +2,9 @@
 ## must read at speed) from every EnemyBehavior's marks(): charge lanes filling up
 ## until the charge, slam windup discs, travelling shockwave rings, and aim lines from a
 ## ranged enemy to the necromancer, a Radiant Inquisitor's burning holy ground (a gold disc that
-## fades as it goes out), a Banner Bearer's aura (a dashed crimson-gold circle); also each Soul Font's circle (a soul-teal ring, filling
+## fades as it goes out), a Banner Bearer's aura (a dashed crimson-gold circle), the bosses' strikes
+## (BossKit: a burning beam in gold, a Judgment's darkening disc with its soul-teal safe discs, the Last
+## Light's closing ring of holy fire); also each Soul Font's circle (a soul-teal ring, filling
 ## as it charges). Ground marks hug the terrain (Ground.height per
 ## vertex). One ImmediateMesh rebuilt each frame. View only: it reads the Sim.
 class_name HazardMarks
@@ -77,6 +79,28 @@ func update(sim: Sim) -> void:
 				var ar: float = mk["r"]
 				_band(ac, 0.0, ar, HD.AURA_FILL)
 				_band(ac, ar - HD.AURA_WIDTH, ar, HD.AURA_COLOR, true)
+			"beam":
+				var bo := Vector2(mk["x"], mk["z"])
+				var bd := Vector2(mk["dx"], mk["dz"])
+				_lane(bo, bd, float(mk["length"]), float(mk["width"]), HD.BEAM_COLOR)
+				_lane(bo, bd, float(mk["length"]), float(mk["width"]) * HD.BEAM_CORE, HD.BEAM_CORE_COLOR)
+			"judge":
+				var jc := Vector2(mk["x"], mk["z"])
+				var jr: float = mk["r"]
+				var jk: float = clampf(mk["k"], 0.0, 1.0)
+				var jf: Color = HD.WARN_FILL
+				jf.a *= 0.25 + 0.5 * jk  # the judged ground darkens as it nears
+				_band(jc, 0.0, jr, jf)
+				_band(jc, jr - HD.SAFE_RING_WIDTH, jr, HD.WARN_FILL)
+				var sr: float = mk["sr"]
+				for sc: Vector2 in mk["safe"]:
+					_band(sc, 0.0, sr, HD.SAFE_FILL)
+					_band(sc, sr - HD.SAFE_RING_WIDTH, sr, HD.SAFE_RING)
+			"wall":
+				var wc := Vector2(mk["x"], mk["z"])
+				var wr: float = mk["r"]
+				_band(wc, wr, wr + HD.WALL_EDGE, HD.WALL_COLOR)
+				_band(wc, wr + HD.WALL_EDGE, wr + HD.WALL_DEPTH, HD.WALL_FILL)
 			"font":
 				var fc := Vector2(mk["x"], mk["z"])
 				var fr: float = mk["r"]

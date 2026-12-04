@@ -58,6 +58,12 @@ const WEAPON_COLORS: Dictionary = {
 	"relic_sled_ribs": [Color(1.0, 0.95, 0.82, 0.8), Color(1.0, 0.95, 0.82, 0.8)],  # TUNING (not in GDD), bone
 	"coin_jar": [Color(0.95, 0.6, 0.3, 0.8), Color(0.95, 0.6, 0.3, 0.8)],  # TUNING (not in GDD), fired clay: a Coin Jar's shard burst
 	"curse_skull": [Color(1.0, 0.2, 0.15, 0.9), Color(1.0, 0.2, 0.15, 0.9)],  # GDD §10 crimson = danger / penalty: a Curse Skull's pulse
+	"vael_volley": [Color(1.0, 0.45, 0.25, 0.8), Color(1.0, 0.45, 0.25, 0.8)],  # TUNING (not in GDD): Marshal Vael's arrows landing
+	"vael_phalanx": [Color(0.95, 0.75, 0.35, 0.6), Color(0.95, 0.75, 0.35, 0.6)],  # TUNING (not in GDD): his shield line forming
+	"vael_rally": [Color(1.0, 0.35, 0.2, 0.6), Color(1.0, 0.35, 0.2, 0.6)],  # GDD §10 crimson: his Holy Standard's pulse
+	"seraphine_beam": [Color(1.0, 0.9, 0.5, 0.9), Color(1.0, 0.9, 0.5, 0.9)],  # GDD §10 gold: a Lance of Dawn igniting
+	"seraphine_judgment": [Color(1.0, 0.85, 0.4, 1.0), Color(1.0, 0.85, 0.4, 1.0)],  # GDD §10 gold: a Judgment falling
+	"seraphine_blink": [Color(1.0, 0.95, 0.75, 0.9), Color(1.0, 0.95, 0.75, 0.9)],  # TUNING (not in GDD): Seraphine appearing
 }
 ## Effect colour of a source not in WEAPON_COLORS (relics, the Banner nova, ...).
 const DEFAULT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.6)  # TUNING (not in GDD)

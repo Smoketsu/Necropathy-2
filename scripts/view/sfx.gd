@@ -381,12 +381,12 @@ func _watch(sim: Sim, marks: Array, delta: float) -> void:
 	seen_gold = sim.gold_picked
 	seen_level = sim.level
 	seen_taken = sim.damage_taken
-	# Telegraphs: a new charge lane or slam disc.
+	# Telegraphs: a new charge lane, slam disc or a boss's lane, disc or Judgment.
 	var n: int = 0
 	var newest: Vector3 = Vector3.INF
 	for mk: Dictionary in marks:
 		var ty: String = mk["type"]
-		if ty == "lane" or ty == "disc":
+		if ty == "lane" or ty == "disc" or ty == "judge":
 			n += 1
 			newest = Vector3(float(mk["x"]), listener.y, float(mk["z"]))
 	if n > seen_marks:

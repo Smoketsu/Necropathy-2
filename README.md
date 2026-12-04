@@ -42,8 +42,8 @@ The game opens on a small **title screen** (Play, Arsenal, Settings, the seed of
 screen, Arsenal and unlocks"); `-- --bot`, `?bot` on the Web and the autotest go straight into a run.
 A run is **Act I of the first game, three stages played one after another** (GDD §15.0 "Act I in one run"): the
 Desecrated Graveyard, the Crimson March, the Sanctum of Judgment, each on its own generated map with its own 10:00
-clock. The Boss Gate brings the stage's boss (Sir Alaric; stages 2 and 3 use his kit as the placeholders "Marshal Vael
-(placeholder)" and "Grand Inquisitor Seraphine (placeholder)" until those bosses are built); killing him opens a
+clock. The Boss Gate brings the stage's boss (Sir Alaric, Marshal Vael, Grand Inquisitor Seraphine; GDD §7, §15.0
+"Marshal Vael and Seraphine"); killing it opens a
 **portal** at the gate (a tall soul-teal column of light, a teal HUD marker). Walking into it collects every crystal
 and coin left lying, heals 25% of max HP and takes the run to the next stage with the whole build kept; the clock
 resets, the enemies are cleared. At a stage's 0:00 the Reckoning floods the map with escalating, near-unbeatable
@@ -214,7 +214,8 @@ scripts/data/                       every tunable number, no logic
   enemy_data.gd                     the enemy kinds: one row each (their shot / charge / slam / split keys)
   spawn_data.gd                     the depth's spawn timeline, HP / damage growth, the Reckoning
   hostile_data.gd                   hostile shot pool, the necromancer's body for hostile hits, telegraph look
-  boss_data.gd                      Sir Alaric's arrival, melee, Call to Arms and Wrath
+  boss_data.gd                      the three bosses' own numbers (Alaric's Call to Arms and Wrath; Vael's Arrow Storm, Phalanx,
+                                    Holy Standard, Last Stand, Templar Charge; Seraphine's beams, Judgment, blink, phases, ring)
   host_data.gd                      GDD §4 ghost host: cap, ring shape
   combat_data.gd                    enemy pool and contact, spawn ring, shot pool, stuck check
   world_data.gd                     the hill waves, the bounding square, flat arenas, the terrain mesh's resolution
@@ -243,10 +244,14 @@ scripts/sim/                        the simulation (headless)
   reckoning.gd                      what happens at 0:00: the escalating flood
   hostile_shots.gd                  every projectile on the enemies' side; the one body test for hostile hits
   enemies/covenant_kit.gd           the kinds' kit: aimed volleys, telegraphed charges, slam shockwaves, splitting
-  enemies/alaric_kit.gd             Sir Alaric: arrival on boss_requested, Call to Arms, melee, Wrath, clear_depth()
+  enemies/boss_kit.gd               what every stage boss shares: arrival on boss_requested, the held timeline, melee,
+                                    telegraphed strikes (lane / disc / judge / wall; static hit tests), clear_depth(), bar()
+  enemies/alaric_kit.gd             Sir Alaric: Call to Arms, Wrath (charge and slam from CovenantKit)
+  enemies/vael_kit.gd               Marshal Vael: Arrow Storm, Phalanx, Holy Standard, Last Stand, Templar Charge
+  enemies/seraphine_kit.gd          Grand Inquisitor Seraphine: Lance of Dawn, Judgment, Blink and nova, 3 phases, the Last Light
   enemies/holy_ground_kit.gd        the Radiant Inquisitor: a telegraphed throw, burning ground that hurts grounded feet
   enemies/banner_kit.gd             the Banner Bearer: every other enemy in its aura closes faster
-  boss_bot.gd                       how the bot fights a boss (circle him, step out of charge lanes)
+  boss_bot.gd                       how the bot fights the stage's boss (circle it, step out of charge lanes and strike marks)
   pickups.gd                        soul crystals and gold: lie, fly in, collect
   level_ups.gd                      card offers: draw, rarity, apply, queue
   map_object.gd                     the base of points of interest
@@ -309,7 +314,8 @@ assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Co
                                     orb.png, eclipse_orb.png (projectiles/), radiant_inquisitor.png, banner_bearer.png (enemies/),
                                     icons orb_shield, eclipse_ward, soul_chains, chains_of_the_damned (icons/, same names) and the
                                     relic icons relic_leapers_skull (N1 pack_leap), relic_step_shroud (grave_step), relic_sled_ribs
-                                    (sharpened_bones), relic_lodestone (powerup_magnet)
+                                    (sharpened_bones), relic_lodestone (powerup_magnet); the Dec 4 bosses, unchanged from N1's
+                                    `assets/sprites/bosses/`: vael.png (120 px, 4.3 m) and seraphine.png (130 px, 4.7 m)
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
 assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and three of its songs (see Sound)
 ```
@@ -318,7 +324,7 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
 
 - **Clock:** 10:00 (`DEPTH_TIME`). At 0:00 the Reckoning starts (`reckoning.gd`): Inquisitors of
   the End (fans of bolts, faster every second) and footmen, more and tougher every second, until
-  the necromancer dies. Sir Alaric's death calls `Sim.clear_depth()`, which ends the run as a clear.
+  the necromancer dies. The stage boss's death calls `Sim.clear_depth()`, which opens the stage's portal.
 - **XP:** each kill drops a soul crystal (and sometimes gold); inside the Pickup Radius (3 m) they
   fly to the necromancer. Level `L` → `L+1` needs `4 + 3(L-1) + 0.05(L-1)²` XP (`XP_STEP_SQUARED`, was 0.15;
   GDD §15.0 "Evolutions within reach").
@@ -399,6 +405,14 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
 - **Sir Alaric** (when `Sim.boss_requested` turns true): Divine Charge (a lane, then a dash),
   Hammerfall (a shockwave ring along the ground: jump it), Call to Arms (a guard), his melee, and
   Wrath below half HP. His bar shows at the top of the HUD.
+- **Marshal Vael** (stage 2, 22,000 × 2.5 HP): holds his ground within 12 m. Arrow Storm (five 60 m lanes sweeping across
+  the necromancer, each landing 1.4 s after it shows: move across, not away), Phalanx (a shield line forms between them),
+  Holy Standard (planted 6 s: nearby enemies close 70% faster, he takes ×1.5 damage), Last Stand below half HP (crossed
+  storms, Templar Charges down marked lanes).
+- **Grand Inquisitor Seraphine** (stage 3, 30,000 × 6 HP, three phases at 66% / 33%): Lance of Dawn (1 / 2 / 3 beams that
+  show 1.4 s, then burn 3 s turning round her: hop them), Judgment (20 m round the necromancer burns but for three safe
+  discs), Blink (her destination shows, then a nova ring: jump it; Radiant Inquisitors from phase 2), and the Last Light
+  (a ring of holy fire closing to 16 m). Numbers in `boss_data.gd`; every hit through `Sim.damage_player()`.
 
 ## The autotest
 
@@ -411,7 +425,9 @@ early if the necromancer dies or the last stage's portal is taken. It plays stag
 `--stages=N` (N stages from the start one; the default length becomes N × 14:00; the bot walks into each portal);
 `--stage=N` starts on stage N with a mid-run build (22 levels and 120 gold per earlier stage, the bot picking the
 cards). `--boss-at=T` opens each stage's Boss Gate T s into the stage (the bot then fights the boss: it circles
-him and steps out of his charge lanes). One `stage:` line per stage reached: `stage: <id> entered=… boss_at=…
+it, steps out of charge lanes and out of any strike mark it stands in, toward the nearest uncovered point or a
+Judgment's safe disc). `--stage=2 --boss-at=30 --seconds=240` and `--stage=3 --boss-at=30 --seconds=300` exercise
+Marshal Vael's and Seraphine's fights. One `stage:` line per stage reached: `stage: <id> entered=… boss_at=…
 killed_at=… portal_open=… portal_at=… kills=… reckoning=…` (times in s of that stage, -1 = never).
 
 `--weapons=a,b` / `--tomes=a,b`: those are always on an offer while a slot is free, no other new
@@ -454,7 +470,10 @@ objects: fonts=claimed/placed coffins=opened/placed next_coffin=… mounds=taken
 curses: stacks=… skulls=… enemy_hp_x=… damage_x=… spawn_add=… reward_x=…
 jars: placed=… broken=… rich=… gold_on_map=… gold_from_jars=…   gold_from_jars = coins spilled (before the curse's step)
 relics: total=… banner_novas=… banner_dmg=… healed=… skull_volleys=… skull_dmg=… step_bursts=… step_dmg=… sled_cuts=… sled_dmg=… held: <id> x…, …
-boss: none | spawned_at=… killed_at=… fight=… hp_left=… damage_to_player=… (fight total …) charges=… slams=… calls=… wrath_at=…
+boss: none | spawned_at=… killed_at=… fight=… hp_left=… damage_to_player=… (fight total …) <the stage boss's counts>
+      Sir Alaric: charges=… slams=… calls=… wrath_at=…
+      Marshal Vael: storms=… phalanxes=… rallies=… hurried_enemy_s=… cavalry=… last_stand_at=… strike_dmg: vael_volley=…
+      Seraphine: phase=… phase2_at=… phase3_at=… lances=… beams=… judgments=… blinks=… ring_r=… strike_dmg: seraphine_beam=… seraphine_judgment=… seraphine_ring=…
 elites: spawned=… killed=… killed/spawned: <elite or miniboss kind> k/s, …
 hostile_shots: fired=… hits=… damage=… dropped=… | attacks: <kind> v<volleys> c<charges> s<slams> dmg=<charge + slam + melee damage>, …
 holy_ground: zones=… dmg=… burning_end=…            Radiant Inquisitors' zones and their damage to the necromancer
@@ -479,8 +498,10 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 
 ## Known limitations (M1)
 
-- Of the GDD §8 points of interest only the Soul Font, coffin, grave mound, Curse Skull and Boss Gate exist;
-  Marshal Vael and Seraphine are placeholders (Sir Alaric's row and kit, renamed) on stages 2 and 3. Relics are granted at once (no relic pickup).
+- Of the GDD §8 points of interest only the Soul Font, coffin, grave mound, Curse Skull and Boss Gate exist.
+  Relics are granted at once (no relic pickup). Marshal Vael and Seraphine are billboards with one pose each (N1's walk,
+  windup and cast poses are not used yet); their numbers are a first pass (a `--stages=3 --god` bot run on seed 1 kills
+  Sir Alaric in 72 s, Vael in 80 s, Seraphine in 91 s).
 - With four weapons a full build (4 weapons to Lv 8 and 4 paired tomes to Lv 5) is about 52
   level-ups, more than a 10:00 run gives (the bot reaches level 17-20 by 4-6 min); an evolution needs
   one weapon focused. Until the tome slots are full, up to 8 unwanted new tomes sit in the card pool
@@ -552,7 +573,10 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - The generator places 16-18 of the stage row's 19 features on most seeds (the long ones crowd the
   disc); it skips what does not fit. A half-pipe's speed comes from its descent: the motor has no pumping.
 - `--shot=FILE.png [--shot-cam=x,y,z,tx,ty,tz] [--shot-nofog] [--shot-ride=x,z,heading,speed] [--shot-after=S]`
-  saves one rendered frame and quits (documentation screenshots, `scripts/view/shot_tool.gd`).
+  saves one rendered frame and quits (documentation screenshots, `scripts/view/shot_tool.gd`). `--shot-every=S` saves a
+  frame every S s while the stage boss lives (named by stage time and the newest strike), `--shot-boss-hp=F` drops the
+  arriving boss to F of its HP (a later phase), `--shot-god` keeps the necromancer alive; the `docs/models/boss_*.png`
+  frames came from `-- --stage=2 --boss-at=1 --shot-god --shot-boss-hp=0.45 --shot=v.png --shot-every=0.3 --shot-after=30`.
 - Menus are the title screen, the Arsenal, Settings, the results panel and the debug overlay; no pause menu (Settings in
   a run is reached through the debug menu). The save holds the unlock state and the settings. Sounds are not panned
   (only quieter with distance); a sound's choice of sample is a first pick made without listening (every value is a
