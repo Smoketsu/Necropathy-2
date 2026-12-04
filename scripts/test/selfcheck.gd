@@ -46,6 +46,9 @@
 ##      none); a new enemy's HP and contact damage carry the HP and damage steps, an enemy alive
 ##      before keeps its stats; the spawn rate share and the XP and gold steps apply, and gold keeps
 ##      its fraction (20 coins at +15% pay 23).
+##  23. Coin Jars (CoinJars.touches / smash): feet passing within the break radius on the ground
+##      break a jar, also along a fast tick's path that jumps over it; feet beyond the radius, or a
+##      hop high above it, do not; a broken jar spills its gold as gold pickups and stays broken.
 class_name SelfCheck
 extends RefCounted
 
@@ -80,6 +83,7 @@ static func run() -> int:
 	_save_round_trip()
 	_settings_round_trip()
 	_curse_skull()
+	_coin_jars()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -621,3 +625,22 @@ static func _curse_skull() -> void:
 	for i in 20:
 		sim.collect(Pickups.GOLD, 1.0)
 	_check(sim.gold - g0 == int(20.0 * (1.0 + PD.CURSE_REWARD_STEP) + 0.0001), "gold pays the curse's step and keeps its fraction")
+
+
+static func _coin_jars() -> void:
+	var PD := preload("res://scripts/data/poi_data.gd")
+	var jar := Vector3(10.0, 0.0, 10.0)
+	_check(CoinJars.touches(jar + Vector3(0.5, 0.0, 0.0), jar + Vector3(0.5, 0.0, 0.0), jar), "a jar breaks under feet within its radius")
+	_check(CoinJars.touches(jar + Vector3(-2.0, 0.0, 0.2), jar + Vector3(2.0, 0.0, 0.2), jar), "a fast tick's path through a jar breaks it")
+	_check(not CoinJars.touches(jar + Vector3(PD.JAR_BREAK_RADIUS + 0.2, 0.0, 0.0), jar + Vector3(PD.JAR_BREAK_RADIUS + 0.2, 0.0, 1.0), jar), "a jar beyond the radius stands")
+	_check(not CoinJars.touches(jar + Vector3(0.0, PD.JAR_BREAK_HEIGHT + 0.5, 0.0), jar + Vector3(0.1, PD.JAR_BREAK_HEIGHT + 0.5, 0.0), jar), "a hop high over a jar misses it")
+	var sim := Sim.new(5)
+	var jars := CoinJars.new()
+	jars.add(jar, 3)
+	var lying: int = sim.pickups.count
+	jars.smash(sim, 0)
+	var spilled: float = 0.0
+	for i in sim.pickups.alive.size():
+		if sim.pickups.alive[i] == 1 and sim.pickups.kind[i] == Pickups.GOLD:
+			spilled += sim.pickups.value[i]
+	_check(sim.pickups.count - lying == 3 and is_equal_approx(spilled, 3.0) and jars.alive[0] == 0 and jars.broken == 1, "a broken jar spills its gold as pickups")

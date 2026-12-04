@@ -6,7 +6,7 @@ This repository now holds **M1** (GDD §14): one 10:00 depth with the run loop (
 results, restart), soul crystals and gold, levels and the level-up card screen with rarities, eight
 weapons (Shadow Bolt, Bone Spear, Shadow Blast, Orb Shield, Soul Chains and the Skeleton Warrior, Archer
 and Bone Hounds) with their evolutions, twelve tomes through one run-stat path, a seeded Graveyard layout
-(hills, ramps and three long slide lines), Soul Fonts, coffins, grave mounds, Curse Skulls, the Boss Gate and 19 relics,
+(hills, ramps and three long slide lines), Soul Fonts, coffins, grave mounds, Curse Skulls, Coin Jars, the Boss Gate and 19 relics,
 the Covenant's enemy kinds on a spawn timeline (ranged, heavy, the Radiant Inquisitor's holy ground, the
 Banner Bearer's aura, elites, the Cathedral Guardian miniboss),
 Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as described in
@@ -240,6 +240,7 @@ scripts/sim/                        the simulation (headless)
   soul_font.gd, coffin.gd, grave_mound.gd, boss_gate.gd   the points of interest
   poi_gen.gd                        places the later points of interest from its own seeded stream (MapGen's _spot() rules)
   curse_skull.gd                    Curse Skull: E adds a curse stack (Sim.curses); the curse's factors
+  coin_jars.gd                      Coin Jars as plain arrays: broken by passing through, spill gold pickups
   relics.gd                         relics held: grant / roll, triggered effects
   ground.gd                         height(x, z) / normal(x, z): the world as a pure function (shape set by MapGen)
   necro_motor.gd                    the necromancer's momentum simulation
@@ -337,6 +338,9 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   10 **grave mounds** (run over one: +1 ghost per summon class for 45 s) and 10 **Curse Skulls** (E curses the
   run for good: each stack gives enemies spawned after it +12% HP and +8% contact damage, the spawn timeline
   +10%, and XP and gold collected +15%; stacks add; the HUD shows a lit skull ×N under the gold).
+- **Coin Jars:** ~60 clay jars in 20 small clusters (2-4 each). Run, slide, Grave-Step or land through one and it
+  breaks with a shard burst, spilling 1-3 gold (a rare rich jar: 8) as ordinary coins; a hop clean over it misses.
+  About 80-120 gold stands on a map, against ~110-150 that kills drop in a full run. Attacks do not break them.
 - **Relics:** 19, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line. Four play
   off movement (GDD §15.0 "Movement relics"): **Leaper's Skull** (every 5th chained hop fires 4 homing soul
   bolts per copy, GDD §6), **Shroud of the Step** (each Grave Step leaves a 40-damage soul burst, 3.5 m, where it
@@ -407,6 +411,7 @@ grave_step_slide: carries=… peak=… last_after_2s=…
 map: ramps=… lines=… tallest=… longest=… shape=… objects=…   shape = a ground checksum (differs per seed)
 objects: fonts=claimed/placed coffins=opened/placed next_coffin=… mounds=taken/placed gate=… boss_requested=… bot_poi=…
 curses: stacks=… skulls=… enemy_hp_x=… damage_x=… spawn_add=… reward_x=…
+jars: placed=… broken=… rich=… gold_on_map=… gold_from_jars=…   gold_from_jars = coins spilled (before the curse's step)
 relics: total=… banner_novas=… banner_dmg=… healed=… skull_volleys=… skull_dmg=… step_bursts=… step_dmg=… sled_cuts=… sled_dmg=… held: <id> x…, …
 boss: none | spawned_at=… killed_at=… fight=… hp_left=… damage_to_player=… (fight total …) charges=… slams=… calls=… wrath_at=…
 elites: spawned=… killed=… killed/spawned: <elite or miniboss kind> k/s, …

@@ -175,6 +175,12 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 		skulls += 1 if o is CurseSkull else 0
 	print("curses: stacks=%d skulls=%d enemy_hp_x=%.2f damage_x=%.2f spawn_add=%.2f reward_x=%.2f" % [sim.curses, skulls,
 			CurseSkull.hp_mult(sim.curses), CurseSkull.damage_mult(sim.curses), CurseSkull.spawn_add(sim.curses), CurseSkull.reward_mult(sim.curses)])
+	var jg: int = 0
+	var rich: int = 0
+	for g: int in sim.jars.gold:
+		jg += g
+		rich += 1 if g == PD.JAR_RICH_GOLD else 0
+	print("jars: placed=%d broken=%d rich=%d gold_on_map=%d gold_from_jars=%d" % [sim.jars.placed(), sim.jars.broken, rich, jg, sim.jars.gold_spilled])
 	var rl := PackedStringArray()
 	for i in RD.ROWS.size():
 		if sim.relics.counts[i] > 0:

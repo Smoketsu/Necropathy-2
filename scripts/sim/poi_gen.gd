@@ -3,7 +3,7 @@
 ## run seed and PoiData.PLACE_STREAM, so the older objects keep their positions and the sim's RNG
 ## stream is untouched by placement. For a valid spot it asks MapGen's own helper (`_spot()`,
 ## which owns every rule about the map's shape), lending it this stream for the call; the spacing
-## list starts from every object already placed.
+## list starts from every object already placed. Coin Jars go last, into Sim.jars.
 class_name PoiGen
 extends RefCounted
 
@@ -20,6 +20,16 @@ static func generate(sim: Sim, seed_value: int) -> void:
 		spots.append(Vector2(o.pos.x, o.pos.z))
 	for i in PD.SKULLS_PER_DEPTH:
 		sim.objects.append(CurseSkull.new(_spot(sim, own, spots)))
+	# Coin Jars last: a cluster's centre keeps the spacing from every object but not from other
+	# clusters (a copy of the list each time), its jars stand around it on the ground.
+	for c in PD.JAR_CLUSTERS:
+		var centre: Vector3 = _spot(sim, own, spots.duplicate())
+		for j in own.randi_range(PD.JARS_PER_CLUSTER.x, PD.JARS_PER_CLUSTER.y):
+			var ang: float = own.randf() * TAU
+			var r: float = sqrt(own.randf()) * PD.JAR_CLUSTER_RADIUS
+			var x: float = centre.x + cos(ang) * r
+			var z: float = centre.z + sin(ang) * r
+			sim.jars.add(Vector3(x, sim.ground.height(x, z), z), CoinJars.roll_gold(own))
 
 
 ## A ground point from MapGen's placement rules, drawn from `own` instead of the sim's RNG.

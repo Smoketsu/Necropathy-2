@@ -55,6 +55,7 @@ const SOUNDS: Dictionary = {  # TUNING (not in GDD), all rows
 	"holy_ground": {"file": "priest_ward", "takes": 1, "db": -12.0, "pitch": 1.0, "var": 0.05, "gap": 250, "voices": 2, "prio": 1},
 	"banner": {"file": "boss_impact", "takes": 1, "db": -14.0, "pitch": 1.3, "var": 0.05, "gap": 300, "voices": 1, "prio": 1},
 	"curse": {"file": "death_nova", "takes": 1, "db": -6.0, "pitch": 0.7, "var": 0.0, "gap": 300, "voices": 1, "prio": 3},
+	"jar_break": {"file": "corpse_burst", "takes": 2, "db": -9.0, "pitch": 1.7, "var": 0.1, "gap": 60, "voices": 2, "prio": 2},
 	"telegraph": {"file": "boss_telegraph", "takes": 1, "db": -10.0, "pitch": 1.0, "var": 0.05, "gap": 250, "voices": 2, "prio": 2},
 	"boss_arrive": {"file": "boss_arrive", "takes": 1, "db": -4.0, "pitch": 1.0, "var": 0.0, "gap": 1000, "voices": 1, "prio": 3},
 	"reckoning": {"file": "reckoning", "takes": 1, "db": -4.0, "pitch": 1.0, "var": 0.0, "gap": 1000, "voices": 1, "prio": 3},
@@ -91,7 +92,7 @@ const HIT_DEFAULT: String = "enemy_hit"  # TUNING (not in GDD)
 const BLAST_SOUNDS: Dictionary = {  # TUNING (not in GDD)
 	"shadow_blast": "blast", "bone_hounds": "hound_bite", "orb_shield": "orb_burst",
 	"relic_step_shroud": "shroud", "holy_ground": "holy_ground", "banner_bearer": "banner",
-	"curse_skull": "curse",
+	"curse_skull": "curse", "coin_jar": "jar_break",
 }
 ## See BLAST_SOUNDS.
 const BLAST_DEFAULT: String = "blast_misc"  # TUNING (not in GDD)

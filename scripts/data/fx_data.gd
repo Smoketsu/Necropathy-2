@@ -56,6 +56,7 @@ const WEAPON_COLORS: Dictionary = {
 	"relic_step_shroud": [Color(0.6, 0.4, 1.0, 0.8), Color(0.6, 0.4, 1.0, 0.8)],  # TUNING (not in GDD)
 	"relic_leapers_skull": [Color(0.72, 0.4, 1.0, 0.9), Color(0.72, 0.4, 1.0, 0.9)],  # TUNING (not in GDD), Shadow Bolt's violet
 	"relic_sled_ribs": [Color(1.0, 0.95, 0.82, 0.8), Color(1.0, 0.95, 0.82, 0.8)],  # TUNING (not in GDD), bone
+	"coin_jar": [Color(0.95, 0.6, 0.3, 0.8), Color(0.95, 0.6, 0.3, 0.8)],  # TUNING (not in GDD), fired clay: a Coin Jar's shard burst
 	"curse_skull": [Color(1.0, 0.2, 0.15, 0.9), Color(1.0, 0.2, 0.15, 0.9)],  # GDD §10 crimson = danger / penalty: a Curse Skull's pulse
 }
 ## Effect colour of a source not in WEAPON_COLORS (relics, the Banner nova, ...).

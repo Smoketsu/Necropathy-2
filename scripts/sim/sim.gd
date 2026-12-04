@@ -52,6 +52,8 @@ var hostile_shots: HostileShots = HostileShots.new()
 var boss_requested: bool = false
 ## Soul crystals and gold on the map.
 var pickups: Pickups = Pickups.new()
+## The clay jars of coins (PoiGen fills them; broken by running through).
+var jars: CoinJars = CoinJars.new()
 ## Level-up and other card offers.
 var level_ups: LevelUps = LevelUps.new()
 ## Points of interest on the map (MapGen fills it at the start of the run).
@@ -188,6 +190,7 @@ func step(inp: PlayerInput) -> void:
 	hostile_shots.step(self, dt)
 	arsenal.step(self, dt)
 	shots.step(self, dt)
+	jars.step(self)
 	pickups.step(self, dt)
 	_objects(inp, dt)
 	relics.step(self, dt)

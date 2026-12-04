@@ -1,6 +1,6 @@
 ## WorldSprites: draws everything in the Sim that is a billboard (GDD §11, §13): the
 ## necromancer, every enemy kind, the ghosts of every summon class, the bodies a weapon
-## shows around the necromancer (Orb Shield's orbs), every shot sprite, the enemies' bolts, soul crystals, gold and map objects. One MultiMesh per sprite (made the
+## shows around the necromancer (Orb Shield's orbs), every shot sprite, the enemies' bolts, soul crystals, gold, map objects and the Coin Jars. One MultiMesh per sprite (made the
 ## first time that sprite is needed), filled from the front each frame and cut with
 ## visible_instance_count, so a new kind, class, shot or object needs no change
 ## here: it only names its sprite in its data. The ghost ring is drawn around a
@@ -10,6 +10,7 @@
 class_name WorldSprites
 extends Node3D
 
+const PD := preload("res://scripts/data/poi_data.gd")
 const V := preload("res://scripts/data/view_data.gd")
 const H := preload("res://scripts/data/host_data.gd")
 const C := preload("res://scripts/data/combat_data.gd")
@@ -168,6 +169,12 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 	for o: MapObject in sim.objects:
 		if o.alive and o.sprite != "" and (models == null or not models.put_object(o)):
 			_put("o:" + o.sprite, o.sprite, sprite_shader, V.OBJECT_CAP, 1.0, o.pos, 1.0)
+
+	# Coin Jars (a prop each, or a billboard without models).
+	var jars: CoinJars = sim.jars
+	for j in jars.placed():
+		if jars.alive[j] == 1 and (models == null or not models.put_jar(j, jars.pos[j])):
+			_put("j:", PD.JAR_SPRITE, sprite_shader, PD.JAR_CAP, 1.0, jars.pos[j], 1.0)
 
 	for key: String in layers:
 		(layers[key] as MultiMesh).visible_instance_count = int(used.get(key, 0))

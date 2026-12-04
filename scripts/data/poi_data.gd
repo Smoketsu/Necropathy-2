@@ -37,3 +37,33 @@ const CURSE_PULSE_RADIUS: float = 6.0  # TUNING (not in GDD)
 const AUTOTEST_CURSE_FIRST: float = 60.0  # TUNING (not in GDD), autotest only
 ## Autotest `--curses=N`: seconds between two activations.
 const AUTOTEST_CURSE_GAP: float = 45.0  # TUNING (not in GDD), autotest only
+
+# --- Coin Jars (owner: "jars with coins in them") -------------------------------------------
+
+## Clusters of jars generated on a depth, count.
+const JAR_CLUSTERS: int = 20  # TUNING (not in GDD)
+## Jars in one cluster, count (min, max; inclusive).
+const JARS_PER_CLUSTER: Vector2i = Vector2i(2, 4)  # TUNING (not in GDD)
+## Jars stand within this distance of their cluster's centre, m.
+const JAR_CLUSTER_RADIUS: float = 2.5  # TUNING (not in GDD)
+## A jar breaks when the necromancer's feet come within this ground-plane distance of it, m
+## (his body radius plus the jar's).
+const JAR_BREAK_RADIUS: float = 0.9  # TUNING (not in GDD)
+## ... and his feet are no higher than this above the jar's base (a hop clean over it misses), m.
+const JAR_BREAK_HEIGHT: float = 0.7  # TUNING (not in GDD)
+## Chance that a plain jar holds 1, 2 or 3 gold, shares summing to 1.
+const JAR_GOLD_WEIGHTS: Array[float] = [0.7, 0.2, 0.1]  # TUNING (not in GDD), mean 1.4 gold
+## Chance that a jar is a rich one instead, 0..1.
+const JAR_RICH_CHANCE: float = 0.02  # TUNING (not in GDD)
+## Gold in a rich jar.
+const JAR_RICH_GOLD: int = 8  # TUNING (not in GDD)
+## Each spilled coin lands up to this far from the jar, m (seeded by the sim's RNG).
+const JAR_SCATTER: float = 0.9  # TUNING (not in GDD)
+## Radius of a jar's shard burst, m (view only, FxEvents BLAST).
+const JAR_BURST_RADIUS: float = 1.4  # TUNING (not in GDD)
+## Billboard of a jar (drawn when the view has no prop models).
+const JAR_SPRITE: String = "res://assets/sprites/objects/coin_jar.png"  # TUNING (not in GDD)
+## Prop model of a jar (a few dozen triangles, one MultiMesh for all of them).
+const JAR_MODEL: String = "res://assets/models/props/coin_jar.glb"  # TUNING (not in GDD)
+## Most jars on a depth (the view's MultiMesh size), count (JAR_CLUSTERS × the most per cluster).
+const JAR_CAP: int = JAR_CLUSTERS * JARS_PER_CLUSTER.y  # TUNING (not in GDD)
