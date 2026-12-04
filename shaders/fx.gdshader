@@ -12,7 +12,7 @@
 //   w  crescent: half-angle of the arc, rad; else unused.
 // Reads no screen (no screen texture, no back buffer).
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 // Share of the life the crescent's leading edge takes to sweep across its arc (FxData.SLASH_SWEEP_SHARE).
 uniform float sweep_share = 0.55;

@@ -3,7 +3,7 @@
 ## its rim, how many of each terrain feature, size overrides, how much of the hills is kept), how much
 ## harder the stage is (one path: HP and spawn rate in Spawner, damage in Sim.damage_player(), the kind
 ## mix by reading the spawn timeline further on, its boss), and the look hooks the view reads (ground,
-## feature and sky / fog colours, the clutter set; a later atmosphere pass builds on these).
+## feature colours, the clutter set; the fog, sky and light are AtmosphereData rows keyed by the id).
 ## MapGen, Ground, Spawner, Sim, the view and the bot read the row the Sim is on. Data only, no logic.
 ##   id            String  stage id;
 ##   name          String  shown name;
@@ -22,7 +22,6 @@
 ##   shapes        Dictionary  feature kind -> keys of MapData.SHAPES to override for this stage;
 ##   ground_color  Color   ground colour of the floor (view);
 ##   feature_color Color   ground colour where a feature raises or digs the ground (view);
-##   sky_color     Color   sky and fog colour (view; the hook for the atmosphere pass);
 ##   clutter       Array   the clutter kinds, rows as ViewData.CLUTTER_KINDS ([sprite, chance per cell, scale]).
 class_name StageData
 extends RefCounted
@@ -55,7 +54,6 @@ const STAGES: Array[Dictionary] = [
 		"shapes": {},  # TUNING (not in GDD)
 		"ground_color": Color(0.42, 0.45, 0.43),  # TUNING (not in GDD), was ViewData.GROUND_COLOR
 		"feature_color": Color(0.55, 0.47, 0.36),  # TUNING (not in GDD), was ViewData.RAMP_COLOR
-		"sky_color": V.SKY_COLOR,  # TUNING (not in GDD)
 		"clutter": V.CLUTTER_KINDS,  # TUNING (not in GDD)
 	},
 	{
@@ -79,7 +77,6 @@ const STAGES: Array[Dictionary] = [
 		},
 		"ground_color": Color(0.46, 0.40, 0.34),  # TUNING (not in GDD): trampled earth
 		"feature_color": Color(0.52, 0.30, 0.26),  # TUNING (not in GDD): crimson clay earthworks
-		"sky_color": Color(0.28, 0.18, 0.20),  # TUNING (not in GDD): smoke and dusk
 		"clutter": [
 			["res://assets/sprites/clutter/grass_1.png", 0.08, 1.6],  # TUNING (not in GDD)
 			["res://assets/sprites/clutter/grass_3.png", 0.06, 1.6],  # TUNING (not in GDD)
@@ -115,7 +112,6 @@ const STAGES: Array[Dictionary] = [
 		},
 		"ground_color": Color(0.70, 0.68, 0.62),  # TUNING (not in GDD): pale stone
 		"feature_color": Color(0.80, 0.70, 0.45),  # TUNING (not in GDD): gilded stone
-		"sky_color": Color(0.30, 0.28, 0.24),  # TUNING (not in GDD): candle-lit gloom
 		"clutter": [
 			["res://assets/sprites/clutter/grass_2.png", 0.03, 1.4],  # TUNING (not in GDD)
 			["res://assets/sprites/clutter/skull.png", 0.01, 1.2],  # TUNING (not in GDD)

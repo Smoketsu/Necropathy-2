@@ -62,8 +62,6 @@ const PORTAL_RING_COLOR: Color = Color(0.35, 1.0, 0.85, 0.8)  # TUNING (not in G
 const PORTAL_PULSE: float = 0.25  # TUNING (not in GDD)
 ## One pulse, s.
 const PORTAL_PULSE_TIME: float = 1.2  # TUNING (not in GDD)
-## The stage's name shows under the clock for this long after a stage begins, s.
-const STAGE_TITLE_TIME: float = 6.0  # TUNING (not in GDD)
 ## The gate marker stays this far inside the screen edges, px.
 const GATE_MARKER_INSET: float = 60.0  # TUNING (not in GDD)
 ## The gate marker stays at least this far below the top edge, px (clear of the HP, XP and boss bars).

@@ -18,7 +18,9 @@ const VERSION: int = 1  # TUNING (not in GDD)
 ##   fullscreen          bool   desktop: restored at launch; the Web follows the browser's real state
 ##                              and never restores it (a page cannot go fullscreen without a click);
 ##   effects             bool   the combat effects (WorldFx) are drawn;
-##   models              bool   rigged 3D models and props (off = billboards for every figure).
+##   models              bool   rigged 3D models and props (off = billboards for every figure);
+##   atmosphere          bool   Atmosphere Full (true: motes, hollow mist, the shadow map) or Low
+##                              (false: the fog, sky and light only; AtmosphereData).
 const DEFAULTS: Dictionary = {  # TUNING (not in GDD)
 	"master": 1.0,
 	"music": 0.7,
@@ -29,6 +31,7 @@ const DEFAULTS: Dictionary = {  # TUNING (not in GDD)
 	"fullscreen": false,
 	"effects": true,
 	"models": true,
+	"atmosphere": true,
 }
 
 ## Range of each float setting: [min, max, slider step].
@@ -51,6 +54,7 @@ const LABELS: Dictionary = {  # TUNING (not in GDD)
 	"fullscreen": "Fullscreen",
 	"effects": "Combat effects",
 	"models": "3D models (off = billboards)",
+	"atmosphere": "Atmosphere: full (off = low: fog and sky only)",
 }
 
 ## Size of the settings panel, px (inside 1280 × 720).

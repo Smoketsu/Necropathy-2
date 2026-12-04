@@ -46,6 +46,7 @@ func _part(r: float, h: float, c: Color) -> MeshInstance3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.disable_fog = true  # the beacon is seen across the map, through the stage fog
 	mat.albedo_color = c
 	mesh.material = mat
 	var mi := MeshInstance3D.new()

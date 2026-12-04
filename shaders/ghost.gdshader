@@ -2,7 +2,7 @@
 // additive and translucent in one tint (soul-teal) so the host reads as spectral
 // and never hides the enemies behind it (GDD §11).
 shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, fog_disabled;
 
 // The sprite sheet, sampled nearest-neighbour.
 uniform sampler2D tex : source_color, filter_nearest;

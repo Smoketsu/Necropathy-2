@@ -119,5 +119,6 @@ static func _layer(parent: Node3D, kind: Array, spots: PackedVector3Array, shade
 		mm.set_instance_custom_data(i, Color(flip, 0.0, 0.0, 0.0))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # a map-wide layer would redraw every quad into the shadow map, and a camera-facing quad's shadow turns with the camera
 	parent.add_child(mi)
 	return mi

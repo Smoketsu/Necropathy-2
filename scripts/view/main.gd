@@ -4,7 +4,7 @@
 ## its own cards (`--boss-at=T`, `--weapons=` and `--tomes=` work here too, and `--gold=N` starts the view's
 ## run with N gold, for testing; `--quit-at=S` quits after S real seconds with the audio stopped first;
 ## `--stage=N` starts the view's run on stage N, `--portal` opens its portal at once, testing). Otherwise it builds the 3D view of the run: the terrain mesh from
-## Ground, the hashed clutter, the orbit camera with its speed effects (FOV,
+## Ground, the stage's atmosphere (Atmosphere: fog, sky, light, motes, hollow mist, the arrival card), the hashed clutter, the orbit camera with its speed effects (FOV,
 ## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites) and the
 ## rigged models (WorldModels),
 ## the HUD, the card screen (the mouse is released while it shows and recaptured
@@ -121,10 +121,12 @@ var hud_root: Control
 var terrain_root: Node3D = null
 ## The stage the terrain was built for (Sim.depth; another value = rebuild).
 var shown_stage: int = 0
-## The world's environment (its sky and fog colour follow the stage row).
-var world_env: Environment
+## The stage's fog, sky, light, motes, hollow mist and arrival card (AtmosphereData).
+var atmo: Atmosphere
 ## The open portal's beacon.
 var beacon: PortalBeacon
+## The terrain's material (its mist follows the Atmosphere setting).
+var terrain_mat: ShaderMaterial
 ## The screenshot helper (`--shot=`, testing; its path is "" in a normal run).
 var shot: ShotTool
 
@@ -284,6 +286,8 @@ func _apply_settings() -> void:
 	if sim == null or fx == null:
 		return
 	fx.visible = bool(st["effects"])
+	atmo.apply(sim.stage, _atmo_full(), shot.no_fog)
+	atmo.terrain_params(terrain_mat, sim.ground.rim_start)
 	var on: bool = bool(st["models"])
 	models_node.visible = on
 	prop_clutter.visible = on
@@ -380,6 +384,11 @@ func _physics_process(delta: float) -> void:
 	_check_unlocks()
 
 
+## True with the Atmosphere setting on Full (motes, mist, shadows), false on Low.
+func _atmo_full() -> bool:
+	return bool(save.settings["atmosphere"])
+
+
 ## -1 with Invert look set, else 1 (multiplies the vertical look).
 func _invert() -> float:
 	return -1.0 if bool(save.settings["invert_y"]) else 1.0
@@ -403,6 +412,7 @@ func _process(delta: float) -> void:
 	sprites.player_pos = view_pos
 	beacon.update(sim, delta)
 	_camera(m, cam_right, delta)
+	atmo.update(cam, delta)
 	if shot.path != "":
 		shot.update(self, cam, delta)
 
@@ -476,41 +486,26 @@ func _camera(m: NecroMotor, cam_right: Vector3, delta: float) -> void:
 
 
 func _build_world() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = V.SKY_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.58, 0.68)
-	env.ambient_light_energy = 0.6
-	env.fog_enabled = not shot.no_fog
-	env.fog_light_color = V.SKY_COLOR
-	env.fog_density = V.FOG_DENSITY
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(35.0), 0.0)
-	sun.light_energy = 1.1
-	add_child(sun)
+	atmo = Atmosphere.new()
+	add_child(atmo)
 	cam = Camera3D.new()
 	cam.fov = V.CAM_FOV
 	cam.far = 400.0
 	add_child(cam)
-	world_env = env
 	_build_terrain()
 
 
 ## Builds the current stage's terrain mesh and clutter under terrain_root (freeing the last stage's)
-## and gives the sky and fog the stage row's colour; at the start of a run and on every new stage.
+## and gives it the stage's atmosphere (fog, sky, light, hollow mist, the arrival card); at the
+## start of a run and on every new stage.
 func _build_terrain() -> void:
 	if terrain_root != null:
 		terrain_root.queue_free()
 	terrain_root = Node3D.new()
 	add_child(terrain_root)
 	shown_stage = sim.depth
-	var sky: Color = sim.stage["sky_color"]
-	world_env.background_color = sky
-	world_env.fog_light_color = sky
+	atmo.apply(sim.stage, _atmo_full(), shot.no_fog)
+	atmo.arrive(sim.stage["name"])
 	# Terrain: a grid mesh sampled from the same Ground function the sim uses.
 	var t0: int = Time.get_ticks_usec()  # startup cost, printed below (view only)
 	# The disc only: heights are sampled once per vertex inside the skirt, and the normals come from
@@ -535,6 +530,9 @@ func _build_terrain() -> void:
 			var fh: float = g.feature_height(x, z) + g.rim_height_at(Vector2(x, z).length())
 			hs[zi * (n + 1) + xi] = g.hill_height(x, z) + fh
 			colors[zi * (n + 1) + xi] = ground_col.lerp(feature_col, clampf(absf(fh) / 2.0, 0.0, 1.0))
+	var hol: PackedFloat32Array = Atmosphere.hollows(hs, n)  # hollow depth per vertex, 0..1 (colour alpha)
+	for i in hol.size():
+		colors[i].a = hol[i]
 	var verts := PackedVector3Array()
 	verts.resize((n + 1) * (n + 1))
 	var normals := PackedVector3Array()
@@ -564,15 +562,17 @@ func _build_terrain() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("checker_size", V.CHECKER_SIZE)
-	mat.set_shader_parameter("checker_dark", V.CHECKER_DARK)
 	mat.set_shader_parameter("fine_size", V.FINE_SIZE)
 	mat.set_shader_parameter("fine_contrast", V.FINE_CONTRAST)
 	mat.set_shader_parameter("fine_fade_near", V.FINE_FADE_NEAR)
 	mat.set_shader_parameter("fine_fade_far", V.FINE_FADE_FAR)
+	atmo.terrain_params(mat, g.rim_start)
+	terrain_mat = mat
 	var terrain := MeshInstance3D.new()
 	terrain.mesh = mesh
 	terrain.material_override = mat
 	terrain_root.add_child(terrain)
+	atmo.build_mist(terrain_root, hs, hol, n, lo, q, g.rim_start)
 	prop_clutter = Node3D.new()  # the clutter kinds that are 3D props (shown while models are on)
 	terrain_root.add_child(prop_clutter)
 	clutter_swapped = Clutter.build(terrain_root, g, load("res://shaders/billboard.gdshader"), prop_clutter, sim.stage["clutter"])

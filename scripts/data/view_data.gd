@@ -28,10 +28,6 @@ const CAM_FOV: float = 70.0  # TUNING (not in GDD)
 const GHOST_TINT: Color = Color(0.35, 1.0, 0.85, 0.5)  # GDD §11 (soul-teal), value TUNING
 ## Side of one checker square on the ground, m (lets the eye read speed).
 const CHECKER_SIZE: float = 4.0  # TUNING (not in GDD)
-## Sky and fog colour.
-const SKY_COLOR: Color = Color(0.20, 0.22, 0.30)  # TUNING (not in GDD)
-## Fog density (exponential), 1/m; hides the terrain edge and the far swarm.
-const FOG_DENSITY: float = 0.012  # TUNING (not in GDD)
 
 # --- Sense of speed (all view only; nothing here reaches the simulation) ------------
 
@@ -100,8 +96,6 @@ const FINE_CONTRAST: float = 0.16  # TUNING (not in GDD)
 const FINE_FADE_NEAR: float = 14.0  # TUNING (not in GDD)
 ## Distance from the camera past which the fine detail is gone (stops shimmer), m.
 const FINE_FADE_FAR: float = 34.0  # TUNING (not in GDD)
-## Brightness of the darker coarse checker squares, × (1 = no checker).
-const CHECKER_DARK: float = 0.86  # TUNING (not in GDD)
 
 ## Ground clutter: upright billboards placed by a pure hash of their grid cell
 ## (decoration only: no collision, no simulation state).
