@@ -10,7 +10,8 @@ to Necropathy ("N1", the 2D game). Godot **4.3**, **GDScript**, GL Compatibility
 billboard pixel sprites in a 3D world, desktop and desktop Web. M0 (the movement toy) is accepted;
 the repository holds **M1** (GDD §14, §15.0): the run on a ~500 m disc of skate-park terrain, pickups, level-up cards, eight weapons and
 their evolutions, tomes through one stat path, the seeded map with its points of interest (Soul
-Fonts, coffins, grave mounds, the Boss Gate) and 19 relics, the Covenant's kinds (the Radiant Inquisitor's holy ground, the Banner Bearer's aura) with elites, the
+Fonts, coffins, grave mounds, the Boss Gate) and 19 relics, three stages played one after another (Act I:
+the Graveyard, the Crimson March, the Sanctum; a portal after each boss; `StageData` rows), the Covenant's kinds (the Radiant Inquisitor's holy ground, the Banner Bearer's aura) with elites, the
 Cathedral Guardian miniboss, Sir Alaric, the Reckoning, the HUD and the bot, plus a title screen, the
 Arsenal and a save of achievement unlocks (`SaveGame` is the only thing that touches `user://`; the sim
 sees only the plain `Sim.blocked` set). The eight current weapons are the originals (owner: no more
@@ -61,6 +62,7 @@ godot --headless --fixed-fps 60 -- --autotest --seed=N     # the 10:00 depth + u
 #            --evolve-at=T (evolves every eligible weapon from T s; in play coffins and the miniboss do it)
 #            --boss-at=T (opens the Boss Gate at T s: Sir Alaric arrives, the bot fights him)
 #            --god (the necromancer cannot be hurt: measures a whole run's level and card pacing)
+#            --stages=N (play N stages, taking each portal; default 1) / --stage=N (start on stage N with a mid-run build)
 ```
 
 **"Done" means:** the import is clean; the self-check passes; the autotest exits 0 with

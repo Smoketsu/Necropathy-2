@@ -1,12 +1,14 @@
-## Autotest: runs one depth headless with the Bot at the 60 Hz tick (as fast as the
+## Autotest: runs stage 1 (or `--stages=N` stages, taking each portal; `--stage=N` starts on stage N
+## with a plausible mid-run build, START_LEVELS_PER_STAGE levels and START_GOLD_PER_STAGE gold per
+## stage before it) headless with the Bot at the 60 Hz tick (as fast as the
 ## machine allows, no view): the bot moves, and picks a card whenever an offer is on
-## screen. The run ends at `seconds` of play (default the full DEPTH_TIME), or when
-## the necromancer dies or the depth is cleared. Prints one summary line per system;
+## screen. The run ends at `seconds` of play (default the full DEPTH_TIME plus up to
+## RECKONING_SECONDS, per stage played), or when the necromancer dies or the last stage's portal is taken. Prints one summary line per system;
 ## the lines between "summary begin" and "summary end" must be identical for the
 ## same seed and options; the "perf" line after them is wall time and varies.
 ## Before the run, EvolutionCheck asserts the evolution rule; `--evolve-at=T` evolves
 ## every eligible weapon at T s (testing; coffins and the miniboss do it in play);
-## `--boss-at=T` opens the Boss Gate at T s; `--god` makes the necromancer unkillable (Sim.god),
+## `--boss-at=T` opens each stage's Boss Gate T s into the stage; `--god` makes the necromancer unkillable (Sim.god),
 ## to measure a whole run's level and card pacing (the bot's survival is only a crash check).
 ## Returns the exit code: 0 = completed with no NaN, no stuck unit and a passing
 ## evolution check, 1 = otherwise.
@@ -26,6 +28,10 @@ const RUN_SECONDS: float = R.DEPTH_TIME + RECKONING_SECONDS  # GDD §8
 const RECKONING_SECONDS: float = 240.0  # TUNING (not in GDD), autotest only
 ## Run times at which the `pacing:` line records the level reached, s (5:00, 7:00, 10:00 of play).
 const PACING_MARKS: Array[float] = [300.0, 420.0, 600.0]  # TUNING (not in GDD), autotest only
+## `--stage=N`: levels granted for each stage before N (the bot picks the cards), count.
+const START_LEVELS_PER_STAGE: int = 22  # TUNING (not in GDD), autotest only (a stage-1 run reaches ~21-30)
+## `--stage=N`: gold granted for each stage before N, gold.
+const START_GOLD_PER_STAGE: int = 120  # TUNING (not in GDD), autotest only
 
 
 ## `weapons` / `tomes`: the only new weapons / tomes the bot takes (also always offered while a slot is free).
@@ -33,7 +39,22 @@ const PACING_MARKS: Array[float] = [300.0, 420.0, 600.0]  # TUNING (not in GDD),
 ## `boss_at`: run time at which the autotest opens the Boss Gate (sets Sim.boss_requested), s (< 0 = never).
 static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tomes: PackedStringArray, evolve_at: float = -1.0, boss_at: float = -1.0) -> int:
 	var evo_ok: bool = EvolutionCheck.run()
-	var sim := Sim.new(seed_value)
+	var start_stage: int = 1
+	var stages: int = 1
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--stage="):
+			start_stage = clampi(int(a.get_slice("=", 1)), 1, StageData.STAGES.size())
+		elif a.begins_with("--stages="):
+			stages = clampi(int(a.get_slice("=", 1)), 1, StageData.STAGES.size())
+	var sim := Sim.new(seed_value, start_stage)
+	sim.last_stage = clampi(start_stage + stages - 1, start_stage, StageData.STAGES.size())
+	if is_equal_approx(seconds, RUN_SECONDS):
+		seconds *= float(sim.last_stage - start_stage + 1)  # the default length covers every stage played
+	if start_stage > 1:
+		var need: int = START_LEVELS_PER_STAGE * (start_stage - 1)
+		while sim.level - 1 < need:
+			sim.collect(Pickups.CRYSTAL, sim.xp_needed() - sim.xp)  # one level's XP, through the one XP path
+		sim.gold += START_GOLD_PER_STAGE * (start_stage - 1)
 	var bot := Bot.new()
 	bot.allowed_weapons = weapons
 	bot.allowed_tomes = tomes
@@ -46,7 +67,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	var level_at := PackedInt32Array()  # level reached at each PACING_MARKS time (filled as they pass)
 	var t0: int = Time.get_ticks_usec()  # perf report only, never gameplay
 	while sim.ticks < n:
-		if boss_at >= 0.0 and sim.t >= boss_at:
+		if boss_at >= 0.0 and sim.stage_t() >= boss_at:
 			sim.boss_requested = true
 		if sim.state == Sim.State.CARDS:
 			sim.pick(bot.choose(sim))
@@ -71,9 +92,12 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	for w: Weapon in sim.arsenal.weapons:  # evolved ones were eligible when they evolved, if not seen before
 		if w.evolved and not eligible_at.has(w.id):
 			eligible_at[w.id] = float(sim.arsenal.evolved_at.get(w.id, -1.0))
-	print("summary begin seed=%d seconds=%.0f ticks=%d weapons=%s tomes=%s evolve_at=%.0f boss_at=%.0f" % [seed_value, seconds, sim.ticks, ",".join(weapons), ",".join(tomes), evolve_at, boss_at])
+	print("summary begin seed=%d seconds=%.0f ticks=%d weapons=%s tomes=%s evolve_at=%.0f boss_at=%.0f stages=%d..%d" % [seed_value, seconds, sim.ticks, ",".join(weapons), ",".join(tomes), evolve_at, boss_at, start_stage, sim.last_stage])
 	var result: String = ["survived", "survived", "dead", "cleared"][sim.state]
-	print("run: result=%s time=%.1f s clock_left=%.1f s reckoning=%s" % [result, sim.t, sim.clock(), sim.reckoning.active])
+	print("run: result=%s time=%.1f s stage=%d clock_left=%.1f s reckoning=%s" % [result, sim.t, sim.depth, sim.clock(), sim.reckoning.active])
+	for e: Dictionary in sim.stage_log:  # one line per stage reached (times in s of that stage; -1 = never)
+		print("stage: %s entered=%.1f s boss_at=%.1f killed_at=%.1f portal_open=%.1f portal_at=%.1f kills=%d reckoning=%.1f s" % [e["stage"], e["entered"],
+				e["boss_at"], e["killed_at"], e["portal_open"], e["portal_at"], e["kills"] if e["portal_at"] >= 0.0 else sim.kills - sim.stage_kills0, e["reckoning"] if e["portal_at"] >= 0.0 else sim.reckoning.lasted(sim)])
 	print("level: level=%d first_level_up=%.1f s xp=%.1f/%.1f offers=%d picks_by_rarity=%s" % [sim.level, sim.first_level_at, sim.xp, sim.xp_needed(), sim.level_ups.offers, sim.level_ups.picked_rarity])
 	var o: PackedInt32Array = sim.level_ups.offered
 	print("cards_offered: new_weapon=%d weapon_up=%d new_tome=%d tome_up=%d gold_heal=%d first_weapon_lv8=%.1f s" % [o[0], o[1], o[2], o[3], o[4], first_max])
@@ -174,10 +198,7 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 
 ## The boss, elite / miniboss, hostile shot and Reckoning summary lines.
 static func _enemy_lines(sim: Sim) -> void:
-	var boss: AlaricKit = null
-	for b: EnemyBehavior in sim.spawner.behaviours:
-		if b is AlaricKit:
-			boss = b
+	var boss: AlaricKit = sim.stage_boss()  # the current stage's (each stage's times: the stage lines)
 	if boss == null or boss.spawned_at < 0.0:
 		print("boss: none")
 	else:

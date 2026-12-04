@@ -16,20 +16,23 @@ extends RefCounted
 const MD := preload("res://scripts/data/map_data.gd")
 
 
-## Shapes sim.ground and places sim.objects for this seed and sim.stage.
-static func generate(sim: Sim) -> void:
+## Shapes sim.ground and places sim.objects for sim.stage, drawing only from `rng` (the stage's own
+## generator, Sim._map_rng(): from the run seed and the stage number); it is kept as sim.map_rng, which
+## _spot() draws from (so any map object placed later in the same stage's set-up stays seeded).
+static func generate(sim: Sim, rng: RandomNumberGenerator) -> void:
 	var g: Ground = sim.ground
-	var rng: RandomNumberGenerator = sim.rng
+	sim.map_rng = rng
 	g.set_stage(sim.stage)
+	var keep: float = sim.stage["hill_scale"]
 	var hills: Array[Vector4] = []
 	for w: Vector4 in WorldData.HILLS:
-		hills.append(Vector4(w.x, w.y, w.z, rng.randf() * TAU if MD.HILL_PHASE_RANDOM else w.w))
+		hills.append(Vector4(w.x * keep, w.y, w.z, rng.randf() * TAU if MD.HILL_PHASE_RANDOM else w.w))
 	g.hills = hills
 	# The Boss Gate's spot first (on the hills alone), so the features keep clear of both arenas.
 	var spots: Array[Vector2] = []
 	var gate: Vector2 = _spot_xz(sim, spots, MD.GATE_MIN_DISTANCE)
 	g.arenas = [Vector3(WorldData.START.x, WorldData.START.y, MD.START_ARENA), Vector3(gate.x, gate.y, MD.GATE_ARENA)]
-	g.features = _features(g, rng, sim.stage["features"])
+	g.features = _features(g, rng, sim.stage["features"], sim.stage["shapes"])
 	g.build_index()
 
 	# Placement hook: every map object goes in below, each kind through _spot() (gentle ground off the features).
@@ -44,9 +47,9 @@ static func generate(sim: Sim) -> void:
 
 ## The stage's features: the landmarks (slide lines, hills) anywhere, then the flow kinds in chains
 ## (round-robin over the kinds, largest first; the first ordinary ramp near the start).
-static func _features(g: Ground, rng: RandomNumberGenerator, counts: Dictionary) -> Array[Dictionary]:
+static func _features(g: Ground, rng: RandomNumberGenerator, counts: Dictionary, over: Dictionary) -> Array[Dictionary]:
 	var feats: Array[Dictionary] = []
-	_landmarks(g, rng, counts, MD.LANDMARKS, feats)
+	_landmarks(g, rng, counts, over, MD.LANDMARKS, feats)
 	var todo: Array[String] = []  # round-robin over FLOW_KINDS (largest first), so each chain mixes kinds
 	var left: Dictionary = counts.duplicate()
 	var added: bool = true
@@ -70,11 +73,11 @@ static func _features(g: Ground, rng: RandomNumberGenerator, counts: Dictionary)
 			var r: Dictionary
 			if have_exit and t < MD.FLOW_TRIES:
 				var heading: float = exit_dir.angle() + rng.randf_range(-MD.FLOW_TURN, MD.FLOW_TURN)
-				r = _make(kind, rng, Vector2.ZERO, heading)
+				r = _make(kind, over, rng, Vector2.ZERO, heading)
 				var entry: Vector2 = exit_pos + exit_dir * rng.randf_range(MD.FLOW_GAP.x, MD.FLOW_GAP.y)
 				_move(r, entry - (r["a"] as Vector2))
 			else:
-				r = _make(kind, rng, _disc_point(rng, g.rim_start), rng.randf() * TAU)
+				r = _make(kind, over, rng, _disc_point(rng, g.rim_start), rng.randf() * TAU)
 				if n == 0 and kind == "ramp":
 					var d: float = (r["top"] as Vector2).distance_to(WorldData.START)
 					if d < MD.FIRST_RAMP_DISTANCE.x or d > MD.FIRST_RAMP_DISTANCE.y:
@@ -94,21 +97,23 @@ static func _features(g: Ground, rng: RandomNumberGenerator, counts: Dictionary)
 
 
 ## Places the stage's count of each landmark kind in `kinds` anywhere it fits (PLACE_TRIES each).
-static func _landmarks(g: Ground, rng: RandomNumberGenerator, counts: Dictionary, kinds: Array[String], feats: Array[Dictionary]) -> void:
+static func _landmarks(g: Ground, rng: RandomNumberGenerator, counts: Dictionary, over: Dictionary, kinds: Array[String], feats: Array[Dictionary]) -> void:
 	for kind: String in kinds:
 		for i in int(counts.get(kind, 0)):
 			for t in MD.PLACE_TRIES:
-				var r: Dictionary = _make(kind, rng, _disc_point(rng, g.rim_start), rng.randf() * TAU)
+				var r: Dictionary = _make(kind, over, rng, _disc_point(rng, g.rim_start), rng.randf() * TAU)
 				if _fits(g, r, feats):
 					feats.append(r)
 					break
 
 
 ## A Features row of `kind` at anchor `top` along `heading`, its sizes drawn from MapData.SHAPES
-## and kept rideable (RIDE_GRADE); its footprint (a, b, r) set from the shape.
-static func _make(kind: String, rng: RandomNumberGenerator, top: Vector2, heading: float) -> Dictionary:
+## (with the stage row's `over` overrides for the kind) and kept rideable (RIDE_GRADE); its
+## footprint (a, b, r) set from the shape.
+static func _make(kind: String, over: Dictionary, rng: RandomNumberGenerator, top: Vector2, heading: float) -> Dictionary:
 	var sz: Dictionary = {}
-	var shape: Dictionary = MD.SHAPES[kind]
+	var shape: Dictionary = (MD.SHAPES[kind] as Dictionary).duplicate()
+	shape.merge(over.get(kind, {}), true)  # overwritten keys keep their place, so the draw order stays fixed
 	for key: String in shape:  # SHAPES rows are const literals: their key order is the source order
 		var v: Variant = shape[key]
 		sz[key] = rng.randf_range(v.x, v.y) if v is Vector2 else v
@@ -201,7 +206,7 @@ static func _spot_xz(sim: Sim, spots: Array[Vector2], min_start: float) -> Vecto
 	var lim: float = g.rim_start - MD.POI_EDGE_CLEARANCE
 	var p := Vector2.ZERO
 	for t in MD.POI_TRIES:
-		p = _disc_point(sim.rng, lim)
+		p = _disc_point(sim.map_rng, lim)
 		if p.distance_to(WorldData.START) < min_start:
 			continue
 		if g.gradient(p.x, p.y).length() > MD.POI_MAX_GRADE or absf(g.feature_height(p.x, p.y)) > MD.POI_MAX_RAMP_HEIGHT:

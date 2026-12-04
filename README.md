@@ -35,15 +35,25 @@ godot                                              # play (opens scenes/main.tsc
 godot -- --bot                                     # watch the autotest bot play in the 3D view
 godot --headless -- --selfcheck                    # movement asserts; exit code 1 on any failure
 godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T]
-godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god]
+godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god] [--stages=3] [--stage=N]
 ```
 
 The game opens on a small **title screen** (Play, Arsenal, Settings, the seed of the next run; GDD §15.0 "Save, title
 screen, Arsenal and unlocks"); `-- --bot`, `?bot` on the Web and the autotest go straight into a run.
-A run is one 10:00 depth. Death ends it with a results panel (time, level, kills, gold, any new unlocks);
-Restart (or R) starts a new run on the next seed, Title goes back to the title screen. At 0:00 the Reckoning floods the map with escalating,
-near-unbeatable enemies. Sir Alaric arrives when the Boss Gate opens (`--boss-at=T` opens it at T s,
-also with `-- --bot` in the 3D view); killing him clears the depth. No menus beyond that and the Settings screen.
+A run is **Act I of the first game, three stages played one after another** (GDD §15.0 "Act I in one run"): the
+Desecrated Graveyard, the Crimson March, the Sanctum of Judgment, each on its own generated map with its own 10:00
+clock. The Boss Gate brings the stage's boss (Sir Alaric; stages 2 and 3 use his kit as the placeholders "Marshal Vael
+(placeholder)" and "Grand Inquisitor Seraphine (placeholder)" until those bosses are built); killing him opens a
+**portal** at the gate (a tall soul-teal column of light, a teal HUD marker). Walking into it collects every crystal
+and coin left lying, heals 25% of max HP and takes the run to the next stage with the whole build kept; the clock
+resets, the enemies are cleared. At a stage's 0:00 the Reckoning floods the map with escalating, near-unbeatable
+enemies; going through the portal escapes it. Stage 3's portal ends the run in victory. Death ends it with a results
+panel (the stage reached, time, level, kills, gold, any new unlocks); Restart (or R) starts a new run on the next
+seed, Title goes back to the title screen. `--boss-at=T` opens each stage's gate T s into it, `--stage=N` starts the
+view's run on stage N and `--portal` opens its portal at once (testing). Stages get harder through one path
+(`stage_data.gd`): enemy and boss HP ×1 / ×2.5 / ×6 (GDD §8), all damage to the necromancer ×1 / ×1.3 / ×1.6, spawn
+rates ×1 / ×1.15 / ×1.3, and the spawn timeline read 0 / 2:00 / 3:30 further on (a harder mix, earlier elites and
+miniboss); the Curse stacks on top through its own path.
 
 ## Sound
 
@@ -153,7 +163,8 @@ autotest and the self-check never read or write it and play with everything unlo
 tabs. *Weapons*: take a weapon (slot free) or +1 level, Evolve (raises it to Lv 8 and evolves it,
 recipe or not), Evolve all eligible (the normal recipe). *Tomes*: take / +1. *Relics*: take one copy.
 *Run*: +1 / +10 levels (one card offer each when play resumes), heal to full, god mode (no damage
-taken), +100 gold, skip the clock 1:00, start the Reckoning now, open the Boss Gate, restart on a
+taken), +100 gold, skip the clock 1:00, start the Reckoning now, open the Boss Gate, open the portal,
+next stage, restart on a
 typed seed. *Enemies*: spawn 1 / 10 / 50 of any kind 7-11 m around you (Sir Alaric's row opens the
 Boss Gate), kill all, stop / resume the spawn timeline. *View*: opens the Settings screen over the run
 (volumes, look, field of view, and the combat effects and 3D models switches that used to be here). The top line reads FPS, frame time, enemies, shots, effects and the seed. Any
@@ -239,6 +250,7 @@ scripts/sim/                        the simulation (headless)
   pickups.gd                        soul crystals and gold: lie, fly in, collect
   level_ups.gd                      card offers: draw, rarity, apply, queue
   map_object.gd                     the base of points of interest
+  portal.gd                         the portal the stage's boss leaves: walk in for the next stage (or victory)
   map_gen.gd                        the seeded layout: hill phases, arenas, landmarks, flow chains, point-of-interest placement
   features.gd                       the height of one terrain feature (ramp, line, half-pipe, rollers, quarter, bowl, gap, hill)
   soul_font.gd, coffin.gd, grave_mound.gd, boss_gate.gd   the points of interest
@@ -274,7 +286,9 @@ scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts
                                     cast flashes): one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
 scripts/view/hud.gd                 XP, HP, clock, gold, weapon and tome slots, speedometer, interact prompt
 scripts/view/hurt_vignette.gd       the red screen edge that pulses when the necromancer is hurt
-scripts/view/map_hud.gd             Boss Gate marker, relic row, new-relic line
+scripts/view/map_hud.gd             Boss Gate (or portal) marker, relic row, new-relic line
+scripts/view/portal_beacon.gd       the open portal's column of light and ring
+scripts/view/shot_tool.gd           --shot screenshots for documentation
 scripts/view/boss_bar.gd            the boss's (or miniboss's) health bar
 scripts/view/hazard_marks.gd        the enemies' telegraphs: charge lanes, slam discs, shockwave rings, aim lines
 scripts/view/card_screen.gd         the level-up cards
@@ -345,10 +359,16 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   the air: carried speed rides up as far as that allows. Every face meant to be ridden up stays under
   grade 0.55; the upper half of pipe and quarter walls, ramp sides and the rim are walls. The rim stops
   even a 48 m/s slide at ~24 m of its 40 (a clamp at its top is only a safety net and never acts).
-- **Points of interest:** the **Boss Gate** (E opens it and Sir Alaric arrives; a crimson marker shows where it is), 8 **Soul Fonts** (E wakes one, then stay 8 s in its 4 m
-  circle, drawn on the ground in soul-teal and filling as it charges; 1 of 3 small stat boosts), 12
+- **Points of interest:** the **Boss Gate** (E opens it and the stage's boss arrives; a crimson marker shows where it is), 12 **Soul Fonts** (E wakes one, then stay 8 s in its 4 m
+  circle, drawn on the ground in soul-teal and filling as it charges; 1 of 3 small stat boosts), 18
   **coffins** (30 gold, ×1.25 per coffin opened; an evolution if a weapon is ready, else a relic) and
-  10 **grave mounds** (run over one: +1 ghost per summon class for 45 s).
+  15 **grave mounds** (run over one: +1 ghost per summon class for 45 s); the **portal** once the boss is dead.
+- **Stage maps** (`stage_data.gd` rows: features, size overrides, hills kept, ground / feature / sky colours, clutter):
+  the Graveyard as above; the **Crimson March** in trampled earth and crimson clay under a smoky sky, three long
+  slide lines, three long trenches (half-pipes), rollers, ramps, quarter-pipes and gaps, N1's stakes, crimson
+  standards, barricades and braziers as clutter; the **Sanctum** in pale and gilded stone, nearly flat (a fifth of
+  the hills), a great bowl, wide ramps and quarter-pipes with crisp sides, gaps, N1's pillars, gargoyles and bronze
+  braziers. (Real stairs and terraces would be walls in a heightfield; wide ramps stand in for them.)
 - **Relics:** 19, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line. Four play
   off movement (GDD §15.0 "Movement relics"): **Leaper's Skull** (every 5th chained hop fires 4 homing soul
   bolts per copy, GDD §6), **Shroud of the Step** (each Grave Step leaves a 40-damage soul burst, 3.5 m, where it
@@ -379,8 +399,12 @@ as fast as the machine allows, ~60-90 s wall time) or `--seconds=S`, and prints 
 end`. The same seed and options print the same summary; the `perf` line after it is wall time and
 varies. Exit code 0 means no NaN position and no stuck unit (an enemy far from the necromancer that
 walked under 1 m in 3 s, or the necromancer itself moving under 1 m of path in 3 s). The run ends
-early if the necromancer dies or the depth is cleared. `--boss-at=T` opens the Boss Gate at T s of
-play (the bot then fights Sir Alaric: it circles him and steps out of his charge lanes).
+early if the necromancer dies or the last stage's portal is taken. It plays stage 1 only unless
+`--stages=N` (N stages from the start one; the default length becomes N × 14:00; the bot walks into each portal);
+`--stage=N` starts on stage N with a mid-run build (22 levels and 120 gold per earlier stage, the bot picking the
+cards). `--boss-at=T` opens each stage's Boss Gate T s into the stage (the bot then fights the boss: it circles
+him and steps out of his charge lanes). One `stage:` line per stage reached: `stage: <id> entered=… boss_at=…
+killed_at=… portal_open=… portal_at=… kills=… reckoning=…` (times in s of that stage, -1 = never).
 
 `--weapons=a,b` / `--tomes=a,b`: those are always on an offer while a slot is free, no other new
 weapon / tome is offered (offers fill with upgrades, then gold and heal), and the bot takes no other
@@ -397,7 +421,8 @@ ready to evolve). Its survival is a crash check, not a balance target (owner dec
 ```
 evolution_check: PASS|FAIL (eligible before=…)    (before the summary)
 summary begin seed=… seconds=840 ticks=… weapons=… tomes=… evolve_at=… boss_at=…
-run: result=survived|dead|cleared time=… clock_left=… reckoning=…
+run: result=survived|dead|cleared time=… stage=… clock_left=… reckoning=…
+stage: <id> entered=… boss_at=… killed_at=… portal_open=… portal_at=… kills=… reckoning=…   one per stage reached
 level: level=… first_level_up=… xp=…/… offers=… picks_by_rarity=[common, rare, epic, legendary]
 cards_offered: new_weapon=… weapon_up=… new_tome=… tome_up=… gold_heal=… first_weapon_lv8=…   cards on rolled level-up offers
 pacing: god=… level_at_5_7_10min=[…] first_eligible=… eligible=<id>@… s,…   levels at 5:00 / 7:00 / 10:00, when recipes were met
@@ -444,7 +469,7 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 ## Known limitations (M1)
 
 - Of the GDD §8 points of interest only the Soul Font, coffin, grave mound and Boss Gate exist;
-  Marshal Vael and Seraphine wait for depths 2-3. Relics are granted at once (no relic pickup).
+  Marshal Vael and Seraphine are placeholders (Sir Alaric's row and kit, renamed) on stages 2 and 3. Relics are granted at once (no relic pickup).
 - With four weapons a full build (4 weapons to Lv 8 and 4 paired tomes to Lv 5) is about 52
   level-ups, more than a 10:00 run gives (the bot reaches level 17-20 by 4-6 min); an evolution needs
   one weapon focused. Until the tome slots are full, up to 8 unwanted new tomes sit in the card pool

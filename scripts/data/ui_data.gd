@@ -46,6 +46,24 @@ const RELIC_ICON_SIZE: float = 30.0  # TUNING (not in GDD)
 const RELIC_TOAST_TIME: float = 4.0  # TUNING (not in GDD)
 ## Height above the Boss Gate's feet the gate marker points at, m.
 const GATE_MARKER_HEIGHT: float = 4.5  # TUNING (not in GDD)
+## The portal's beacon (PortalBeacon): radius of its column of light, m.
+const PORTAL_BEAM_RADIUS: float = 1.6  # TUNING (not in GDD)
+## Height of the column, m (it rises far above every feature and the rim's 40 m, so it shows across the map).
+const PORTAL_BEAM_HEIGHT: float = 120.0  # TUNING (not in GDD)
+## Colour of the column (soul-teal, GDD §10; alpha = strength, additive).
+const PORTAL_BEAM_COLOR: Color = Color(0.35, 1.0, 0.85, 0.55)  # TUNING (not in GDD)
+## Radius of the glowing ring at its foot, m (about the portal's step-in radius).
+const PORTAL_RING_RADIUS: float = 3.5  # TUNING (not in GDD)
+## Height of that ring, m.
+const PORTAL_RING_HEIGHT: float = 1.2  # TUNING (not in GDD)
+## Colour of the ring (soul-teal, additive).
+const PORTAL_RING_COLOR: Color = Color(0.35, 1.0, 0.85, 0.8)  # TUNING (not in GDD)
+## How much the beacon swells and shrinks, share of its radius (0..1).
+const PORTAL_PULSE: float = 0.25  # TUNING (not in GDD)
+## One pulse, s.
+const PORTAL_PULSE_TIME: float = 1.2  # TUNING (not in GDD)
+## The stage's name shows under the clock for this long after a stage begins, s.
+const STAGE_TITLE_TIME: float = 6.0  # TUNING (not in GDD)
 ## The gate marker stays this far inside the screen edges, px.
 const GATE_MARKER_INSET: float = 60.0  # TUNING (not in GDD)
 ## The gate marker stays at least this far below the top edge, px (clear of the HP, XP and boss bars).

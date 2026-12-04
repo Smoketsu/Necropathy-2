@@ -16,10 +16,11 @@ const V := preload("res://scripts/data/view_data.gd")
 const MD := preload("res://scripts/data/model_data.gd")
 
 
-## Builds the clutter layers as children of parent, standing on ground, and the props of the
-## kinds that have one as children of `props`; returns the billboard layers those props replace.
-static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D) -> Array[Node3D]:
-	var kinds: int = V.CLUTTER_KINDS.size()
+## Builds the clutter layers of `table` (rows as ViewData.CLUTTER_KINDS; the stage row's "clutter") as
+## children of parent, standing on ground, and the props of the kinds that have one as children of
+## `props`; returns the billboard layers those props replace.
+static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D, table: Array) -> Array[Node3D]:
+	var kinds: int = table.size()
 	var spots: Array[PackedVector3Array] = []
 	var picks: Array[PackedVector2Array] = []  # per kind and spot: (yaw rad, model pick 0..1)
 	for k in kinds:
@@ -33,7 +34,7 @@ static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D)
 			var k: int = 0
 			var acc: float = 0.0
 			while k < kinds:
-				acc += float(V.CLUTTER_KINDS[k][1])
+				acc += float(table[k][1])
 				if roll < acc:
 					break
 				k += 1
@@ -45,14 +46,14 @@ static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D)
 				continue
 			if ground.gradient(x, z).length() > V.CLUTTER_MAX_GRADE:
 				continue
-			if MD.CLUTTER_MODELS.has(String(V.CLUTTER_KINDS[k][0])) and absf(ground.feature_height(x, z)) > V.CLUTTER_PROP_MAX_FEATURE:
+			if MD.CLUTTER_MODELS.has(String(table[k][0])) and absf(ground.feature_height(x, z)) > V.CLUTTER_PROP_MAX_FEATURE:
 				continue
 			spots[k].append(Vector3(x, ground.height(x, z) - 0.03, z))  # sunk a hair so it sits in the grass
 			picks[k].append(Vector2(hash01(ix, iz, 3) * TAU, hash01(ix, iz, 4)))
 	var swapped: Array[Node3D] = []
 	for k in kinds:
-		var layer: Node3D = _layer(parent, V.CLUTTER_KINDS[k], spots[k], shader)
-		var models: Array = MD.CLUTTER_MODELS.get(String(V.CLUTTER_KINDS[k][0]), [])
+		var layer: Node3D = _layer(parent, table[k], spots[k], shader)
+		var models: Array = MD.CLUTTER_MODELS.get(String(table[k][0]), [])
 		if models.is_empty() or layer == null:
 			continue
 		swapped.append(layer)

@@ -2,7 +2,8 @@
 ## [--tomes=a,b] [--evolve-at=T] [--boss-at=T]` or `-- --selfcheck` it runs that headless and quits with its exit
 ## code. With `-- --bot` (or `?bot` on the Web) the bot plays in the 3D view, picking
 ## its own cards (`--boss-at=T`, `--weapons=` and `--tomes=` work here too, and `--gold=N` starts the view's
-## run with N gold, for testing; `--quit-at=S` quits after S real seconds with the audio stopped first). Otherwise it builds the 3D view of the run: the terrain mesh from
+## run with N gold, for testing; `--quit-at=S` quits after S real seconds with the audio stopped first;
+## `--stage=N` starts the view's run on stage N, `--portal` opens its portal at once, testing). Otherwise it builds the 3D view of the run: the terrain mesh from
 ## Ground, the hashed clutter, the orbit camera with its speed effects (FOV,
 ## pull-back, lag, roll, landing dip, edge streaks), the billboards (WorldSprites) and the
 ## rigged models (WorldModels),
@@ -116,6 +117,14 @@ var sfx: Sfx
 var settings_menu: SettingsMenu = null
 ## The HUD's root Control (the Settings screen opens on it in a run).
 var hud_root: Control
+## Parent of the current stage's terrain mesh and clutter (rebuilt on a new stage).
+var terrain_root: Node3D = null
+## The stage the terrain was built for (Sim.depth; another value = rebuild).
+var shown_stage: int = 0
+## The world's environment (its sky and fog colour follow the stage row).
+var world_env: Environment
+## The open portal's beacon.
+var beacon: PortalBeacon
 ## The screenshot helper (`--shot=`, testing; its path is "" in a normal run).
 var shot: ShotTool
 
@@ -183,7 +192,11 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 		title_layer.queue_free()
 		title_layer = null
 	run_seed = seed_value
-	sim = Sim.new(seed_value)
+	var start_stage: int = 1  # `--stage=N` (testing): the view's run starts on stage N
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--stage="):
+			start_stage = clampi(int(a.get_slice("=", 1)), 1, StageData.STAGES.size())
+	sim = Sim.new(seed_value, start_stage)
 	sim.blocked = save.blocked()
 	if with_bot:
 		bot = Bot.new()
@@ -202,12 +215,16 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	add_child(models_node)
 	marks = HazardMarks.new()
 	add_child(marks)
+	beacon = PortalBeacon.new()
+	add_child(beacon)
 	fx = WorldFx.new()
 	add_child(fx)
 	_build_hud()
 	_apply_settings()
 	restart_seed = seed_value + 1
 	shot.start(sim)
+	if OS.get_cmdline_user_args().has("--portal"):
+		DebugCheats.open_portal(sim)  # testing: the stage's portal opens on the first tick
 
 
 ## Shows the title screen (and from it the Arsenal); Play starts a run on the seed in its field.
@@ -380,7 +397,11 @@ func _process(delta: float) -> void:
 	view_pos = m.pos
 	if tick_start_pos.distance_to(m.pos) < V.CAM_TELEPORT_DISTANCE:
 		view_pos = tick_start_pos.lerp(m.pos, Engine.get_physics_interpolation_fraction())
+	if sim.depth != shown_stage:
+		_build_terrain()  # through a portal: the next stage's map
+		_apply_settings()
 	sprites.player_pos = view_pos
+	beacon.update(sim, delta)
 	_camera(m, cam_right, delta)
 	if shot.path != "":
 		shot.update(self, cam, delta)
@@ -475,7 +496,21 @@ func _build_world() -> void:
 	cam.fov = V.CAM_FOV
 	cam.far = 400.0
 	add_child(cam)
+	world_env = env
+	_build_terrain()
 
+
+## Builds the current stage's terrain mesh and clutter under terrain_root (freeing the last stage's)
+## and gives the sky and fog the stage row's colour; at the start of a run and on every new stage.
+func _build_terrain() -> void:
+	if terrain_root != null:
+		terrain_root.queue_free()
+	terrain_root = Node3D.new()
+	add_child(terrain_root)
+	shown_stage = sim.depth
+	var sky: Color = sim.stage["sky_color"]
+	world_env.background_color = sky
+	world_env.fog_light_color = sky
 	# Terrain: a grid mesh sampled from the same Ground function the sim uses.
 	var t0: int = Time.get_ticks_usec()  # startup cost, printed below (view only)
 	# The disc only: heights are sampled once per vertex inside the skirt, and the normals come from
@@ -537,10 +572,10 @@ func _build_world() -> void:
 	var terrain := MeshInstance3D.new()
 	terrain.mesh = mesh
 	terrain.material_override = mat
-	add_child(terrain)
+	terrain_root.add_child(terrain)
 	prop_clutter = Node3D.new()  # the clutter kinds that are 3D props (shown while models are on)
-	add_child(prop_clutter)
-	clutter_swapped = Clutter.build(self, g, load("res://shaders/billboard.gdshader"), prop_clutter)
+	terrain_root.add_child(prop_clutter)
+	clutter_swapped = Clutter.build(terrain_root, g, load("res://shaders/billboard.gdshader"), prop_clutter, sim.stage["clutter"])
 	for swapped: Node3D in clutter_swapped:
 		swapped.visible = false
 	print("world: terrain %d triangles, terrain + clutter built in %d ms" % [idx.size() / 3, (Time.get_ticks_usec() - t0) / 1000])

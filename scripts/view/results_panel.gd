@@ -82,9 +82,10 @@ func update(sim: Sim) -> void:
 	var over: bool = sim.state == Sim.State.DEAD or sim.state == Sim.State.CLEARED
 	if over and not visible:
 		var won: bool = sim.state == Sim.State.CLEARED
-		title.text = "Depth cleared" if won else "Defeat"
+		title.text = "Victory" if won else "Defeat"
 		title.add_theme_color_override("font_color", U.GOLD if won else U.CRIMSON)
-		body.text = "Time  %d:%02d\nLevel  %d\nKills  %d\nGold  %d" % [int(sim.t) / 60, int(sim.t) % 60, sim.level, sim.kills, sim.gold]
+		body.text = "Stage  %d / %d  %s\nTime  %d:%02d\nLevel  %d\nKills  %d\nGold  %d" % [sim.depth, sim.last_stage, sim.stage["name"],
+				int(sim.t) / 60, int(sim.t) % 60, sim.level, sim.kills, sim.gold]
 		restart_button.call_deferred("grab_focus")
 	visible = over
 

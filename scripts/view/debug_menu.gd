@@ -237,6 +237,8 @@ func _player_tab(tabs: TabContainer) -> void:
 	_button(h, "Reckoning now", "the Reckoning starts", func() -> void: DebugCheats.reckoning_now(sim))
 	h = _row(v, "Boss")
 	_button(h, "Open Boss Gate", "Boss Gate open", func() -> void: DebugCheats.open_gate(sim))
+	_button(h, "Open portal", "portal open at the Boss Gate", func() -> void: DebugCheats.open_portal(sim))
+	_button(h, "Next stage", "on to the next stage", func() -> void: DebugCheats.next_stage(sim))
 	h = _row(v, "Save")
 	_button(h, "Unlock all", "every achievement earned (saved; the next run offers everything)", func() -> void:
 		save.unlock_all()

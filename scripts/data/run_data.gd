@@ -9,8 +9,6 @@ extends RefCounted
 
 ## Countdown of one depth, s (10:00). At 0:00 the Reckoning begins.
 const DEPTH_TIME: float = 600.0  # GDD §8
-## Enemy HP multiplier on depth 1 / 2 / 3, × (M1 plays depth 1 only).
-const DEPTH_HP_MULT: Array[float] = [1.0, 2.5, 6.0]  # GDD §8
 ## Weapons the run starts with (the Gravecaller's Shadow Bolt; characters come in M3).
 const START_WEAPONS: Array[String] = ["shadow_bolt"]  # GDD §9
 

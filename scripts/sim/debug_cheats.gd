@@ -149,4 +149,16 @@ static func open_gate(sim: Sim) -> void:
 ## Starts the Reckoning now: the clock goes to 0:00 and the sim starts it on the next tick.
 static func reckoning_now(sim: Sim) -> void:
 	sim.cheated = true
-	sim.t = maxf(sim.t, R.DEPTH_TIME)
+	sim.t = maxf(sim.t, sim.stage_start + R.DEPTH_TIME)
+
+
+## Opens the stage's portal at the Boss Gate (as if its boss had died) at the end of the next tick.
+static func open_portal(sim: Sim) -> void:
+	sim.cheated = true
+	sim.clear_depth()
+
+
+## Takes the run through a portal at the end of the next tick: the next stage (or the victory after the last).
+static func next_stage(sim: Sim) -> void:
+	sim.cheated = true
+	sim.portal_entered = true

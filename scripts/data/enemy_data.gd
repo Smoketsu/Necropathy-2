@@ -116,6 +116,32 @@ const KINDS: Array[Dictionary] = [
 		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD)
 	},
 	{
+		"id": "vael", "name": "Marshal Vael (placeholder)",  # stage 2's boss: a TEMPORARY copy of Sir Alaric's row and kit until Marshal Vael is built
+		# HP is fixed (no run-time growth: the same boss whenever the gate opens, GDD §8), × the depth's HP multiplier.
+		# Contact damage 0: his melee is his own (AlaricKit), so it counts toward the boss tally.
+		"hp": 22000.0, "speed": 5.0, "contact_dps": 0.0, "xp": 150.0, "gold_chance": 1.0, "gold": 100,  # TUNING (not in GDD)
+		"radius": 1.6, "centre": 2.0, "sprite": "res://assets/sprites/alaric.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/alaric_kit.gd",
+		"boss": true,
+		# Divine Charge: a gold lane, then a dash; the necromancer steps out of it sideways.
+		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD)
+		# Hammerfall: the slam's shockwave runs out along the ground; jump it.
+		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "seraphine", "name": "Grand Inquisitor Seraphine (placeholder)",  # stage 3's boss: a TEMPORARY copy of Sir Alaric's row and kit until Seraphine is built
+		# HP is fixed (no run-time growth: the same boss whenever the gate opens, GDD §8), × the depth's HP multiplier.
+		# Contact damage 0: his melee is his own (AlaricKit), so it counts toward the boss tally.
+		"hp": 22000.0, "speed": 5.0, "contact_dps": 0.0, "xp": 150.0, "gold_chance": 1.0, "gold": 100,  # TUNING (not in GDD)
+		"radius": 1.6, "centre": 2.0, "sprite": "res://assets/sprites/alaric.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/alaric_kit.gd",
+		"boss": true,
+		# Divine Charge: a gold lane, then a dash; the necromancer steps out of it sideways.
+		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD)
+		# Hammerfall: the slam's shockwave runs out along the ground; jump it.
+		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD)
+	},
+	{
 		"id": "executioner", "name": "Inquisitor of the End",  # GDD §8 the Reckoning's enemy (N1's name); never on the timeline
 		"hp": 300.0, "speed": 8.0, "contact_dps": 40.0, "xp": 4.0, "gold_chance": 0.0, "gold": 0,  # TUNING (not in GDD); the Reckoning multiplies HP and damage and raises the speed
 		"radius": 0.55, "centre": 1.1, "sprite": "res://assets/sprites/inquisitor.png",  # TUNING (not in GDD), N1's inquisitor sprite

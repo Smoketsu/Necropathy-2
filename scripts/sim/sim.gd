@@ -1,4 +1,8 @@
-## Sim: one run of one depth on plain data, stepped at a fixed 60 Hz (GDD §2, §8, §13).
+## Sim: one run on plain data, stepped at a fixed 60 Hz (GDD §2, §8, §13). A run is the stages of
+## StageData played one after another (owner Dec 4, 2026): each has its own map (from the run seed and
+## the stage number), its own 10:00 clock and Reckoning and its boss; killing the boss opens a portal
+## at the Boss Gate (clear_depth()), and stepping into it takes the run to the next stage with the
+## whole build kept (_next_stage()), or ends it in victory after the last one.
 ## It owns the ground, the necromancer's motor and health, the run stats (RunStats,
 ## the one stat path), what the run holds (Arsenal: weapons and tomes), the ghost
 ## host, the shots (both sides), the enemies and their spawner, the pickups, the map objects, the
@@ -22,7 +26,7 @@ enum State {
 	PLAYING,  ## the simulation steps
 	CARDS,    ## a card offer is on screen; step() does nothing until pick()
 	DEAD,     ## the necromancer died; the run is over (defeat)
-	CLEARED,  ## the depth's boss is dead (clear_depth()); the run is over (victory for M1)
+	CLEARED,  ## the last stage's portal was taken: the run is over (victory)
 }
 
 ## Current run state.
@@ -62,9 +66,30 @@ var objects: Array[MapObject] = []
 var relics: Relics = Relics.new()
 ## The only random source in gameplay, seeded once.
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## Current depth, 1..DEPTHS_PER_RUN (M1 plays depth 1 only).
+## The current stage's map generator (MapGen; seeded from the run seed and the stage number, used only
+## while a stage's map and its objects are placed).
+var map_rng: RandomNumberGenerator = null
+## Current stage, 1..last_stage (StageData.STAGES[depth - 1]).
 var depth: int = 1
-## Seconds of play elapsed on this depth (stops while cards are shown or the run is over).
+## The run's last stage: its portal ends the run in victory (StageData.STAGES.size(); the autotest
+## plays fewer unless asked), 1..STAGES.size().
+var last_stage: int = StageData.STAGES.size()
+## Run time the current stage began, s (its clock and its spawn timeline count from here).
+var stage_start: float = 0.0
+## The run's seed (each stage's map is generated from it and the stage number).
+var run_seed: int = 0
+## True from the tick the stage's boss died until the portal stands (it opens at the end of that tick).
+var portal_pending: bool = false
+## The open portal (null while the stage's boss lives).
+var portal: Portal = null
+## True on the tick the necromancer stepped into the portal (handled at the end of the tick).
+var portal_entered: bool = false
+## One entry per stage reached: {"stage": id, "entered": run s, "boss_at": stage s or -1, "killed_at":
+## stage s or -1, "portal_at": stage s or -1, "kills": kills in the stage, "reckoning": s of it lived}.
+var stage_log: Array[Dictionary] = []
+## Run kills when the current stage began.
+var stage_kills0: int = 0
+## Seconds of play elapsed in the run (stops while cards are shown or the run is over).
 var t: float = 0.0
 ## Ticks stepped (only while playing).
 var ticks: int = 0
@@ -138,19 +163,34 @@ var carry_2s: float = -1.0
 var carry_age: float = 1e9
 
 
-func _init(seed_value: int) -> void:
+func _init(seed_value: int, start_stage: int = 1) -> void:
 	rng.seed = seed_value
-	MapGen.generate(self)  # shapes the ground and places the points of interest; before anything reads the ground
+	run_seed = seed_value
+	depth = start_stage
+	stage = StageData.STAGES[depth - 1]
+	MapGen.generate(self, _map_rng())  # shapes the ground and places the points of interest; before anything reads the ground
 	motor = NecroMotor.new(ground, Vector3(WorldData.START.x, 0.0, WorldData.START.y))
+	_log_stage()
 	for id: String in R.START_WEAPONS:
 		arsenal.add_weapon(id)
 	_apply_stats()
 	hp = max_hp
 
 
-## Seconds left on the depth clock (0 once the Reckoning has begun).
+## Seconds left on the stage's clock (0 once the Reckoning has begun).
 func clock() -> float:
-	return maxf(0.0, R.DEPTH_TIME - t)
+	return maxf(0.0, R.DEPTH_TIME - stage_t())
+
+
+## Seconds of play elapsed on the current stage.
+func stage_t() -> float:
+	return t - stage_start
+
+
+## The kit of the current stage's boss (its kind id is the stage row's "boss"), or null.
+func stage_boss() -> AlaricKit:
+	var k: int = spawner.kind_index(stage["boss"])
+	return spawner.behaviours[k] as AlaricKit if k >= 0 else null
 
 
 ## XP needed to go from the current level to the next.
@@ -175,7 +215,7 @@ func step(inp: PlayerInput) -> void:
 	if motor.carries != carries_before:
 		carry_age = 0.0
 	spawner.step(self, dt)
-	if not reckoning.active and t >= R.DEPTH_TIME:
+	if not reckoning.active and stage_t() >= R.DEPTH_TIME:
 		reckoning.start(self)
 	reckoning.step(self, dt)
 	swarm.step(motor.pos, dt, ground, rng)
@@ -206,8 +246,13 @@ func step(inp: PlayerInput) -> void:
 	if stuck_timer <= 0.0:
 		stuck_timer += C.STUCK_CHECK_INTERVAL
 		_stuck_check()
-	if state == State.CLEARED:
-		return  # the boss died this tick: no death, no card offer after the clear
+	if portal_pending:
+		_open_portal()
+	if portal_entered:
+		_through_portal()
+		if state == State.CLEARED:
+			return  # the last portal: no death, no card offer after the clear
+		return
 	if hp <= 0.0:
 		state = State.DEAD
 		return
@@ -226,9 +271,84 @@ func pick(i: int) -> void:
 	state = State.PLAYING if level_ups.cards.is_empty() else State.CARDS
 
 
-## The depth's boss is dead: the run is over as a clear (the boss work calls this).
+## The stage's boss is dead (the boss work calls this): the portal opens at the end of this tick.
 func clear_depth() -> void:
-	state = State.CLEARED
+	portal_pending = true
+
+
+## Opens the portal at the Boss Gate (debug and autotest helpers call it too; once per stage).
+func _open_portal() -> void:
+	portal_pending = false
+	if portal != null:
+		return
+	var at: Vector3 = motor.pos
+	for o: MapObject in objects:
+		if o is BossGate:
+			at = o.pos
+	portal = Portal.new(at)
+	objects.append(portal)
+	stage_log[-1]["portal_open"] = stage_t()
+
+
+## The necromancer stepped into the portal: what lies on the map is collected, then the next stage
+## (or, after the last one, the victory).
+func _through_portal() -> void:
+	portal_entered = false
+	for i in pickups.alive.size():  # the portal sweeps up the stage's crystals and gold
+		if pickups.alive[i] == 1:
+			collect(pickups.kind[i], pickups.value[i])
+	var e: Dictionary = stage_log[-1]
+	e["portal_at"] = stage_t()
+	e["kills"] = kills - stage_kills0
+	e["reckoning"] = reckoning.lasted(self)
+	if depth >= last_stage:
+		state = State.CLEARED
+		return
+	_next_stage()
+
+
+## Takes the run to stage depth + 1: a new map, the clock back to 10:00, the enemies, shots, pickups,
+## Reckoning and boss cleared; the whole build (level, XP, weapons, tomes, relics, gold, stats) kept and
+## PORTAL_HEAL of max HP healed.
+func _next_stage() -> void:
+	depth += 1
+	stage = StageData.STAGES[depth - 1]
+	stage_start = t
+	ground = Ground.new()
+	objects.clear()
+	portal = null
+	MapGen.generate(self, _map_rng())
+	motor.ground = ground
+	motor.pos = Vector3(WorldData.START.x, ground.height(WorldData.START.x, WorldData.START.y), WorldData.START.y)
+	motor.vel = Vector3.ZERO
+	motor.on_ground = true
+	motor.sliding = false
+	for i in C.ALIVE_CAP:
+		if swarm.alive[i] == 1:
+			swarm.kill(i)  # cleared, not killed: no tallies, drops or rewards
+	shots.clear()
+	hostile_shots.life.fill(0.0)
+	pickups = Pickups.new()
+	spawner.new_stage(self)
+	reckoning = Reckoning.new()
+	boss_requested = false
+	hp = minf(max_hp, hp + max_hp * StageData.PORTAL_HEAL)
+	_log_stage()
+
+
+## Starts the current stage's entry in stage_log.
+func _log_stage() -> void:
+	stage_kills0 = kills
+	stage_log.append({"stage": stage["id"], "entered": t, "boss_at": -1.0, "killed_at": -1.0, "portal_open": -1.0,
+			"portal_at": -1.0, "kills": 0, "reckoning": 0.0})
+
+
+## The generator of the current stage's map: seeded from the run seed and the stage number only, so
+## a stage's map is the same however the run got there.
+func _map_rng() -> RandomNumberGenerator:
+	var m := RandomNumberGenerator.new()
+	m.seed = hash([run_seed, depth])
+	return m
 
 
 ## The one path for damage to an enemy; a kill drops its crystal (and maybe gold), gives the
@@ -275,6 +395,7 @@ func damage_area(c: Vector3, r: float, amount: float, source: String) -> void:
 func damage_player(amount: float) -> void:
 	if motor.invulnerable() or god:
 		return
+	amount *= float(stage["damage_mult"])  # the stage's difficulty (StageData): the one damage path
 	hp -= amount
 	damage_taken += amount
 

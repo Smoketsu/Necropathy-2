@@ -1,4 +1,4 @@
-## MapHud: the HUD's map part (GDD §8, §10): a marker over the Boss Gate with its
+## MapHud: the HUD's map part (GDD §8, §10): a marker over the Boss Gate (soul-teal over the open portal once the stage's boss is dead) with its
 ## distance (pinned to the screen edge when the gate is off screen or behind the
 ## camera), the relics held as a row of icons with their copy counts under the gold
 ## line, and a short reward line under the clock (a new relic, or a weapon evolved by
@@ -10,7 +10,7 @@ extends Control
 const U := preload("res://scripts/data/ui_data.gd")
 const RD := preload("res://scripts/data/relic_data.gd")
 
-## The Boss Gate marker.
+## The Boss Gate (or portal) marker.
 var gate_label: Label
 ## The relic row (rebuilt when the relics change).
 var relic_row: HBoxContainer
@@ -64,13 +64,15 @@ func _gate(sim: Sim) -> void:
 		if o is BossGate:
 			gate = o
 	var cam: Camera3D = get_viewport().get_camera_3d()
-	if gate == null or cam == null or gate.opened_at >= 0.0:
+	var target: MapObject = sim.portal if sim.portal != null else gate  # an open portal takes the marker
+	if target == null or cam == null or (target == gate and gate.opened_at >= 0.0):
 		gate_label.visible = false
 		return
 	gate_label.visible = true
-	var p: Vector3 = gate.pos + Vector3(0.0, U.GATE_MARKER_HEIGHT, 0.0)
+	var p: Vector3 = target.pos + Vector3(0.0, U.GATE_MARKER_HEIGHT, 0.0)
 	var d: float = Vector2(p.x - sim.motor.pos.x, p.z - sim.motor.pos.z).length()
-	gate_label.text = "BOSS GATE  %d m" % int(d)
+	gate_label.text = ("PORTAL  %d m" if target == sim.portal else "BOSS GATE  %d m") % int(d)
+	gate_label.add_theme_color_override("font_color", U.SOUL if target == sim.portal else U.CRIMSON)
 	var size: Vector2 = get_viewport_rect().size
 	var s: Vector2
 	if cam.is_position_behind(p):

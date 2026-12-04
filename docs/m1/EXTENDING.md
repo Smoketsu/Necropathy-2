@@ -129,14 +129,15 @@ Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `host
    used up.
 2. Place instances in `MapGen.generate()` (`scripts/sim/map_gen.gd`): one loop line
    `sim.objects.append(MyObject.new(_spot(sim, spots, MD.POI_START_CLEARANCE)))` with a count in
-   `map_data.gd`; `_spot()` keeps it on gentle ground off the ramps and apart from the others. The
+   `map_data.gd` (scale it by `MapData.POI_DENSITY_SCALE` for the disc); `_spot()` keeps it on gentle
+   ground off the features, inside the rim and apart from the others; it runs again for every stage. The
    view draws them as billboards by `sprite` (sprites in `assets/sprites/objects/`, feet at the
    bottom); the HUD shows `prompt()` in range. Examples: `soul_font.gd` (interact + stand),
    `coffin.gd` (gold), `grave_mound.gd` (walk-in, a timed stat), `boss_gate.gd` (one press).
    The autotest's `objects:` line counts each kind (add yours in `Autotest._map_lines()`).
 3. Boss Gate: opening it sets `sim.boss_requested = true`; the boss's behaviour (`alaric_kit.gd`)
-   spawns him and calls `sim.clear_depth()` when he dies (ends the run as a clear). The Reckoning at
-   0:00 is `scripts/sim/reckoning.gd`, its numbers in `SpawnData.RECKONING_*`.
+   spawns him and calls `sim.clear_depth()` when he dies (the portal opens at the gate). The Reckoning at
+   a stage's 0:00 is `scripts/sim/reckoning.gd`, its numbers in `SpawnData.RECKONING_*`.
 
 ## Add a relic
 
@@ -167,10 +168,12 @@ off switch in the Arsenal. Never lock a tome an original weapon needs to evolve.
 
 ## Change the map
 
-The layout is `MapGen.generate()` from the run seed; `Ground.hills` / `Ground.ramps` hold the
-result and `Ground.height()` stays the one answer. Ramp rows are WorldData's format plus `"kind"`
-(`"ramp"` or `"line"`). Numbers (counts, size ranges, clearances) are in `map_data.gd`. MapGen runs
-before anything reads the ground; anything new it draws uses `sim.rng` and changes every seed's run.
+The layout is `MapGen.generate()` from the run seed and the stage number (`sim.map_rng`); `Ground.hills` /
+`Ground.features` hold the result and `Ground.height()` stays the one answer. A stage is a `StageData` row (disc
+and rim, feature counts, `shapes` overrides, hills kept, colours, clutter): a new stage is one row. A new feature
+kind is a `Features.Kind` value with its height function, a `MapData.SHAPES` row and a footprint case in
+`MapGen._make()`; keep every face meant to be ridden up under `MapData.RIDE_GRADE` (steeper is a wall).
+MapGen runs before anything reads the ground; anything new it draws changes every seed's maps.
 
 ## Add a HUD element
 

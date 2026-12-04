@@ -1,4 +1,4 @@
-## AlaricKit: Sir Alaric, the Gravebreaker, depth 1's boss (GDD §7), N1's kit rebuilt
+## AlaricKit: Sir Alaric, the Gravebreaker, stage 1's boss (GDD §7), N1's kit rebuilt
 ## for 3D around attacks dodged by moving. He arrives ALARIC_SPAWN_DISTANCE from the
 ## necromancer the first tick Sim.boss_requested is true (the Boss Gate sets it), with
 ## fixed HP (the same boss whenever the gate opens, × the depth's HP multiplier), and:
@@ -9,12 +9,13 @@
 ##   Wrath          below ALARIC_WRATH_AT of his HP (N1's phase 2): shorter cooldowns, faster walk,
 ##                  an immediate Call to Arms.
 ## While he lives the spawn timeline is held (Spawner.held): the fight is a duel with his guard.
-## His death calls Sim.clear_depth() (the depth is cleared). bar() feeds the HUD's boss bar.
+## His death calls Sim.clear_depth() (the stage's portal opens). bar() feeds the HUD's boss bar.
+## He arrives only on a stage whose row names his kind as its boss; until Marshal Vael and Seraphine
+## exist, their placeholder rows (EnemyData "vael", "seraphine") use this kit too, with the stage's HP.
 class_name AlaricKit
 extends CovenantKit
 
 const B := preload("res://scripts/data/boss_data.gd")
-const R := preload("res://scripts/data/run_data.gd")
 
 ## Swarm slot Sir Alaric holds (-1 = not spawned yet).
 var slot: int = -1
@@ -44,7 +45,7 @@ func boss_slot(sim: Sim) -> int:
 
 
 func step(sim: Sim, dt: float) -> void:
-	if sim.boss_requested and spawned_at < 0.0:
+	if sim.boss_requested and spawned_at < 0.0 and String(row()["id"]) == String(sim.stage["boss"]):
 		_arrive(sim)
 	super.step(sim, dt)
 	var i: int = boss_slot(sim)
@@ -76,12 +77,13 @@ func _arrive(sim: Sim) -> void:
 	var i: int = sim.spawner.spawn_at(sim, kind, q)
 	if i < 0:
 		return
-	var hp: float = float(row()["hp"]) * R.DEPTH_HP_MULT[sim.depth - 1]
+	var hp: float = float(row()["hp"]) * float(sim.stage["hp_mult"])
 	sim.swarm.hp[i] = hp  # fixed: no run-time growth
 	sim.swarm.hp_max[i] = hp
 	slot = i
 	slot_gen = sim.swarm.gen[i]
 	spawned_at = sim.t
+	sim.stage_log[-1]["boss_at"] = sim.stage_t()
 	taken_at_spawn = sim.damage_taken
 	call_left = B.ALARIC_CALL_FIRST
 
@@ -104,6 +106,7 @@ func _call_to_arms(sim: Sim, i: int) -> void:
 
 func on_death(sim: Sim, _i: int) -> void:
 	killed_at = sim.t
+	sim.stage_log[-1]["killed_at"] = sim.stage_t()
 	sim.clear_depth()
 
 

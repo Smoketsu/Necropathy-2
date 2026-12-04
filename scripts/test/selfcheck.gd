@@ -48,6 +48,10 @@
 ##      than it began; line and half-pipe kickers and the gap launch (the gap is cleared); a
 ##      quarter-pipe sends the rider back out; a bowl entered at speed is left through its exit lane.
 ##      Prints entry / exit speed and air time per feature.
+##  23. Stages (owner Dec 4, 2026): the boss's death opens a portal at the Boss Gate; stepping in during
+##      the Reckoning takes the run to stage 2 with the build kept (level, XP, weapons, tomes, relics,
+##      gold, max HP; PORTAL_HEAL healed), the clock back to 10:00, the Reckoning escaped, the enemies
+##      cleared and a new map and objects; the last stage's portal ends the run in victory.
 ##  21. Settings in the save: a fresh save holds SettingsData.DEFAULTS; changed settings written and
 ##      read back are the same; a number out of range is clamped, a wrong type gives its default, a
 ##      settings section of another version gives the defaults, and so does a corrupt file.
@@ -86,6 +90,7 @@ static func run() -> int:
 	_save_round_trip()
 	_settings_round_trip()
 	_feature_rides()
+	_stages()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -605,7 +610,7 @@ static func _feature_ground(kind: String) -> Ground:
 	rng.seed = 7
 	var g := Ground.new()
 	g.hills = []
-	g.features = [MapGen._make(kind, rng, Vector2.ZERO, 0.0)]
+	g.features = [MapGen._make(kind, {}, rng, Vector2.ZERO, 0.0)]
 	g.build_index()
 	return g
 
@@ -802,3 +807,45 @@ static func _walls() -> void:
 				t.step(inp)
 				none = none and t.wall == 0.0 and not t.on_wall
 	_check(none, "rideable grades (up to %.2f) never count as a wall: running, hopping and sliding as before" % [MapGen.MD.RIDE_GRADE + 0.2])
+
+
+static func _stages() -> void:
+	var sim := Sim.new(5)
+	sim.level = 12
+	sim.xp = 3.0
+	sim.gold = 77
+	sim.arsenal.add_weapon("skeleton_warrior")
+	sim.relics.grant(sim, Relics.index_of("leapers_skull"))
+	sim.hp = sim.max_hp * 0.5
+	var weapons: int = sim.arsenal.weapons.size()
+	var relics: int = sim.relics.total
+	var max_hp: float = sim.max_hp
+	var shape: float = sim.ground.height(60.0, 60.0) + sim.ground.height(-90.0, 30.0)
+	var k: int = sim.spawner.kind_index("recruit")
+	for i in 5:
+		sim.spawner.spawn_at(sim, k, Vector2(10.0 + float(i), 10.0))
+	sim.t = sim.stage_start + 650.0  # 0:50 into the Reckoning
+	var inp := PlayerInput.new()
+	sim.step(inp)
+	var reck: bool = sim.reckoning.active
+	sim.clear_depth()
+	sim.step(inp)
+	var gate: Vector3 = sim.portal.pos if sim.portal != null else Vector3.INF
+	var opened: bool = sim.portal != null
+	sim.motor.pos = gate
+	sim.motor.vel = Vector3.ZERO
+	sim.step(inp)  # steps into it: on to stage 2 at the end of this tick
+	var kept: bool = sim.level == 12 and is_equal_approx(sim.xp, 3.0) and sim.gold >= 77 and sim.arsenal.weapons.size() == weapons \
+			and sim.relics.total == relics and is_equal_approx(sim.max_hp, max_hp)
+	var healed: bool = sim.hp > max_hp * 0.5 + 1.0
+	var fresh: bool = sim.depth == 2 and sim.stage["id"] == StageData.STAGES[1]["id"] and sim.clock() > 599.9 and not sim.reckoning.active \
+			and sim.swarm.count == 0 and sim.portal == null and sim.objects[0] is BossGate and not sim.boss_requested \
+			and absf(sim.ground.height(60.0, 60.0) + sim.ground.height(-90.0, 30.0) - shape) > 0.01
+	sim.last_stage = 2
+	sim.clear_depth()
+	sim.step(inp)
+	sim.motor.pos = sim.portal.pos
+	sim.step(inp)
+	var won: bool = sim.state == Sim.State.CLEARED
+	_check(reck and opened and kept and healed and fresh and won,
+			"stages: Reckoning on %s, portal opened %s, build kept %s, healed %s, stage 2 fresh (clock 10:00, no Reckoning, no enemies, new map) %s, last portal wins %s" % [reck, opened, kept, healed, fresh, won])

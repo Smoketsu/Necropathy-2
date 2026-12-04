@@ -15,6 +15,7 @@
 ## (TOME_PREFERENCE order) only while a tome slot is spare beyond the paired tomes still to come;
 ## then heal or gold. With --weapons / --tomes given it takes no new weapon or tome outside those
 ## lists; when every card on an offer is refused it takes an unlisted tome before an unlisted weapon.
+## Once the stage's boss is dead it heads straight into the portal (ahead of everything).
 ## Points of interest (MapGen): with HP above POI_SAFE_HP it travels to the nearest unclaimed
 ## Soul Font or affordable coffin within POI_RANGE (and a grave mound within MOUND_DETOUR),
 ## after farming (before it, within POI_PREFER) and before the next ramp, presses Interact there, and runs loops inside a
@@ -104,6 +105,8 @@ const FONT_LOOP_RADIUS: float = 3.0  # TUNING (not in GDD), bot behaviour only
 ## it away from its kills too long; the lines are for players chasing speed).
 const SKIP_LINES: bool = true  # TUNING (not in GDD), bot behaviour only
 
+## The stage the bot's ramp choice belongs to (a new stage's map starts the choice over).
+var stage_seen: int = -1
 ## Index into sim.ground.features of the ramp being visited (the nearest other one is next; -1 = none chosen yet).
 var ramp: int = -1
 ## True while sliding down the current ramp, false while hopping to its top.
@@ -211,6 +214,11 @@ func _think(sim: Sim) -> PlayerInput:
 	var m: NecroMotor = sim.motor
 	var ramps: Array[Dictionary] = sim.ground.features
 	var p := Vector2(m.pos.x, m.pos.z)
+	if sim.depth != stage_seen:
+		stage_seen = sim.depth
+		ramp = -1
+		sliding = false
+		phase_time = 0.0
 	if ramp < 0:
 		ramp = _next_ramp(ramps, p)
 	var r: Dictionary = ramps[ramp]
@@ -233,7 +241,7 @@ func _think(sim: Sim) -> PlayerInput:
 	if fighting:
 		sliding = false
 	var poi: MapObject = null if sliding or fighting else _poi(sim, p)
-	var urgent: bool = poi is BossGate or (poi is SoulFont and (poi as SoulFont).woken) \
+	var urgent: bool = poi is BossGate or poi is Portal or (poi is SoulFont and (poi as SoulFont).woken) \
 		or poi is Coffin \
 		or (poi != null and p.distance_to(Vector2(poi.pos.x, poi.pos.z)) < POI_PREFER)
 	if urgent and dash_slide_left <= 0.0:
@@ -329,6 +337,8 @@ func _steer(m: NecroMotor, to_goal: Vector2, threat: bool) -> void:
 ## is ready to evolve, else within POI_RANGE after POI_START), then the nearest unclaimed font or affordable
 ## coffin within POI_RANGE, or grave mound within MOUND_DETOUR. sim.objects is in a fixed order.
 func _poi(sim: Sim, p: Vector2) -> MapObject:
+	if sim.portal != null:
+		return sim.portal  # the stage's boss is dead: on to the next stage (it also escapes the Reckoning)
 	var best: MapObject = null
 	var best_d: float = INF
 	var safe: bool = sim.hp >= sim.max_hp * POI_SAFE_HP
