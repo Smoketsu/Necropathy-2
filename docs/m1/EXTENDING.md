@@ -49,6 +49,15 @@ and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
    and cast flash; a lightning-like link is one `sim.fx.add(FxEvents.Kind.ARC, from, 0.0, id, to)` per link.
    A weapon that slows keeps a `SlowList` (`weapons/slow_list.gd`) and calls `slow()` / `step()`. Effect
    colours per id (base, evolved) are one row in `FxData.WEAPON_COLORS`.
+   Anything else the spell must show (a swing, a beam, a telegraph circle, a cloud, an aura ring, a tether) is
+   its view-only `marks(sim, out)` override (`Weapon.marks()` lists the shapes: arc, ring, disc, glow, beam,
+   tether; `"anchor": true` keeps a shape on the necromancer's drawn position); WorldFx draws them in the
+   weapon's colour. Fixed rules that no level changes (tick times, caps) go in a data file such as
+   `spell_data.gd`; a pack search is `PackFinder.densest()`; a damage-over-time ticks every N s and calls
+   `damage_enemy()` per enemy per tick (never every frame). A spell that shows its own counts on the autotest's
+   `spells:` line has a `report() -> String` and its id in that line's list. Examples: the six M2 spells
+   (`flaming_sword.gd` … `soul_siphon.gd`). A "take more damage" effect is never stored on the enemy: it is
+   one multiplier read once per hit in `Sim.damage_enemy()` (Wither's `vulnerable_mult()`).
 
 3. Its evolution: one row in `EvolutionData.ROWS` (`scripts/data/evolution_data.gd`) naming the
    weapon, the evolved name / desc / icon / sprite, and `gains` (added once) and `mult` (multiplied

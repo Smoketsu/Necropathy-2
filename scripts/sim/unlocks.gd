@@ -44,14 +44,14 @@ static func row_for(id: String, rows: Array = UD.ROWS) -> Dictionary:
 
 
 ## This run's value of every condition type (see UnlockData): depth bosses killed, weapons evolved,
-## level, enemies killed, s survived past 0:00.
+## level, enemies killed, s survived past 0:00, gold picked up.
 static func counters(sim: Sim) -> Dictionary:
 	var bosses: int = 0
 	for k in E.KINDS.size():
 		if E.KINDS[k].get("boss", false):
 			bosses += sim.spawner.killed[k]
 	var past: float = sim.reckoning.lasted(sim) if sim.reckoning.active else 0.0
-	return {"boss_kills": bosses, "evolutions": sim.arsenal.evolved_at.size(), "level": sim.level, "kills": sim.kills, "reckoning_s": int(past)}
+	return {"boss_kills": bosses, "evolutions": sim.arsenal.evolved_at.size(), "level": sim.level, "kills": sim.kills, "reckoning_s": int(past), "gold": sim.gold_picked}
 
 
 ## The rows (in table order) whose condition the counters meet and that are not earned yet.

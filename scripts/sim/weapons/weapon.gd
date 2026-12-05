@@ -118,6 +118,20 @@ func bodies(_sim: Sim, _out: PackedVector3Array) -> void:
 	pass
 
 
+## Appends this weapon's effect shapes for the view this frame (override; WorldFx draws them in the
+## weapon's colour). Each is a Dictionary with "type" and its keys (positions in sim space, m):
+##   "arc"    at (centre), yaw (rad, 0 = +x), r, half (half-angle, rad), u (sweep 0..1), flip (bool): a crescent;
+##   "ring"   at (x, z used; laid on the highest ground under it), r, w (band share 0..1): a ground ring;
+##   "disc"   at, r: a soft glow laid flat on the ground (a cloud, burning ground);
+##   "glow"   at, r: a soft glow facing the camera;
+##   "beam"   at, to, w (half-width, m): a straight beam;
+##   "tether" at, to, w, seed (float): a jagged soul line;
+## plus optional "k" (strength 0..1, default 1) and "anchor" (true: the shape follows the necromancer's
+## drawn position, so it keeps up with him between ticks). View only: nothing here changes the sim.
+func marks(_sim: Sim, _out: Array) -> void:
+	pass
+
+
 ## Advances the weapon one tick (override).
 func step(_sim: Sim, _dt: float) -> void:
 	pass

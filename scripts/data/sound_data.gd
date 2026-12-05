@@ -51,6 +51,15 @@ const SOUNDS: Dictionary = {  # TUNING (not in GDD), all rows
 	"arrow": {"file": "frost_bolt", "takes": 2, "db": -16.0, "pitch": 1.25, "var": 0.08, "gap": 70, "voices": 2, "prio": 0},
 	"shroud": {"file": "death_nova", "takes": 1, "db": -10.0, "pitch": 1.2, "var": 0.05, "gap": 200, "voices": 1, "prio": 2},
 	"blast_misc": {"file": "corpse_burst", "takes": 2, "db": -13.0, "pitch": 1.0, "var": 0.08, "gap": 90, "voices": 2, "prio": 1},
+	# The M2 spells (GDD §15.0 "Six more spells"): existing samples, new rows.
+	"sword_swing": {"file": "warrior_bash", "takes": 2, "db": -9.0, "pitch": 0.7, "var": 0.06, "gap": 200, "voices": 1, "prio": 2},
+	"ray_cast": {"file": "priest_ward", "takes": 1, "db": -11.0, "pitch": 1.5, "var": 0.04, "gap": 300, "voices": 1, "prio": 1},
+	"meteor_mark": {"file": "boss_telegraph", "takes": 1, "db": -16.0, "pitch": 1.5, "var": 0.05, "gap": 250, "voices": 1, "prio": 1},
+	"meteor_impact": {"file": "boss_impact", "takes": 1, "db": -9.0, "pitch": 1.15, "var": 0.08, "gap": 90, "voices": 3, "prio": 2},
+	"plague_cast": {"file": "corpse_burst", "takes": 2, "db": -14.0, "pitch": 0.6, "var": 0.06, "gap": 300, "voices": 1, "prio": 1},
+	"wither_pulse": {"file": "death_nova", "takes": 1, "db": -26.0, "pitch": 0.55, "var": 0.03, "gap": 900, "voices": 1, "prio": 0},
+	"siphon_drain": {"file": "siphon_hit", "takes": 2, "db": -20.0, "pitch": 0.8, "var": 0.06, "gap": 450, "voices": 1, "prio": 0},
+	"rapture_burst": {"file": "death_nova", "takes": 1, "db": -12.0, "pitch": 1.5, "var": 0.06, "gap": 150, "voices": 2, "prio": 1},
 	# Enemies.
 	"holy_ground": {"file": "priest_ward", "takes": 1, "db": -12.0, "pitch": 1.0, "var": 0.05, "gap": 250, "voices": 2, "prio": 1},
 	"banner": {"file": "boss_impact", "takes": 1, "db": -14.0, "pitch": 1.3, "var": 0.05, "gap": 300, "voices": 1, "prio": 1},
@@ -88,7 +97,7 @@ const SOUNDS: Dictionary = {  # TUNING (not in GDD), all rows
 }
 
 ## A spell's cast (FxEvents CAST) by weapon id -> sound id; others play CAST_DEFAULT.
-const CAST_SOUNDS: Dictionary = {"bone_spear": "spear_cast"}  # TUNING (not in GDD)
+const CAST_SOUNDS: Dictionary = {"bone_spear": "spear_cast", "flaming_sword": "sword_swing", "death_ray": "ray_cast", "meteor_call": "meteor_mark", "plague_cloud": "plague_cast", "wither": "wither_pulse", "soul_siphon": "siphon_drain"}  # TUNING (not in GDD)
 ## See CAST_SOUNDS.
 const CAST_DEFAULT: String = "bolt_cast"  # TUNING (not in GDD)
 ## A hit (FxEvents HIT) by weapon id -> sound id; others play HIT_DEFAULT.
@@ -102,6 +111,7 @@ const BLAST_SOUNDS: Dictionary = {  # TUNING (not in GDD)
 	"curse_skull": "curse", "coin_jar": "jar_break", "evo_altar": "altar",
 	"vael_volley": "volley_land", "vael_phalanx": "banner", "vael_rally": "banner",
 	"seraphine_beam": "beam", "seraphine_judgment": "judgment", "seraphine_blink": "blink",
+	"meteor_call": "meteor_impact", "soul_siphon": "rapture_burst",
 }
 ## See BLAST_SOUNDS.
 const BLAST_DEFAULT: String = "blast_misc"  # TUNING (not in GDD)

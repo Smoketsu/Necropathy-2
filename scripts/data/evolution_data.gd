@@ -25,7 +25,18 @@
 ##   second_delay  Shadow Blast: s between the blast and its second detonation;
 ##   catch_burst   Orb Shield: share of the orb's damage a caught enemy bolt bursts for, 0+;
 ##   catch_radius  Orb Shield: radius of that burst, m (× Area);
-##   (pierce, catch_burst and catch_radius are the keys no weapon row starts with; the others add to the row's own keys.)
+##   back          Flaming Sword: 1 = the swing also cuts (and burns) the same arc behind him (int);
+##   sweeps        Death Ray: full circles the beam turns each cast (int; the row starts at 1);
+##   cluster       Meteor Call: smaller strikes ringed around each meteor (int);
+##   cluster_spread Meteor Call: how far out those strikes land, m;
+##   cluster_radius Meteor Call: their radius, share of the meteor's, 0..1;
+##   cluster_damage Meteor Call: their damage, share of the meteor's, 0..1;
+##   rot           Plague Cloud: share of the cloud's damage a rotting enemy takes per ROT_TICK, 0+;
+##   rot_time      Plague Cloud: s a rot lasts (× Duration; refreshed while in a cloud);
+##   spread        Plague Cloud: farthest the rot leaps to the next enemy, m;
+##   burst         Soul Siphon: share of the drain's damage a bound enemy's death bursts for, 0+;
+##   burst_radius  Soul Siphon: radius of that burst, m;
+##   (pierce, catch_burst, catch_radius, back, cluster*, rot*, spread, burst* are the keys no weapon row starts with; the others add to the row's own keys.)
 class_name EvolutionData
 extends RefCounted
 
@@ -126,5 +137,75 @@ const ROWS: Array[Dictionary] = [
 		# Added Dec 3, 2026. Lv8 + Chains of the Damned = 56 dmg × 10 enemies / 0.88 s ~636 on a pack of 10, slow 40%.
 		"gains": {"chains": 3, "jump": 1.5, "slow": 0.15},  # TUNING (not in GDD), N1 Chains of the Damned
 		"mult": {"damage": 1.4, "interval": 0.8},  # TUNING (not in GDD)
+	},
+	{
+		"id": "sword_at_the_gate",  # GDD §5
+		"weapon": "flaming_sword",
+		"name": "Sword at the Gate",
+		"desc": "The blade cuts ahead and behind at once, farther and hotter; the arcs burn longer.",
+		"icon": "res://assets/icons/sword_at_the_gate.png",
+		"sprite": "res://assets/sprites/orb.png",
+		# Added Dec 5, 2026. Lv8 + Sword at the Gate = 118 dmg / 1.2 s both ways, reach 5.4 m, burn 1.1/s: ~170 per enemy,
+		# ~1000 on 3 ahead and 3 behind (Death Knight ~1200-1800 on a pack).
+		"gains": {"back": 1, "range": 0.8, "burn": 0.3},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "event_horizon",  # GDD §5
+		"weapon": "death_ray",
+		"name": "Event Horizon",
+		"desc": "The beam reaches farther and turns twice round every cast.",
+		"icon": "res://assets/icons/event_horizon.png",
+		"sprite": "res://assets/sprites/orb.png",
+		# Added Dec 5, 2026. Lv8 + Event Horizon = 2 passes × 55 dmg / 2.2 s = 50 per enemy within 16 m, ~600 with 12 in reach.
+		"gains": {"sweeps": 1, "range": 2.0},  # TUNING (not in GDD)
+		"mult": {"damage": 1.3},  # TUNING (not in GDD)
+	},
+	{
+		"id": "extinction_event",  # GDD §5
+		"weapon": "meteor_call",
+		"name": "Extinction Event",
+		"desc": "Every meteor brings a ring of smaller strikes crashing down around it.",
+		"icon": "res://assets/icons/extinction_event.png",
+		"sprite": "res://assets/sprites/corpse_boulder_burning.png",
+		# Added Dec 5, 2026. Lv8 + Extinction Event = 2 meteors of 168 dmg, each ringed by 4 strikes of 84 dmg (2.2 m, 3.5 m
+		# out) every 2.3 s: a crowd around a pack takes ~900.
+		"gains": {"cluster": 4, "cluster_spread": 3.5, "cluster_radius": 0.6, "cluster_damage": 0.5},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "pestilence",  # GDD §5
+		"weapon": "plague_cloud",
+		"name": "Pestilence",
+		"desc": "Enemies the cloud touches rot, and the rot leaps from enemy to enemy.",
+		"icon": "res://assets/icons/pestilence.png",
+		"sprite": "res://assets/sprites/orb.png",
+		# Added Dec 5, 2026. Lv8 + Pestilence = 4 clouds of 27 dmg a tick (53 DPS inside), and every rotting enemy (up to 24)
+		# takes 13 a tick (27 DPS) for 3 s, passing it on within 3 m (a first try with 48 at 0.6 out-damaged everything).
+		"gains": {"clouds": 1, "rot": 0.5, "rot_time": 3.0, "spread": 3.0},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "necrotic_blight",  # GDD §5
+		"weapon": "wither",
+		"name": "Necrotic Blight",
+		"desc": "The blight spreads wider, bites deeper and drags every enemy inside to a crawl.",
+		"icon": "res://assets/icons/necrotic_blight.png",
+		"sprite": "res://assets/sprites/orb.png",
+		# Added Dec 5, 2026. Lv8 + Necrotic Blight = 18 dmg / 0.5 s = 36 DPS in 5.2 m, shred +45%, enemies inside 25% slower.
+		"gains": {"vuln": 0.15, "slow": 0.25},  # TUNING (not in GDD)
+		"mult": {"damage": 1.5, "radius": 1.3},  # TUNING (not in GDD)
+	},
+	{
+		"id": "soul_rapture",  # GDD §5
+		"weapon": "soul_siphon",
+		"name": "Soul Rapture",
+		"desc": "Two more tethers bite harder and heal more; a bound enemy that dies bursts.",
+		"icon": "res://assets/icons/soul_rapture.png",
+		"sprite": "res://assets/sprites/orb.png",
+		# Added Dec 5, 2026. Lv8 + Soul Rapture = 6 tethers × 27 dmg / 0.5 s = 324 on the strongest, bursts of 40 within
+		# 2.5 m on each kill; heal held to 6 HP/s.
+		"gains": {"tethers": 2, "heal_cap": 2, "burst": 1.5, "burst_radius": 2.5},  # TUNING (not in GDD)
+		"mult": {"damage": 1.5},  # TUNING (not in GDD)
 	},
 ]

@@ -129,7 +129,10 @@ autotest and the self-check never read or write it and play with everything unlo
   gets a row in `scripts/data/unlock_data.gd` and an on / off switch in the Arsenal once unlocked.
 - **Locked today** (`UnlockData.ROWS`; each condition is met in one normal run): Leaper's Skull (evolve any weapon),
   Sled of Ribs (kill 1,000 enemies), Gravedigger's Lodestone (reach level 30), Tome of the Pact (defeat Sir Alaric),
-  Tome of Fate (survive 1:00 of the Reckoning). Neither tome is any weapon's evolution pair.
+  Tome of Fate (survive 1:00 of the Reckoning). Neither tome is any weapon's evolution pair. The six M2 spells
+  (GDD §15.0 "Six more spells"): Soul Siphon (kill 500 enemies), Plague Cloud (reach level 15), Wither (survive 0:30
+  of the Reckoning), Death Ray (evolve two weapons), Meteor Call (pick up 200 gold: the new `gold` counter) and Flaming
+  Sword (defeat two stage bosses), all in one run.
 - **One path:** `Unlocks.offerable(sim.blocked, id)`, read by the card draw (`LevelUps`) and the relic roll
   (`Relics.roll()`). `Sim.blocked` is plain data built from the save once, before the run (`SaveGame.blocked()`),
   so a seed with the same set always plays the same run.
@@ -227,6 +230,7 @@ scripts/data/                       every tunable number, no logic
   view_data.gd, ui_data.gd          camera, sprite scale, colours; HUD fonts, sizes, colours
   model_data.gd                     which figures are 3D models, bake frames, walk rate, turn rate, ghost look
   debug_data.gd                     the debug menu's keys, spawn counts, cheat amounts, panel size
+  spell_data.gd                     the M2 spells' fixed rules: tick times, caps, heights, the pack search, the heal bucket
   fx_data.gd                        the combat effects: slash arc, warrior swing, bursts, trails, rings, puffs, colours per weapon, caps (view only)
 scripts/sim/                        the simulation (headless)
   sim.gd                            one run: state, clock, damage_enemy() / damage_player() single paths, XP, tallies
@@ -235,7 +239,10 @@ scripts/sim/                        the simulation (headless)
   weapons/weapon.gd, spell.gd, summon_class.gd   weapon bases (levels, rarity gains; cast; ghost strikes / shots)
   weapons/shadow_bolt.gd, bone_spear.gd, shadow_blast.gd   the spells (homing bolt, piercing line, blast)
   weapons/orb_shield.gd, soul_chains.gd   the orbit (orbs that hit on contact, catch bolts) and the lightning chain
-  weapons/slow_list.gd              the slows one weapon puts on enemies (Shadow Blast, Soul Chains)
+  weapons/slow_list.gd              the slows one weapon puts on enemies (Shadow Blast, Soul Chains, Necrotic Blight)
+  weapons/flaming_sword.gd, death_ray.gd, meteor_call.gd   the M2 spells: his flaming slash, the sweeping beam, the sky strike
+  weapons/plague_cloud.gd, wither.gd, soul_siphon.gd       the lingering cloud, the aura (its shred read in damage_enemy()), the drain tether
+  weapons/pack_finder.gd            "where is the densest pack?" for Meteor Call and Plague Cloud
   weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, aimed arrows, pounce)
   debug_cheats.gd                   the debug menu's actions, each through the sim's own single paths; god / stop-spawning flags
   fx_events.gd                      append-only fight events (hit, death, blast, cast) for the view's effects; filled only when a view attaches it
@@ -322,7 +329,11 @@ assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Co
                                     icons orb_shield, eclipse_ward, soul_chains, chains_of_the_damned (icons/, same names) and the
                                     relic icons relic_leapers_skull (N1 pack_leap), relic_step_shroud (grave_step), relic_sled_ribs
                                     (sharpened_bones), relic_lodestone (powerup_magnet); the Dec 4 bosses, unchanged from N1's
-                                    `assets/sprites/bosses/`: vael.png (120 px, 4.3 m) and seraphine.png (130 px, 4.7 m)
+                                    `assets/sprites/bosses/`: vael.png (120 px, 4.3 m) and seraphine.png (130 px, 4.7 m); the
+                                    Dec 5 M2 spells, unchanged from N1: icons flaming_sword, sword_at_the_gate, death_ray,
+                                    event_horizon, meteor_call, extinction_event, plague_cloud, pestilence, wither,
+                                    necrotic_blight, soul_siphon, soul_rapture (`sprites/icons/`, same names) and the falling
+                                    meteor corpse_boulder_burning.png (`sprites/projectiles/`)
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
 assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and three of its songs (see Sound)
 ```
@@ -358,6 +369,21 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   unstruck one within 4 m (× Area), 3-7 enemies, each hit and slowed 25% for 1 s (× Duration); paired with
   the Tome of Lingering, it evolves into **Chains of the Damned** (10 enemies, longer leaps, 40% slow, ×1.4,
   faster).
+  **The M2 spells** (GDD §15.0 "Six more spells"; all unlockable, see Save, Arsenal and unlocks): **Flaming Sword**
+  (Tome of Ruin): every 1.4 s (1.2 from Lv 5) he swings a great flaming blade, cutting every enemy within 4 m (× Area)
+  and 57° either side of the way he faces (72° from Lv 6), forehand then backhand; from Lv 4 the flame lingers in the
+  arc for 1.5 s (× Duration), burning what stands in it; **Sword at the Gate** cuts ahead and behind at once, farther
+  and hotter. **Death Ray** (Tome of Insight): a beam from the staff turns a full circle in 1 s, 11-14 m long, and
+  sears each enemy it passes once a turn; **Event Horizon** turns twice a cast, farther. **Meteor Call** (Tome of
+  Reach): a circle (2.8-3.6 m, × Area) marks the densest pack within 18 m, led a little toward him, and 1 s later a
+  meteor falls on it (two packs from Lv 6); **Extinction Event** rings each meteor with four smaller strikes. **Plague
+  Cloud** (Tome of Lingering): a cloud settles on the densest pack within 14 m for 4-5 s (× Duration) and hits all
+  inside every 0.5 s, 2-3 clouds alive; **Pestilence** makes the touched rot, and the rot leaps enemy to enemy (24 at
+  most). **Wither** (Tome of Flesh): a 3.2-4.0 m field (× Area) around him ticks every 0.5 s, and enemies inside take
+  +15-30% from every other weapon (one multiplier in `Sim.damage_enemy()`, never stacked, +80% at most); **Necrotic
+  Blight** is wider, deeper (+45%) and slows. **Soul Siphon** (Tome of Hunger): 2-4 soul tethers bind the strongest
+  enemies within 9-10.5 m and drain them every 0.5 s, healing him by 10-15% of the drain but never more than 2-4 HP/s
+  (6 as **Soul Rapture**, whose bound enemies burst when they die); a tether breaks out of range.
   Ghost classes share the Bone Ring (melee on it, ranged and support inside and above), up to 40.
   The Skeleton Warrior is a small squad (1 ghost, 4 at Lv 8, 5 as the Death Knight) that never leaves
   its posts: each slashes every enemy in a cone in front of itself (reach 2.6 m × Strike Range, ±52°).
@@ -503,6 +529,10 @@ host: ghosts=… attacks=… ring_radius=…
 shots: fired=…
 orb_shield: not held | caught_bolts=…              enemy bolts the orbs caught
 soul_chains: not held | casts=… links=… avg_chain=…
+spells: none held | <id> <counts> | …             each held M2 spell: flaming_sword swings / cuts / burns, death_ray sweeps /
+                                                 struck, meteor_call meteors / landed_on_enemies / struck, plague_cloud clouds /
+                                                 enemy_ticks / rotted / spread, wither pulses / touched / shred_bonus (HP the shred
+                                                 added to other weapons), soul_siphon drains / drained / healed / bursts
 pickups: crystals=… xp=… gold=… gold_held=… lying=…
 enemies: spawned=… killed=… peak_alive=… alive_end=… killed/spawned: <kind> k/s, …
 player: hp_end=…/max damage_taken=… deaths=… pos=(…)
@@ -593,6 +623,14 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   llvmpipe at 1280×720 with ~300 enemies: ~0.2 ms of script per frame; 104 ms/frame with effects against 93 ms
   without (software blending, so pessimistic). Not measured on a real GPU or the Web build. Enemy bolts add up to 200
   trails and a burst each where they end (same MultiMesh). Left out: Bone Hounds' flight trails, per-instance randomness.
+- The M2 spells' effects (GDD §15.0 "Six more spells") are up to 160 more quads in the same MultiMesh, described by
+  each weapon's view-only `Weapon.marks()` (the sword's crescents and burning arcs, the beam with three after-images,
+  the meteor's filling circles, the clouds' discs and drifting puffs, the aura rings, the tethers as jagged soul lines)
+  and drawn by `WorldFx._weapon_marks()`; the beam is a new procedural shape (5 in `shaders/fx.gdshader`). Not
+  measured on a real GPU. Flaming Sword cuts only ahead of where he last moved (the GDD's shape), so at speed with the
+  crowd behind him it swings rarely (11-24 swings in 150 s of a fast stage-3 bot run against ~100 in 240 s on stage 1).
+  Screenshots (xvfb, `--shot-spell=ID[:evo]` stages it at Lv 8 with a ring of tough, nearly still footmen):
+  `docs/models/spell_*.png`.
 - Model reactions (GDD §15.0 "Reactions on the models") are read from the sim's plain data between frames (a slot's HP
   dropping, a slot emptying, the contact reach, `damage_taken` rising); nothing new is recorded by the sim. Corpses: at
   most 64 baked ones at once (oldest dropped), one extra draw call per crowd model, dithered fade (no blending); Sir

@@ -4,7 +4,8 @@
 ## flash, death puffs and a flash at the staff on each spell cast, coloured per weapon
 ## (an evolution brighter, bigger and recoloured), and the enemies' bolts: a crimson-gold
 ## trail behind each and a burst where it ends (read from HostileShots), Soul Chains' lightning links
-## (jagged flashes, from ARC events) and a glow and orbit trail on each Orb Shield orb. Everything is one MultiMesh of 2 × 2
+## (jagged flashes, from ARC events), a glow and orbit trail on each Orb Shield orb, and every held weapon's own
+## shapes from Weapon.marks() (the M2 spells' swings, beams, telegraphs, clouds, auras and tethers). Everything is one MultiMesh of 2 × 2
 ## quads with the procedural additive shader (shaders/fx.gdshader): one draw call, no
 ## textures; each frame the instances are written into one float buffer and handed over in
 ## one call. The pooled effects (bursts, puffs, rings, flashes) live in a fixed ring of
@@ -20,7 +21,7 @@ const C := preload("res://scripts/data/combat_data.gd")
 const HD := preload("res://scripts/data/hostile_data.gd")
 
 ## Shape ids of the shader (INSTANCE_CUSTOM.x).
-enum Shape { DOT, RING, CRESCENT, STREAK, BOLT }
+enum Shape { DOT, RING, CRESCENT, STREAK, BOLT, BEAM }
 
 ## Floats per instance in the MultiMesh buffer: a 3 × 4 transform, a colour, custom data.
 const STRIDE: int = 20
@@ -86,7 +87,7 @@ func _ready() -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = quad
-	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.TRAIL_CAP + FX.HOSTILE_TRAIL_CAP + FX.BODY_FX_CAP
+	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.TRAIL_CAP + FX.HOSTILE_TRAIL_CAP + FX.BODY_FX_CAP + FX.SPELL_FX_CAP
 	mm.visible_instance_count = 0
 	multimesh = mm
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -128,6 +129,7 @@ func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
 	_trails(sim)
 	_hostile(sim)
 	_bodies(sim, sprites)
+	_weapon_marks(sim, sprites)
 	_pool()
 	if n > 0:
 		mm.buffer = buf
@@ -336,6 +338,59 @@ func _slashes(sim: Sim, sprites: WorldSprites) -> void:
 		col.a *= 1.0 - u * u  # holds, then fades out
 		var at: Vector3 = sprites.ghost_at[g] + Vector3(0.0, FX.SLASH_HEIGHT, 0.0)
 		emit(Shape.CRESCENT, at, right * r, fwd * r, Vector3.UP * r, col, u, FX.SLASH_INNER, float(w.stats["arc"]))
+
+
+## Every held weapon's own shapes this frame (Weapon.marks(): the six M2 spells' swings, beams,
+## telegraphs, clouds, auras and tethers), in its colour; at most SPELL_FX_CAP of them. Flat shapes lie
+## on the highest ground under them; anchored ones follow the necromancer's drawn position.
+func _weapon_marks(sim: Sim, sprites: WorldSprites) -> void:
+	var shift: Vector3 = sprites.player_pos - sim.motor.pos
+	var list: Array = []
+	var start: int = n
+	for w: Weapon in sim.arsenal.weapons:
+		list.clear()
+		w.marks(sim, list)
+		if list.is_empty():
+			continue
+		var look: Array = _look(sim, w.id)
+		for m: Dictionary in list:
+			if n - start >= FX.SPELL_FX_CAP:
+				return
+			var col: Color = look[0]
+			col.a *= float(m.get("k", 1.0))
+			var off: Vector3 = shift if m.get("anchor", false) else Vector3.ZERO
+			var at: Vector3 = m["at"] + off
+			match String(m["type"]):
+				"arc":
+					var yaw: float = m["yaw"]
+					var r: float = m["r"]
+					var fwd := Vector3(cos(yaw), 0.0, sin(yaw))
+					var right := Vector3(-fwd.z, 0.0, fwd.x) * (-1.0 if m.get("flip", false) else 1.0)
+					emit(Shape.CRESCENT, at, right * r, fwd * r, Vector3.UP * r, col, float(m.get("u", 0.5)), FX.SPELL_ARC_INNER, float(m["half"]))
+				"ring", "disc":
+					var r2: float = m["r"]
+					var gy: float = sim.ground.height(at.x, at.z)
+					for j in FX.RING_SAMPLES:
+						var ang: float = TAU * float(j) / float(FX.RING_SAMPLES)
+						gy = maxf(gy, sim.ground.height(at.x + cos(ang) * r2, at.z + sin(ang) * r2))
+					var g := Vector3(at.x, gy + FX.RING_LIFT, at.z)
+					if m["type"] == "ring":
+						emit(Shape.RING, g, Vector3(r2, 0.0, 0.0), Vector3(0.0, 0.0, -r2), Vector3(0.0, r2, 0.0), col, 0.0, float(m.get("w", FX.RING_WIDTH)), 0.0)
+					else:
+						emit(Shape.DOT, g, Vector3(r2, 0.0, 0.0), Vector3(0.0, 0.0, -r2), Vector3(0.0, r2, 0.0), col, 0.0, 0.0, 0.0)
+				"glow":
+					var r3: float = m["r"]
+					emit(Shape.DOT, at, cam_basis.x * r3, cam_basis.y * r3, cam_basis.z * r3, col, 0.0, 0.0, 0.0)
+				"beam", "tether":
+					var to: Vector3 = m["to"] + off
+					var v: Vector3 = (to - at) * 0.5
+					var mid: Vector3 = at + v
+					var side: Vector3 = v.cross(cam_pos - mid)
+					if side.length_squared() < 0.0001 or v.length_squared() < 0.0001:
+						continue
+					side = side.normalized() * float(m["w"])
+					var bolt: bool = m["type"] == "tether"
+					emit(Shape.BOLT if bolt else Shape.BEAM, mid, v, side, v.cross(side).normalized() * 0.01, col, 0.25 if bolt else 0.0, float(m.get("seed", 0.0)), 0.0)
 
 
 ## Writes one instance: shape, centre, the quad's x / y / z axes (half-extents, m), colour,

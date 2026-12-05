@@ -133,6 +133,14 @@ var cheated: bool = false
 var blocked: Dictionary = {}
 ## Scratch list for area damage (kept apart from the swarm's own scratch list).
 var area_hits: PackedInt32Array = PackedInt32Array()
+## Wither's field around the necromancer's body centre (GDD §5, §15.0 "Six more spells"): its radius, m
+## (0 = no Wither held), and the extra damage share enemies inside take from every other weapon, 0..0.8.
+## Set by WitherSpell each tick; read once per hit in damage_enemy() through WitherSpell.vulnerable_mult().
+var vuln_radius: float = 0.0
+## See vuln_radius.
+var vuln_share: float = 0.0
+## Extra damage that field gave other weapons this run, HP, only HP actually removed (the autotest's spells line).
+var vuln_bonus: float = 0.0
 
 # --- Run tallies (the autotest and the results panel read these) ----------------------
 
@@ -375,6 +383,10 @@ func damage_enemy(i: int, amount: float, source: String) -> void:
 	var b: EnemyBehavior = spawner.behaviours[swarm.kind[i]]
 	if b != null:
 		amount *= b.damage_taken_mult(self, i)  # a boss's punish window (1 for everything else)
+	if vuln_radius > 0.0:  # Wither's shred: one multiplier, read once per hit, never stored on the enemy
+		var vm: float = WitherSpell.vulnerable_mult(motor.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0), vuln_radius, vuln_share, source, swarm.centre(i))
+		vuln_bonus += minf(amount * (vm - 1.0), maxf(0.0, swarm.hp[i] - amount))
+		amount *= vm
 	damage_by[source] = float(damage_by.get(source, 0.0)) + minf(amount, swarm.hp[i])
 	swarm.hp[i] -= amount
 	if fx != null:

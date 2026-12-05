@@ -10,7 +10,9 @@
 ## HP when it arrives (to see a later phase) and `--shot-god` keeps the necromancer alive. `--shot-evo=card` stages a Mastered Shadow Bolt (and a Lv 30 Bone Spear,
 ## two-digit levels on the HUD) with a level-up owed, so the gold Evolve card shows; `--shot-evo=altar`
 ## stages a Ready Shadow Bolt and starts the nearest Evolution Altar's challenge with the necromancer at it
-## (the stand-in levels go through DebugCheats, so the HUD shows DEBUG; no XP is gained in the altar scene). View only otherwise: the sim is
+## (the stand-in levels go through DebugCheats, so the HUD shows DEBUG; no XP is gained in the altar scene).
+## `--shot-spell=ID` (or `ID:evo`) stages weapon ID at Lv 8 (evolved with `:evo`), no XP, and a ring of tough
+## footmen around the necromancer (the M2 spell shots). View only otherwise: the sim is
 ## stepped as in any run.
 class_name ShotTool
 extends RefCounted
@@ -45,6 +47,10 @@ var boss_hp: float = -1.0
 var boss_hp_done: bool = false
 ## `--shot-god`: the necromancer takes no damage (Sim.god) during the shot.
 var god: bool = false
+## `--shot-spell=`: the weapon id to stage at Lv 8 ("" = none), and whether to evolve it.
+var spell: String = ""
+## See spell.
+var spell_evo: bool = false
 
 
 ## Reads the --shot options from the command line (path stays "" without --shot).
@@ -69,6 +75,10 @@ static func from_args(args: PackedStringArray) -> ShotTool:
 			s.boss_hp = float(a.get_slice("=", 1))
 		elif a == "--shot-god":
 			s.god = true
+		elif a.begins_with("--shot-spell="):
+			var v2: String = a.get_slice("=", 1)
+			s.spell = v2.get_slice(":", 0)
+			s.spell_evo = v2.ends_with(":evo")
 		elif a.begins_with("--shot-evo="):
 			s.evo = a.get_slice("=", 1)
 		elif a == "--shot-nofog":
@@ -96,6 +106,21 @@ func start(sim: Sim) -> void:
 					sim.motor.pos.y = sim.ground.height(sim.motor.pos.x, sim.motor.pos.z)
 					(o as EvoAltar).start(sim)
 					break
+	if spell != "":
+		DebugCheats.weapon_up(sim, spell)
+		DebugCheats.weapon_up(sim, spell, R.EVO_READY_WEAPON - 1)
+		if spell_evo:
+			DebugCheats.force_evolve(sim, spell)
+		sim.stats.add(StatData.Stat.XP_GAIN, 0.0, -1.0)  # no level-up screen covers the shot
+		DebugCheats.spawn(sim, "footman", 36)
+		for i in sim.swarm.hp.size():
+			if sim.swarm.alive[i] == 1:
+				sim.swarm.hp[i] *= 30.0  # tough, so they live to be seen
+				sim.swarm.speed[i] *= 0.05  # and nearly still, so they stay spread around him
+				if spell == "flaming_sword":  # a short reach: pull the ring in to 3-5 m
+					var m0: Vector3 = sim.motor.pos
+					sim.swarm.xs[i] = m0.x + (sim.swarm.xs[i] - m0.x) * 0.5
+					sim.swarm.zs[i] = m0.z + (sim.swarm.zs[i] - m0.z) * 0.5
 	if not ride:
 		return
 	var m: NecroMotor = sim.motor

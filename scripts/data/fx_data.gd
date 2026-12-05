@@ -51,6 +51,12 @@ const WEAPON_COLORS: Dictionary = {
 	"bone_hounds": [Color(0.35, 1.0, 0.85, 0.6), Color(1.0, 0.5, 0.15, 0.9)],  # TUNING (not in GDD); Hellhound fire
 	"orb_shield": [Color(0.75, 0.45, 1.0, 0.85), Color(0.4, 1.0, 0.8, 1.0)],  # TUNING (not in GDD); Eclipse Ward the eclipse orb's teal rim
 	"soul_chains": [Color(0.75, 0.6, 1.0, 1.0), Color(0.4, 1.0, 0.55, 1.0)],  # TUNING (not in GDD); Chains of the Damned grave green
+	"flaming_sword": [Color(1.0, 0.55, 0.15, 0.95), Color(1.0, 0.85, 0.4, 1.0)],  # TUNING (not in GDD); Sword at the Gate white-gold fire
+	"death_ray": [Color(0.85, 0.3, 1.0, 0.95), Color(0.3, 0.9, 1.0, 1.0)],  # TUNING (not in GDD); Event Horizon cold cyan
+	"meteor_call": [Color(1.0, 0.45, 0.1, 0.95), Color(1.0, 0.2, 0.35, 1.0)],  # TUNING (not in GDD); Extinction Event crimson
+	"plague_cloud": [Color(0.55, 0.95, 0.2, 0.75), Color(0.85, 1.0, 0.15, 0.85)],  # TUNING (not in GDD); Pestilence sickly yellow
+	"wither": [Color(0.55, 0.75, 0.3, 0.6), Color(0.35, 1.0, 0.55, 0.75)],  # TUNING (not in GDD); Necrotic Blight grave green
+	"soul_siphon": [Color(1.0, 0.25, 0.4, 0.9), Color(1.0, 0.5, 0.85, 1.0)],  # TUNING (not in GDD); Soul Rapture rose
 	"holy_ground": [Color(1.0, 0.78, 0.3, 0.9), Color(1.0, 0.78, 0.3, 0.9)],  # GDD §10 gold (the Covenant's holy light): a Radiant Inquisitor's ground igniting
 	"banner_bearer": [Color(1.0, 0.35, 0.2, 0.5), Color(1.0, 0.35, 0.2, 0.5)],  # GDD §10 crimson = danger: a Banner Bearer's pulse
 	"relic_step_shroud": [Color(0.6, 0.4, 1.0, 0.8), Color(0.6, 0.4, 1.0, 0.8)],  # TUNING (not in GDD)
@@ -220,5 +226,10 @@ const TRAIL_CAP: int = 300  # TUNING (not in GDD), GDD §13 shot pool
 const HOSTILE_TRAIL_CAP: int = 200  # TUNING (not in GDD), = HostileData.SHOT_POOL
 ## Most orb glows and trails drawn at once (two per weapon body), count.
 const BODY_FX_CAP: int = 32  # TUNING (not in GDD), = 2 × ViewData.BODY_CAP
+## Most weapon shapes (Weapon.marks(): the M2 spells' swings, beams, telegraphs, clouds, auras, tethers) drawn at once, count.
+const SPELL_FX_CAP: int = 160  # TUNING (not in GDD)
+## Inner edge of a spell's crescent (Flaming Sword), share of its reach, 0..1 (wider band than a warrior's slash).
+const SPELL_ARC_INNER: float = 0.35  # TUNING (not in GDD)
+
 ## Most events the sim records before the view drains them (newest dropped beyond it).
 const EVENT_CAP: int = 512  # TUNING (not in GDD)

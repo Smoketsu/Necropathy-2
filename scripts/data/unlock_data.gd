@@ -14,7 +14,7 @@
 ##   type    String  the condition, a run counter (Unlocks.counters()): "boss_kills" (depth bosses
 ##                   killed in the run), "evolutions" (weapons evolved in the run), "level" (level
 ##                   reached in the run), "kills" (enemies killed in the run), "reckoning_s" (s
-##                   survived past 0:00 in the run);
+##                   survived past 0:00 in the run), "gold" (gold picked up in the run);
 ##   value   int     the counter must reach this in one run;
 ##   text    String  the condition as the Arsenal writes it.
 class_name UnlockData
@@ -38,4 +38,10 @@ const ROWS: Array[Dictionary] = [
 	{"id": "ach_level", "name": "Deep Lore", "kind": "relic", "target": "lodestone", "type": "level", "value": 30, "text": "Reach level 30 in one run"},  # TUNING (not in GDD)
 	{"id": "ach_alaric", "name": "Gravebreaker Broken", "kind": "tome", "target": "curse", "type": "boss_kills", "value": 1, "text": "Defeat Sir Alaric"},  # TUNING (not in GDD)
 	{"id": "ach_reckoning", "name": "Outlast the End", "kind": "tome", "target": "luck", "type": "reckoning_s", "value": 60, "text": "Survive 1:00 of the Reckoning"},  # TUNING (not in GDD)
+	{"id": "ach_siphon", "name": "First Taste", "kind": "weapon", "target": "soul_siphon", "type": "kills", "value": 500, "text": "Kill 500 enemies in one run"},  # TUNING (not in GDD)
+	{"id": "ach_plague", "name": "Spreading Rot", "kind": "weapon", "target": "plague_cloud", "type": "level", "value": 15, "text": "Reach level 15 in one run"},  # TUNING (not in GDD)
+	{"id": "ach_wither", "name": "Into the Dark", "kind": "weapon", "target": "wither", "type": "reckoning_s", "value": 30, "text": "Survive 0:30 of the Reckoning"},  # TUNING (not in GDD)
+	{"id": "ach_ray", "name": "Twice Remade", "kind": "weapon", "target": "death_ray", "type": "evolutions", "value": 2, "text": "Evolve two weapons in one run"},  # TUNING (not in GDD)
+	{"id": "ach_meteor", "name": "Hoard of the Dead", "kind": "weapon", "target": "meteor_call", "type": "gold", "value": 200, "text": "Pick up 200 gold in one run"},  # TUNING (not in GDD)
+	{"id": "ach_sword", "name": "Marshal Felled", "kind": "weapon", "target": "flaming_sword", "type": "boss_kills", "value": 2, "text": "Defeat two stage bosses in one run"},  # TUNING (not in GDD)
 ]

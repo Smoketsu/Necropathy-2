@@ -61,7 +61,23 @@
 ##               over the enemies they hit);
 ##   chains      Soul Chains: enemies one bolt strikes in a row (int);
 ##   jump        Soul Chains: farthest leap from one struck enemy to the next, m (× the Area stat)
-##               (slow, slow_time as Shadow Blast's; range: the first leap from the necromancer).
+##               (slow, slow_time as Shadow Blast's; range: the first leap from the necromancer);
+##   burn        Flaming Sword: share of the swing's damage the flame left in its arc deals per second (0 = none);
+##   burn_time   Flaming Sword: s the flame stays in the arc (× the Duration stat)
+##               (range: the swing's reach, × Area; arc: its half-angle around his facing, rad);
+##   width       Death Ray: the beam's half-width, m (× the Area stat);
+##   sweep_time  Death Ray: s the beam takes to turn one full circle (range: its length, m);
+##   warn        Meteor Call: s from the circle's mark to the impact
+##               (radius: the circle, m, × Area; range: how far it looks for a pack, m; count: meteors per cast);
+##   cloud_time  Plague Cloud: s a cloud stays (× the Duration stat);
+##   clouds      Plague Cloud: clouds alive at once (int; never past SpellData.CLOUD_CAP)
+##               (radius: a cloud, m, × Area; range: how far it looks for a pack; damage: per CLOUD_TICK);
+##   vuln        Wither: extra share of damage enemies inside the field take from every other weapon, 0..0.8
+##               (radius: the field, m, × Area; interval: s between its ticks);
+##   tethers     Soul Siphon: enemies bound at once (int; never past SpellData.TETHER_CAP);
+##   leech       Soul Siphon: share of the HP drained that heals the necromancer, 0..1;
+##   heal_cap    Soul Siphon: most HP per second it can heal (int, so card rarity never raises it)
+##               (range: where a tether holds, m; interval: s between drains).
 ## Evolutions add more keys (EvolutionData).
 class_name WeaponData
 extends RefCounted
@@ -94,6 +110,17 @@ const LABELS: Dictionary = {
 	"spin": ["orbit speed", " rad/s"],
 	"chains": ["chain", ""],
 	"jump": ["leap", " m"],
+	"burn": ["burn per s", ""],
+	"burn_time": ["burn time", " s"],
+	"width": ["beam width", " m"],
+	"sweep_time": ["sweep time", " s"],
+	"warn": ["warning", " s"],
+	"cloud_time": ["cloud time", " s"],
+	"clouds": ["clouds", ""],
+	"vuln": ["shred", ""],
+	"tethers": ["tethers", ""],
+	"leech": ["leech", ""],
+	"heal_cap": ["heal per s", ""],
 }
 
 ## Every weapon, in card order.
@@ -332,5 +359,168 @@ const ROWS: Array[Dictionary] = [
 		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): with the chain full: 255 / 418 / 683 / 933 DPS (×3.7); 9 links at most.
 		"beyond": [{"damage": 2.2}, {"damage": 2.2}, {"jump": 0.1}, {"damage": 2.2}, {"interval": -0.02}, {"damage": 2.2}, {"chains": 1}],  # TUNING (not in GDD)
 		"beyond_limit": {"jump": 6.0, "interval": 0.9, "chains": 9},  # TUNING (not in GDD)
+	},
+	{
+		"id": "flaming_sword",
+		"name": "Flaming Sword",
+		"desc": "You swing a great flaming blade on a steady beat, cutting every enemy in the wide arc ahead.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/flaming_sword.gd",
+		"icon": "res://assets/icons/flaming_sword.png",
+		"sprite": "res://assets/sprites/orb.png",  # no shot of its own (the swing is an effect); the debug menu and models never draw it
+		"tome": "damage",  # TUNING (not in GDD): the Tome of Ruin, a heavy blow
+		"evolution": "sword_at_the_gate",  # GDD §5
+		# Added Dec 5, 2026 (GDD §15.0 "Six more spells"). Paper DPS per enemy in the arc: Lv1 50 / 1.4 s = 36 (two in the
+		# arc ~71; Skeleton Warrior Lv1 100 on 2, Shadow Bolt 36 on one); Lv8 84 / 1.2 s = 70 direct + the burn (0.8 × 84 =
+		# 67/s for 1.5 s, ~40 for an enemy walking through) ~110, ~330 on 3 in its 4.6 m, 143° wedge (Warrior Lv8 640 on 2).
+		"base": {"damage": 50.0, "interval": 1.4, "range": 4.0, "arc": 1.0, "burn": 0.0, "burn_time": 1.5},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 10.0},  # Lv 2  # TUNING (not in GDD)
+			{"range": 0.6},  # Lv 3  # TUNING (not in GDD)
+			{"burn": 0.5},  # Lv 4  # TUNING (not in GDD): the flame starts to linger in the arc
+			{"interval": -0.2},  # Lv 5  # TUNING (not in GDD)
+			{"arc": 0.25},  # Lv 6  # TUNING (not in GDD)
+			{"damage": 12.0},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 12.0, "burn": 0.3},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy in the arc 110 / 180 / 245 / 315 DPS at Lv 8 / 20 / 35 / 50 (×2.9; ×4 on a pack with the wider arc).
+		"beyond": [{"damage": 5.0}, {"damage": 5.0}, {"range": 0.1}, {"damage": 5.0}, {"interval": -0.03}, {"damage": 5.0}, {"arc": 0.05}],  # TUNING (not in GDD)
+		"beyond_limit": {"range": 5.6, "interval": 0.9, "arc": 1.5},  # TUNING (not in GDD)
+	},
+	{
+		"id": "death_ray",
+		"name": "Death Ray",
+		"desc": "A beam from your staff sweeps a full circle around you, searing every enemy it passes.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/death_ray.gd",
+		"icon": "res://assets/icons/death_ray.png",
+		"sprite": "res://assets/sprites/orb.png",  # no shot of its own (the beam is an effect)
+		"tome": "xp_gain",  # TUNING (not in GDD): the Tome of Insight, the seeing eye's ray
+		"evolution": "event_horizon",  # GDD §5
+		# Added Dec 5, 2026. It hits every enemy within its long reach once a sweep, so its damage is per enemy in reach,
+		# kept well under Shadow Blast's per enemy because its circle is ~5x the area: Lv1 20 / 2.8 s = 7 per enemy within
+		# 11 m (Blast Lv1 12 within 4.5 m); Lv8 42 / 2.2 s = 19 per enemy within 14 m (Blast Lv8 33 within 6 m), ~230 with
+		# 12 in reach (Soul Chains Lv8 ~255 with the chain full). A first try at 32 / 2.6 s did twice Shadow Bolt's damage at Lv 2.
+		"base": {"damage": 20.0, "interval": 2.8, "range": 11.0, "width": 0.5, "sweep_time": 1.0, "sweeps": 1},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 5.0},  # Lv 2  # TUNING (not in GDD)
+			{"range": 1.5},  # Lv 3  # TUNING (not in GDD)
+			{"interval": -0.3},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 7.0},  # Lv 5  # TUNING (not in GDD)
+			{"width": 0.2},  # Lv 6  # TUNING (not in GDD)
+			{"range": 1.5},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 10.0, "interval": -0.3},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy in reach 19 / 30 / 40 / 50 DPS (×2.6; ×3.1 counting the longer reach, 14 -> 15.2 m).
+		"beyond": [{"damage": 2.2}, {"damage": 2.2}, {"range": 0.2}, {"damage": 2.2}, {"interval": -0.04}, {"damage": 2.2}, {"width": 0.05}],  # TUNING (not in GDD)
+		"beyond_limit": {"range": 18.0, "interval": 1.5, "width": 1.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "meteor_call",
+		"name": "Meteor Call",
+		"desc": "A circle marks the densest pack near you; a moment later a meteor falls on it.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/meteor_call.gd",
+		"icon": "res://assets/icons/meteor_call.png",
+		"sprite": "res://assets/sprites/corpse_boulder_burning.png",  # the falling meteor (a cosmetic shot)
+		"tome": "area",  # TUNING (not in GDD): the Tome of Reach, wider strikes (not the Tome of Fate: it is locked, and a locked tome must not hold back an unlocked weapon's evolution)
+		"evolution": "extinction_event",  # GDD §5
+		# Added Dec 5, 2026. A delayed hit on a pack (some walk out of the circle): per enemy struck Lv1 60 / 2.8 s = 21,
+		# ~65 with 3 caught in 2.8 m; Lv8 120 / 2.3 s = 52 per enemy, two meteors on two packs, ~520 with 5 caught each in
+		# 3.6 m (Shadow Blast Lv8 ~228 on a pack of 7, Soul Chains Lv8 ~255).
+		"base": {"damage": 60.0, "interval": 2.8, "count": 1, "range": 18.0, "radius": 2.8, "warn": 1.0},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 15.0},  # Lv 2  # TUNING (not in GDD)
+			{"radius": 0.4},  # Lv 3  # TUNING (not in GDD)
+			{"interval": -0.3},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 20.0},  # Lv 5  # TUNING (not in GDD)
+			{"count": 1},  # Lv 6  # TUNING (not in GDD)
+			{"radius": 0.4},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 25.0, "interval": -0.2},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy struck 52 / 74 / 88 / 102 DPS (×2), with up to 3 meteors a cast (×3 on a crowd).
+		"beyond": [{"damage": 4.0}, {"damage": 4.0}, {"radius": 0.05}, {"damage": 4.0}, {"interval": -0.03}, {"damage": 4.0}, {"count": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"radius": 4.2, "interval": 1.8, "count": 3},  # TUNING (not in GDD)
+	},
+	{
+		"id": "plague_cloud",
+		"name": "Plague Cloud",
+		"desc": "A plague cloud settles on a packed crowd and rots every enemy inside for a few seconds.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/plague_cloud.gd",
+		"icon": "res://assets/icons/plague_cloud.png",
+		"sprite": "res://assets/sprites/orb.png",  # no shot of its own (the cloud is an effect)
+		"tome": "duration",  # TUNING (not in GDD): the Tome of Lingering (N1 paired it with Lingering Malediction)
+		"evolution": "pestilence",  # GDD §5
+		# Added Dec 5, 2026. Damage over time on everything inside (enemies walk through it toward the necromancer): per
+		# enemy inside Lv1 10 / 0.5 s = 20 DPS, up to 2 clouds; Lv8 19 / 0.5 s = 38 DPS, up to 3 clouds of 3.2 m
+		# (Shadow Blast Lv8 33 per enemy within 6 m).
+		"base": {"damage": 10.0, "interval": 2.5, "range": 14.0, "radius": 2.6, "cloud_time": 4.0, "clouds": 2},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 2.0},  # Lv 2  # TUNING (not in GDD)
+			{"radius": 0.3},  # Lv 3  # TUNING (not in GDD)
+			{"cloud_time": 1.0},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 3.0},  # Lv 5  # TUNING (not in GDD)
+			{"clouds": 1},  # Lv 6  # TUNING (not in GDD)
+			{"interval": -0.4},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 4.0, "radius": 0.3},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy inside 38 / 54 / 70 / 86 DPS (×2.3; ×3 counting more clouds alive as they last longer).
+		"beyond": [{"damage": 1.0}, {"damage": 1.0}, {"radius": 0.05}, {"damage": 1.0}, {"interval": -0.03}, {"damage": 1.0}, {"cloud_time": 0.2}],  # TUNING (not in GDD)
+		"beyond_limit": {"radius": 4.0, "interval": 1.5, "cloud_time": 7.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "wither",
+		"name": "Wither",
+		"desc": "A decay field around you eats at every enemy inside and makes them take more damage from everything else.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/wither.gd",
+		"icon": "res://assets/icons/wither.png",
+		"sprite": "res://assets/sprites/orb.png",  # no shot of its own (the field is an effect)
+		"tome": "max_hp",  # TUNING (not in GDD): the Tome of Flesh (N1 paired Wither with Necrotic Vigor)
+		"evolution": "necrotic_blight",  # GDD §5
+		# Added Dec 5, 2026. Low damage of its own, a multiplier on the rest: per enemy inside Lv1 6 / 0.5 s = 12 DPS and
+		# +15% from every other weapon; Lv8 12 / 0.5 s = 24 DPS in 4.0 m and +30% (with a Lv8 Shadow Bolt's 353 on one
+		# target inside: +106).
+		"base": {"damage": 6.0, "interval": 0.5, "radius": 3.2, "vuln": 0.15},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 1.5},  # Lv 2  # TUNING (not in GDD)
+			{"radius": 0.4},  # Lv 3  # TUNING (not in GDD)
+			{"vuln": 0.05},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 2.0},  # Lv 5  # TUNING (not in GDD)
+			{"radius": 0.4},  # Lv 6  # TUNING (not in GDD)
+			{"vuln": 0.05},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 2.5, "vuln": 0.05},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy inside 24 / 36 / 47 / 60 DPS (×2.5), the shred 0.30 -> 0.36 (beyond stops at 0.45; SpellData.VULN_CEILING 0.8 over all).
+		"beyond": [{"damage": 0.6}, {"damage": 0.6}, {"radius": 0.05}, {"damage": 0.6}, {"vuln": 0.01}, {"damage": 0.6}, {"interval": -0.01}],  # TUNING (not in GDD)
+		"beyond_limit": {"radius": 5.0, "vuln": 0.45, "interval": 0.4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "soul_siphon",
+		"name": "Soul Siphon",
+		"desc": "Soul tethers bind the strongest enemies near you and drain them, healing you a little.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/soul_siphon.gd",
+		"icon": "res://assets/icons/soul_siphon.png",
+		"sprite": "res://assets/sprites/orb.png",  # no shot of its own (the tethers are an effect)
+		"tome": "pickup_radius",  # TUNING (not in GDD): the Tome of Hunger
+		"evolution": "soul_rapture",  # GDD §5
+		# Added Dec 5, 2026. Single-target pressure on the toughest enemies: Lv1 9 / 0.5 s = 18 DPS per tether × 2 = 36;
+		# Lv8 18 / 0.5 s = 36 per tether × 4 = 144 (Shadow Bolt Lv8 353 on one target). Healing: the drain × leech, held
+		# to heal_cap HP/s: 2 at Lv1, 4 at Lv8, 6 as Soul Rapture (one footman touching him deals 8 HP/s, a crowd 30+).
+		"base": {"damage": 9.0, "interval": 0.5, "range": 9.0, "tethers": 2, "leech": 0.1, "heal_cap": 2},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 2.0},  # Lv 2  # TUNING (not in GDD)
+			{"tethers": 1},  # Lv 3  # TUNING (not in GDD)
+			{"range": 1.5},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 3.0, "heal_cap": 1},  # Lv 5  # TUNING (not in GDD)
+			{"tethers": 1},  # Lv 6  # TUNING (not in GDD)
+			{"leech": 0.05},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 4.0, "heal_cap": 1},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per tether 36 / 54 / 72 / 90 DPS (×2.5), 6 tethers at most (×3.75 in all); heal_cap never rises past Lv 8.
+		"beyond": [{"damage": 0.9}, {"damage": 0.9}, {"range": 0.2}, {"damage": 0.9}, {"interval": -0.01}, {"damage": 0.9}, {"tethers": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"range": 12.0, "interval": 0.4, "tethers": 6},  # TUNING (not in GDD)
 	},
 ]

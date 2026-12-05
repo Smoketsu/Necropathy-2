@@ -79,6 +79,15 @@
 ##      a beam (BossKit.in_lane) hits feet on the ground along its line, not beside it nor feet hopping
 ##      over it; a Judgment (BossKit.judged) hits inside the judged ground but not in a safe disc nor
 ##      outside it; the Last Light's ring (BossKit.outside_wall) burns grounded feet outside it only.
+##  26. The six M2 spells (GDD §15.0 "Six more spells"): Flaming Sword's arc (in_arc) cuts ahead within
+##      reach and the half-angle, not beside, behind, beyond or far above; Death Ray's sweep (swept) hits a
+##      body whose bearing it passed (with the beam's width), not one ahead of it nor out of reach; a
+##      meteor (in_strike) hits inside its circle only, and PackFinder picks the densest pack; a plague
+##      cloud (in_cloud) and Wither's field (in_aura) hit inside only; Wither's vulnerable multiplier is
+##      applied exactly once per hit by another weapon (a held Wither in a Sim: 100 -> 115, a second hit
+##      the same, its own tick not raised, an enemy outside not raised); Soul Siphon's tether holds in
+##      reach only, its heal bucket never holds more than heal_cap × HEAL_BUCKET_S, and a drain heals no
+##      more than the bucket.
 class_name SelfCheck
 extends RefCounted
 
@@ -120,6 +129,7 @@ static func run() -> int:
 	_boss_strikes()
 	_level_caps()
 	_evolution_routes()
+	_m2_spells()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -1152,3 +1162,71 @@ static func _evolution_routes() -> void:
 	var gap: float = Vector2(boss_c.pos.x - mb.portal.pos.x, boss_c.pos.z - mb.portal.pos.z).length() if boss_c != null and mb.portal != null else 0.0
 	_check(drop != null and drop.free and Vector2(drop.pos.x - 20.0, drop.pos.z - 20.0).length() < 0.01 and boss_c != null and boss_c.free
 			and gap > mb.portal.radius + boss_c.radius - 0.01, "the miniboss drops a free coffin where it fell; the boss's stands beside the portal (%.1f m)" % gap)
+
+
+static func _m2_spells() -> void:
+	var o := Vector3(0.0, 0.9, 0.0)
+	var f := Vector2(1.0, 0.0)
+	var arc_ok: bool = FlamingSwordSpell.in_arc(o, f, 4.0, 1.0, Vector3(3.5, 0.9, 1.0)) and not FlamingSwordSpell.in_arc(o, f, 4.0, 1.0, Vector3(0.0, 0.9, 3.0)) \
+			and not FlamingSwordSpell.in_arc(o, f, 4.0, 1.0, Vector3(-3.0, 0.9, 0.0)) and not FlamingSwordSpell.in_arc(o, f, 4.0, 1.0, Vector3(4.5, 0.9, 0.0)) \
+			and not FlamingSwordSpell.in_arc(o, f, 4.0, 1.0, Vector3(3.0, 4.0, 0.0))
+	_check(arc_ok, "flaming sword cuts ahead in the arc, not beside, behind, beyond or far above")
+	var ray_ok: bool = DeathRaySpell.swept(o, 0.0, 0.2, 11.0, 0.5, Vector3(8.0, 0.9, 0.8)) and DeathRaySpell.swept(o, 0.0, 0.2, 11.0, 0.5, Vector3(8.0, 0.9, -0.3)) \
+			and not DeathRaySpell.swept(o, 0.0, 0.2, 11.0, 0.5, Vector3(8.0, 0.9, 4.0)) and not DeathRaySpell.swept(o, 0.0, 0.2, 11.0, 0.5, Vector3(12.0, 0.9, 0.5)) \
+			and DeathRaySpell.swept(o, TAU - 0.1, TAU + 0.1, 11.0, 0.5, Vector3(5.0, 0.9, 0.0))
+	_check(ray_ok, "death ray hits what its sweep passed (with its width, across 0 rad), not ahead of it nor out of reach")
+	var g := Vector3(5.0, 0.0, 0.0)
+	var strike_ok: bool = MeteorCallSpell.in_strike(g, 2.8, Vector3(7.0, 0.9, 1.0)) and not MeteorCallSpell.in_strike(g, 2.8, Vector3(8.5, 0.9, 0.0)) \
+			and not MeteorCallSpell.in_strike(g, 2.8, Vector3(5.0, 6.0, 0.0))
+	var sw: EnemySwarm = _swarm([Vector2(6.0, 0.0), Vector2(10.0, 0.0), Vector2(10.5, 0.5), Vector2(10.0, 1.0), Vector2(30.0, 0.0)])
+	var e: int = PackFinder.densest(sw, Vector3.ZERO, 18.0, 2.0, PackedVector3Array(), 0.0, PackedInt32Array(), PackedInt32Array())
+	var pack_ok: bool = e >= 0 and sw.xs[e] >= 10.0 and sw.xs[e] < 11.0
+	_check(strike_ok and pack_ok, "a meteor hits inside its circle only (%s) and lands on the densest pack, not the nearest lone enemy (%s)" % [strike_ok, pack_ok])
+	var cloud_ok: bool = PlagueCloudSpell.in_cloud(g, 2.6, Vector3(6.5, 0.9, 1.5)) and not PlagueCloudSpell.in_cloud(g, 2.6, Vector3(8.0, 0.9, 0.0))
+	var aura_ok: bool = WitherSpell.in_aura(o, 3.2, Vector3(2.0, 0.9, 2.0)) and not WitherSpell.in_aura(o, 3.2, Vector3(3.0, 0.9, 2.0))
+	_check(cloud_ok and aura_ok, "a plague cloud (%s) and Wither's field (%s) hit inside only" % [cloud_ok, aura_ok])
+	var sim := Sim.new(3)
+	var w: Weapon = sim.arsenal.add_weapon("wither")
+	w.step(sim, MovementData.TICK)  # hands the Sim its field (3.2 m, +15%)
+	var c: Vector3 = sim.motor.pos
+	var inside: int = sim.swarm.spawn(0, c.x + 1.5, c.z, 1000.0, 0.0, 0.0, 0.5, 0.9, sim.ground)
+	var outside: int = sim.swarm.spawn(0, c.x + 9.0, c.z, 1000.0, 0.0, 0.0, 0.5, 0.9, sim.ground)
+	sim.swarm.grid.build(sim.swarm.xs, sim.swarm.zs, sim.swarm.alive)
+	var share: float = sim.vuln_share
+	sim.damage_enemy(inside, 100.0, "shadow_bolt")
+	var once: float = 1000.0 - sim.swarm.hp[inside]
+	sim.damage_enemy(inside, 100.0, "shadow_bolt")
+	var twice: float = 1000.0 - sim.swarm.hp[inside] - once
+	var hp1: float = sim.swarm.hp[inside]
+	sim.damage_enemy(inside, 100.0, "wither")
+	var own: float = hp1 - sim.swarm.hp[inside]
+	sim.damage_enemy(outside, 100.0, "shadow_bolt")
+	var out_d: float = 1000.0 - sim.swarm.hp[outside]
+	var want: float = 100.0 * (1.0 + share)
+	_check(is_equal_approx(once, want) and is_equal_approx(twice, want) and is_equal_approx(own, 100.0) and is_equal_approx(out_d, 100.0),
+			"Wither's shred applies once per hit (%.1f, again %.1f; want %.1f), not to its own tick (%.1f) nor outside it (%.1f)" % [once, twice, want, own, out_d])
+	var reach_ok: bool = SoulSiphonSpell.in_reach(o, 9.0, Vector3(8.0, 0.9, 1.0)) and not SoulSiphonSpell.in_reach(o, 9.0, Vector3(9.5, 0.9, 0.0))
+	var b: float = 0.0
+	for i in 600:  # ten seconds of refill: the bucket stops at one second's worth
+		b = SoulSiphonSpell.heal_budget(b, 4.0, MovementData.TICK)
+	var bucket_ok: bool = b <= 4.0 * preload("res://scripts/data/spell_data.gd").HEAL_BUCKET_S + 1e-4
+	var sim2 := Sim.new(4)
+	var sip := sim2.arsenal.add_weapon("soul_siphon") as SoulSiphonSpell
+	var p: Vector3 = sim2.motor.pos
+	for k in 4:
+		sim2.swarm.spawn(0, p.x + 2.0 + float(k), p.z, 5000.0, 0.0, 0.0, 0.5, 0.9, sim2.ground)
+	sim2.swarm.grid.build(sim2.swarm.xs, sim2.swarm.zs, sim2.swarm.alive)
+	sip.stats["damage"] = 2000.0  # a huge drain: the heal must still be held to the cap
+	sip.stats["leech"] = 1.0
+	sim2.max_hp = 100.0
+	sim2.hp = 1.0
+	var t: float = 0.0
+	for i in 120:  # two seconds of drains (the grid rebuilt each tick, as the swarm does)
+		sim2.swarm.grid.build(sim2.swarm.xs, sim2.swarm.zs, sim2.swarm.alive)
+		sip.step(sim2, MovementData.TICK)
+		t += MovementData.TICK
+	var cap: float = float(sip.stats["heal_cap"])
+	var heal_ok: bool = sip.healed > 0.0 and sip.healed <= cap * (t + preload("res://scripts/data/spell_data.gd").HEAL_BUCKET_S) + 1e-3
+	_check(reach_ok and bucket_ok and heal_ok and sip.tied.size() > 0,
+			"soul siphon holds in reach only (%s); its heal bucket stops at %.2f HP; a huge drain heals %.1f HP in %.1f s (cap %d HP/s)" % [reach_ok, b, sip.healed, t, int(cap)])
+

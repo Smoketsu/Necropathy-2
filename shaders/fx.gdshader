@@ -5,7 +5,8 @@
 // from the instance colour, its shape from INSTANCE_CUSTOM:
 //   x  shape: 0 soft dot (flash, spark, puff), 1 ring (band at the rim), 2 crescent
 //      (a swept arc ahead, +y), 3 streak (a trail along +x, brightest at the head),
-//      4 bolt (a jagged lightning line along x, end to end; its jags from z);
+//      4 bolt (a jagged lightning line along x, end to end; its jags from z),
+//      5 beam (a straight, even line along x, end to end, with a hot core);
 //   y  age, 0..1 of the effect's life (the crescent's sweep);
 //   z  ring / crescent: band width as a share of the radius; crescent: z = inner edge;
 //      bolt: the jag seed (re-jagged once mid-life);
@@ -47,6 +48,9 @@ void fragment() {
 		float head = clamp(p.x * 0.5 + 0.5, 0.0, 1.0);  // 0 at the tail, 1 at the head
 		float across = 1.0 - smoothstep(0.0, 1.0, abs(p.y));
 		a = across * head * head * (1.0 - smoothstep(0.85, 1.0, p.x));
+	} else if (cd.x > 4.5) {
+		float dy = abs(p.y);
+		a = (1.2 * (1.0 - smoothstep(0.12, 0.3, dy)) + 0.5 * exp(-dy * 4.0)) * (1.0 - smoothstep(0.92, 1.0, abs(p.x)));
 	} else {
 		float s = cd.z + floor(cd.y * 2.0) * 13.0;  // a new jag pattern halfway through
 		float x = p.x;
