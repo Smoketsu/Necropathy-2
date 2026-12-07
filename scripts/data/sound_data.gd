@@ -68,6 +68,12 @@ const SOUNDS: Dictionary = {  # TUNING (not in GDD), all rows
 	"dive": {"file": "rogue_dash", "takes": 2, "db": -13.0, "pitch": 0.6, "var": 0.05, "gap": 120, "voices": 2, "prio": 1},
 	"dive_land": {"file": "warrior_bash", "takes": 2, "db": -10.0, "pitch": 0.7, "var": 0.06, "gap": 100, "voices": 2, "prio": 1},
 	"freeze": {"file": "frost_bolt", "takes": 2, "db": -10.0, "pitch": 0.6, "var": 0.05, "gap": 120, "voices": 2, "prio": 1},
+	"wail": {"file": "death_nova", "takes": 1, "db": -12.0, "pitch": 1.7, "var": 0.06, "gap": 200, "voices": 2, "prio": 1},
+	"grab": {"file": "abom_stomp", "takes": 2, "db": -11.0, "pitch": 0.55, "var": 0.06, "gap": 150, "voices": 2, "prio": 1},
+	"powder_burst": {"file": "boss_impact", "takes": 1, "db": -8.0, "pitch": 1.3, "var": 0.08, "gap": 120, "voices": 2, "prio": 2},
+	"powder_fly": {"file": "rogue_dash", "takes": 2, "db": -15.0, "pitch": 0.8, "var": 0.06, "gap": 150, "voices": 2, "prio": 1},
+	"charm": {"file": "siphon_hit", "takes": 2, "db": -12.0, "pitch": 1.5, "var": 0.06, "gap": 200, "voices": 2, "prio": 1},
+	"mend": {"file": "priest_ward", "takes": 1, "db": -14.0, "pitch": 1.3, "var": 0.04, "gap": 300, "voices": 1, "prio": 1},
 	"shatter": {"file": "orb_block", "takes": 1, "db": -12.0, "pitch": 1.6, "var": 0.1, "gap": 60, "voices": 3, "prio": 1},
 	# Enemies.
 	"holy_ground": {"file": "priest_ward", "takes": 1, "db": -12.0, "pitch": 1.0, "var": 0.05, "gap": 250, "voices": 2, "prio": 1},
@@ -127,14 +133,15 @@ const BLAST_SOUNDS: Dictionary = {  # TUNING (not in GDD)
 	"skeleton_mage": "mage_burst", "corpse_abomination": "stomp", "crypt_gargoyle": "dive_land",
 	"frost_wraith": "freeze", "frost_wraith_shatter": "shatter",
 	"soul_bell": "soul_bell", "challenge_cairn": "cairn", "ferryman": "ferry", "relic_gravel_heel": "stomp", "relic_drummers_femur": "shroud",
+	"banshee": "wail", "spawn_of_the_deep": "grab", "powder_wraith": "powder_burst", "bound_succubus": "charm", "grave_mender": "mend",
 }
 ## See BLAST_SOUNDS.
 const BLAST_DEFAULT: String = "blast_misc"  # TUNING (not in GDD)
 ## A ghost's recorded attack (GhostHost.slash_tick) by weapon id -> sound id; others play "slash" (a class with a
 ## slash arc) or "arrow".
-const GHOST_SOUNDS: Dictionary = {"skeleton_mage": "mage_lob", "frost_wraith": ""}  # TUNING (not in GDD): the wraith's freeze is heard from its BLAST
+const GHOST_SOUNDS: Dictionary = {"skeleton_mage": "mage_lob", "frost_wraith": "", "banshee": "", "spawn_of_the_deep": "", "bound_succubus": "", "grave_mender": ""}  # TUNING (not in GDD): the wraith's freeze is heard from its BLAST
 ## A ghost leaving its post (GhostHost.pounce_tick) by weapon id -> sound id; others are silent (the hounds' bite is their sound).
-const GHOST_LEAP_SOUNDS: Dictionary = {"grave_rogue": "rogue_dash", "crypt_gargoyle": "dive"}  # TUNING (not in GDD)
+const GHOST_LEAP_SOUNDS: Dictionary = {"grave_rogue": "rogue_dash", "crypt_gargoyle": "dive", "powder_wraith": "powder_fly"}  # TUNING (not in GDD)
 ## A Soul Chains link (FxEvents ARC).
 const ARC_SOUND: String = "chain_arc"  # TUNING (not in GDD)
 ## An enemy death (FxEvents DEATH).

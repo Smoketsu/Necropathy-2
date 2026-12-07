@@ -42,6 +42,9 @@
 ##   shatter_cap   Frost Wraith: most shatters in one tick (int; a chain carries on over the next ticks);
 ##   (pierce, catch_burst, catch_radius and the shatter keys are the keys no weapon row starts with; the others add
 ##   to the row's own keys, a missing one starting at 0: the Cathedral Horror's `stagger` / `stagger_time`.)
+##   charm_elites  Bound Succubus: 1 = elites may be charmed too (int; the Lilim Matriarch);
+##   ward          Grave Mender: share of every hit on the necromancer cut for `ward_time` s after a pulse, 0..1;
+##   ward_time     Grave Mender: s the ward holds after each pulse (the Profane Bishop; both start at 0).
 class_name EvolutionData
 extends RefCounted
 
@@ -272,5 +275,65 @@ const ROWS: Array[Dictionary] = [
 		# among them a 57-damage shatter in 2 m (at most 6 a tick): a frozen pack that starts dying keeps dying.
 		"gains": {"aura_radius": 0.6, "freeze_radius": 0.6, "shatter": 1.0, "shatter_radius": 2.0, "shatter_cap": 6},  # TUNING (not in GDD), N1 Winter Revenant's shatter
 		"mult": {"damage": 1.5},  # TUNING (not in GDD)
+	},
+	{
+		"id": "keening_lady",  # GDD §5
+		"weapon": "banshee",
+		"name": "Keening Lady",
+		"desc": "The keening carries far wider, slows harder and leaves enemies far weaker.",
+		"icon": "res://assets/icons/keening_lady.png",
+		"sprite": "res://assets/sprites/keening_lady.png",
+		# Added Dec 7, 2026. Lv8 + Keening Lady = 2 × 38 dmg / 2.5 s in 5.5 m: 31 per enemy, slow 60%, enemies' contact
+		# and bolts 45% weaker for 3.5 s.
+		"gains": {"wail_radius": 1.0, "weak": 0.15, "slow": 0.15, "weak_time": 0.5},  # TUNING (not in GDD)
+		"mult": {"damage": 1.6},  # TUNING (not in GDD)
+	},
+	{
+		"id": "leviathan",  # GDD §5
+		"weapon": "spawn_of_the_deep",
+		"name": "Leviathan",
+		"desc": "A third horror rises; its grip is wider and longer and crushes far harder.",
+		"icon": "res://assets/icons/leviathan.png",
+		"sprite": "res://assets/sprites/leviathan.png",
+		# Added Dec 7, 2026. Lv8 + Leviathan = 3 × 112 dmg / 2.9 s, grab 3.1 m, held 1.6 s: 116 per enemy held, ~1100 on
+		# the ~10 it holds.
+		"gains": {"ghosts": 1, "grab_radius": 0.8, "hold_time": 0.2},  # TUNING (not in GDD)
+		"mult": {"damage": 1.6},  # TUNING (not in GDD)
+	},
+	{
+		"id": "magazine_lord",  # GDD §5
+		"weapon": "powder_wraith",
+		"name": "Magazine Lord",
+		"desc": "A third bomber joins; the bursts are wider and far harder, and they re-form sooner.",
+		"icon": "res://assets/icons/magazine_lord.png",
+		"sprite": "res://assets/sprites/magazine_lord.png",
+		# Added Dec 7, 2026. Lv8 + Magazine Lord = 3 × 330 dmg / 5.1 s, burst 4.4 m: 194 per enemy in the burst, ~2700 on
+		# the ~14 it holds (the biggest single hit of any class, 330).
+		"gains": {"ghosts": 1, "blast_radius": 1.0},  # TUNING (not in GDD)
+		"mult": {"damage": 1.5, "reform": 0.7},  # TUNING (not in GDD)
+	},
+	{
+		"id": "lilim_matriarch",  # GDD §5
+		"weapon": "bound_succubus",
+		"name": "Lilim Matriarch",
+		"desc": "Her charms last longer, bite far harder and bend even elites.",
+		"icon": "res://assets/icons/lilim_matriarch.png",
+		"sprite": "res://assets/sprites/lilim_matriarch.png",
+		# Added Dec 7, 2026. Lv8 + Lilim Matriarch = 3 charmed × 54 dmg / 0.5 s = up to 324 on three victims, 6 s charms,
+		# elites too (never a boss or the miniboss; still at most three).
+		"gains": {"charm_time": 1.0, "charm_elites": 1},  # TUNING (not in GDD)
+		"mult": {"damage": 1.6},  # TUNING (not in GDD)
+	},
+	{
+		"id": "profane_bishop",  # GDD §5
+		"weapon": "grave_mender",
+		"name": "Profane Bishop",
+		"desc": "Each pulse heals more, sears harder and wards you: hits on you are cut for a moment after.",
+		"icon": "res://assets/icons/profane_bishop.png",
+		"sprite": "res://assets/sprites/profane_bishop.png",
+		# Added Dec 7, 2026. Lv8 + Profane Bishop = 2 × 11.7 HP / 4.1 s = 5.7 HP/s (still under the shared 8 HP/s), each
+		# pulse a 30% ward for 1.0 s (about half the time with two bishops), the ring 32 per pulse in 3.5 m.
+		"gains": {"ward": 0.3, "ward_time": 1.0, "pulse_radius": 0.5},  # TUNING (not in GDD)
+		"mult": {"heal": 1.3, "damage": 2.0},  # TUNING (not in GDD)
 	},
 ]

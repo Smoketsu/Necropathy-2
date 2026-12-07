@@ -141,4 +141,4 @@ const BODY_SPRITE_DROP: float = 0.32  # TUNING (not in GDD)
 ## Drawn size of a ghost billboard by weapon id, × its sprite's pixel size (a class missing here: 1). N1's 88-100 px
 ## Abomination and Colossus would stand 3.2-3.6 m tall right over the necromancer on the small ring; scaled they
 ## still tower over the 1.6 m warriors.
-const GHOST_SCALES: Dictionary = {"corpse_abomination": 0.62, "crypt_gargoyle": 0.85}  # TUNING (not in GDD)
+const GHOST_SCALES: Dictionary = {"corpse_abomination": 0.62, "crypt_gargoyle": 0.85, "spawn_of_the_deep": 0.75}  # TUNING (not in GDD); the Spawn of the Deep (64 px wide) like the Abomination

@@ -55,4 +55,9 @@ const ROWS: Array[Dictionary] = [
 	{"id": "ach_act", "name": "The Act Undone", "kind": "relic", "target": "ouroboros", "type": "boss_kills", "value": 3, "text": "Defeat all three stage bosses in one run"},  # TUNING (not in GDD), added Dec 7, 2026
 	{"id": "ach_hoard", "name": "Grave Hoard", "kind": "relic", "target": "miser_skull", "type": "gold", "value": 300, "text": "Pick up 300 gold in one run"},  # TUNING (not in GDD), added Dec 7, 2026
 	{"id": "ach_airborne", "name": "Long Fall", "kind": "relic", "target": "featherbone", "type": "reckoning_s", "value": 90, "text": "Survive 1:30 of the Reckoning"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "ach_banshee", "name": "Grave Riches", "kind": "weapon", "target": "banshee", "type": "gold", "value": 350, "text": "Pick up 350 gold in one run"},  # TUNING (not in GDD)
+	{"id": "ach_spawn", "name": "Tide of Corpses", "kind": "weapon", "target": "spawn_of_the_deep", "type": "kills", "value": 1500, "text": "Kill 1,500 enemies in one run"},  # TUNING (not in GDD)
+	{"id": "ach_powder", "name": "Thrice Transfigured", "kind": "weapon", "target": "powder_wraith", "type": "evolutions", "value": 3, "text": "Evolve three weapons in one run"},  # TUNING (not in GDD)
+	{"id": "ach_succubus", "name": "Lingering Dark", "kind": "weapon", "target": "bound_succubus", "type": "reckoning_s", "value": 45, "text": "Survive 0:45 of the Reckoning"},  # TUNING (not in GDD)
+	{"id": "ach_mender", "name": "Seasoned Necromancer", "kind": "weapon", "target": "grave_mender", "type": "level", "value": 20, "text": "Reach level 20 in one run"},  # TUNING (not in GDD)
 ]

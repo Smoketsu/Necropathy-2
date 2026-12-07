@@ -21,6 +21,11 @@ var life: PackedFloat32Array = PackedFloat32Array()
 var damage: PackedFloat32Array = PackedFloat32Array()
 ## Hit radius of each bolt, m (added to the body's radius).
 var radius: PackedFloat32Array = PackedFloat32Array()
+## Enemy slot that fired each bolt (-1 = none known), and its EnemySwarm.gen then: Sim.damage_player() reads them
+## (a Banshee-weakened shooter's bolts hit for less).
+var shooter: PackedInt32Array = PackedInt32Array()
+## See shooter.
+var shooter_gen: PackedInt32Array = PackedInt32Array()
 ## Bolts fired this run.
 var fired: int = 0
 ## Bolts that hit the necromancer this run.
@@ -37,6 +42,8 @@ func _init() -> void:
 	life.resize(HD.SHOT_POOL)
 	damage.resize(HD.SHOT_POOL)
 	radius.resize(HD.SHOT_POOL)
+	shooter.resize(HD.SHOT_POOL)
+	shooter_gen.resize(HD.SHOT_POOL)
 
 
 ## True if a sphere of radius r at point c touches the necromancer's body: a vertical
@@ -50,8 +57,9 @@ static func touches_body(sim: Sim, c: Vector3, r: float) -> bool:
 	return c.distance_squared_to(Vector3(m.pos.x, y, m.pos.z)) <= reach * reach
 
 
-## Fires one bolt from `from` with velocity `v`; returns its slot, or -1 if the pool is full.
-func fire(from: Vector3, v: Vector3, lifetime: float, hit_damage: float, hit_radius: float) -> int:
+## Fires one bolt from `from` with velocity `v`; returns its slot, or -1 if the pool is full. `by` / `by_gen`: the
+## enemy slot firing it and its gen (-1 = none known).
+func fire(from: Vector3, v: Vector3, lifetime: float, hit_damage: float, hit_radius: float, by: int = -1, by_gen: int = -1) -> int:
 	var b: int = life.find(0.0)  # free slots hold exactly 0 (step clamps at 0)
 	if b < 0:
 		dropped += 1
@@ -61,6 +69,8 @@ func fire(from: Vector3, v: Vector3, lifetime: float, hit_damage: float, hit_rad
 	life[b] = lifetime
 	damage[b] = hit_damage
 	radius[b] = hit_radius
+	shooter[b] = by
+	shooter_gen[b] = by_gen
 	fired += 1
 	return b
 
@@ -76,7 +86,7 @@ func step(sim: Sim, dt: float) -> void:
 		if p.y < sim.ground.height(p.x, p.z):
 			life[b] = 0.0  # into the hillside
 		elif not sim.motor.invulnerable() and touches_body(sim, p, radius[b]):
-			sim.damage_player(damage[b])
+			sim.damage_player(damage[b], shooter[b], shooter_gen[b])
 			hits += 1
 			dealt += damage[b]
 			life[b] = 0.0

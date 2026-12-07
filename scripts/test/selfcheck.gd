@@ -163,6 +163,14 @@ static func run() -> int:
 	_world_kinds()
 	_world_pois()
 	_world_relics()
+	_class2_rows()
+	_banshee_weak()
+	_spawn_hold()
+	_powder_bomber()
+	_succubus_charm()
+	_mender_heal()
+	_release_point()
+	_synergies2()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -1881,3 +1889,282 @@ static func _world_relics() -> void:
 	sim3.reckoning.active = true
 	var rites: float = r3.damage_share(sim3) - tally
 	_check(heart and is_equal_approx(rites, RD.RITES_DAMAGE), "relics: Racing Heart's haste above its speed, Last Rites in the Reckoning")
+# --- The last five summon classes (GDD §15.0 "The last five summon classes") ---
+
+## Their ids, in WeaponData order.
+const LAST_CLASSES: Array[String] = ["banshee", "spawn_of_the_deep", "powder_wraith", "bound_succubus", "grave_mender"]
+
+
+## A Sim with the necromancer's feet at the origin, its swarm replaced by `sw`, and class `id` added and laid out.
+static func _class_sim(seed_value: int, sw: EnemySwarm, id: String) -> Array:
+	var sim := Sim.new(seed_value)
+	sim.swarm = sw
+	sim.motor.pos = Vector3.ZERO
+	var w: Weapon = sim.arsenal.add_weapon(id)
+	sim.host.sync(sim)
+	return [sim, w]
+
+
+static func _class2_rows() -> void:
+	var UD := preload("res://scripts/data/unlock_data.gd")
+	var ok: bool = true
+	var tomes: Dictionary = {}
+	for id: String in LAST_CLASSES:
+		var row: Dictionary = Arsenal.weapon_row(id)
+		var cyc: Array = row.get("beyond", [])
+		ok = ok and row.get("kind", "") == "summon" and (row["levels"] as Array).size() == 7 and not cyc.is_empty() \
+				and (cyc[0] as Dictionary).has("damage") and not Arsenal.evolution_row(id).is_empty() \
+				and not Arsenal.tome_row(String(row["tome"])).is_empty() and not String(row["tome"]) in ["move_speed", "luck", "curse"] \
+				and not Unlocks.row_for(id, UD.ROWS).is_empty() and not UD.ORIGINAL_WEAPONS.has(id) and ResourceLoader.exists(row["sprite"]) \
+				and ResourceLoader.exists(row["icon"]) and ResourceLoader.exists(Arsenal.evolution_row(id)["sprite"])
+		tomes[row["tome"]] = true
+	var sim := Sim.new(41)
+	var caps_ok: bool = true
+	for id: String in LAST_CLASSES:
+		var w: Weapon = sim.arsenal.add_weapon(id)
+		while w.level_up(3.0):
+			pass
+		caps_ok = caps_ok and int(w.stats["ghosts"]) <= 3 and int(w.stats.get("charms", 0)) <= 3
+		if id == "powder_wraith":  # the bomber can never fly again before it re-formed
+			caps_ok = caps_ok and float(w.stats["interval"]) > float(w.stats["travel"]) + float(w.stats["reform"])
+		if id == "spawn_of_the_deep":  # a grab never holds as long as a stuck check
+			caps_ok = caps_ok and float(w.stats["hold_cap"]) < preload("res://scripts/data/combat_data.gd").STUCK_CHECK_INTERVAL
+	_check(ok and caps_ok and tomes.size() == 5, "the last five classes have 7 levels, a damage-first beyond cycle, an evolution, five different unlocked paired tomes, an unlock row and art (%s); squads and charms stay at 3 or fewer at Lv 50, the bomber re-forms before it flies, a grab is shorter than a stuck check (%s)" % [ok, caps_ok])
+
+
+static func _banshee_weak() -> void:
+	var r: Array = _class_sim(43, _kind_swarm([Vector2(2.0, 0.0), Vector2(30.0, 0.0)], [0, 0]), "banshee")
+	var sim: Sim = r[0]
+	var b := r[1] as Banshee
+	var sw: EnemySwarm = sim.swarm
+	b.step(sim, MovementData.TICK)  # the timer starts at 0: the first banshee wails at once
+	var wail_ok: bool = b.wail_count == 1 and sw.hp[0] < 100.0 and sw.hp[1] == 100.0 and is_equal_approx(sw.speed[0], 4.0 * 0.65) and sw.speed[1] == 4.0
+	var m: float = float(sim.stage["damage_mult"])
+	var hp0: float = sim.hp
+	sim.damage_player(10.0, 0, sw.gen[0])
+	var weak_hit: float = hp0 - sim.hp
+	b.wails.slow(sim, 0, 0.35, 2.5)  # a second wail only refreshes it
+	hp0 = sim.hp
+	sim.damage_player(10.0, 0, sw.gen[0])
+	var again: float = hp0 - sim.hp
+	hp0 = sim.hp
+	sim.damage_player(10.0, 1, sw.gen[1])
+	var plain: float = hp0 - sim.hp
+	hp0 = sim.hp
+	sim.damage_player(10.0, 0, sw.gen[0] + 1)  # a reused slot is someone else
+	var other: float = hp0 - sim.hp
+	hp0 = sim.hp
+	sim.hostile_shots.fire(sim.motor.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0), Vector3.ZERO, 1.0, 10.0, 0.3, 0, sw.gen[0])
+	sim.hostile_shots.step(sim, MovementData.TICK)
+	var bolt: float = hp0 - sim.hp
+	var w: float = float(b.stats["weak"])
+	var weak_ok: bool = is_equal_approx(weak_hit, 10.0 * m * (1.0 - w)) and is_equal_approx(again, weak_hit) and is_equal_approx(plain, 10.0 * m) \
+			and is_equal_approx(other, 10.0 * m) and is_equal_approx(bolt, weak_hit)
+	b.wails.step(sim, 5.0)
+	hp0 = sim.hp
+	sim.damage_player(10.0, 0, sw.gen[0])
+	var over_ok: bool = is_equal_approx(hp0 - sim.hp, 10.0 * m) and sw.speed[0] == 4.0
+	_check(wail_ok and weak_ok and over_ok, "banshee wail hits and slows the ring only (%s); a weakened enemy's contact and bolt hit %.0f%% less, once, never stacking, only from that enemy (%s); it wears off (%s)" % [wail_ok, w * 100.0, weak_ok, over_ok])
+
+
+static func _spawn_hold() -> void:
+	var boss: int = -1
+	for k in E_KINDS().size():
+		if E_KINDS()[k].get("boss", false):
+			boss = k
+			break
+	var r: Array = _class_sim(47, _kind_swarm([Vector2(4.0, 0.0), Vector2(4.6, 0.0), Vector2(4.0, 0.7), Vector2(20.0, 0.0)], [0, 0, boss, 0]), "spawn_of_the_deep")
+	var sim: Sim = r[0]
+	var sp := r[1] as SpawnOfTheDeep
+	var sw: EnemySwarm = sim.swarm
+	sp.step(sim, MovementData.TICK)
+	var hold_ok: bool = sp.grabs == 1 and sw.speed[0] < 0.2 and sw.speed[1] < 0.2 and is_equal_approx(sw.speed[2], 4.0 * 0.6) and sw.speed[3] == 4.0
+	var guard_ok: bool = not sim.holds.can_hold(sim, 0) and sim.holds.can_hold(sim, 3)
+	var fw := sim.arsenal.add_weapon("frost_wraith") as FrostWraith  # the freeze honours the same guard
+	sim.host.sync(sim)
+	fw.immune_until.resize(preload("res://scripts/data/combat_data.gd").ALIVE_CAP)
+	fw.immune_gen.resize(preload("res://scripts/data/combat_data.gd").ALIVE_CAP)
+	fw.immune_gen.fill(-1)
+	fw.attack(sim, fw.first)
+	var shared_ok: bool = fw.freezes.slot.find(0) < 0
+	var hp_held: float = sw.hp[0]  # after the freeze's own hit
+	var t: float = 0.0
+	while t < sp.hold_for(sim) + 0.3:
+		sp.holds.step(sim, MovementData.TICK)
+		sp.squeeze_t -= MovementData.TICK
+		if sp.squeeze_t <= 0.0:
+			sp.squeeze_t += float(sp.stats["squeeze_tick"])
+			sp.squeeze(sim)
+		t += MovementData.TICK
+	var squeezed: float = hp_held - sw.hp[0]
+	var want: float = sp.hit_damage(sim) * float(sp.stats["hold_time"]) / float(sp.stats["hold_time"])
+	var free_ok: bool = sp.holds.slot.is_empty() and is_equal_approx(sw.speed[0], 4.0) and is_equal_approx(sw.speed[2], 4.0) and sw.hp[3] == 100.0
+	var squeeze_ok: bool = squeezed >= want * 0.8 and squeezed <= want * 1.25
+	sim.t += t + float(sp.stats["thaw_grace"])  # the hold and its grace are over
+	_check(hold_ok and guard_ok and shared_ok and free_ok and squeeze_ok and sim.holds.can_hold(sim, 0),
+			"spawn grab holds the pack fast, a boss only slowed (%s); no class may hold it again yet (%s, the freeze too %s); the hold releases (%s) after squeezing %.1f of %.1f (%s), and it may be held again after the grace" % [hold_ok, guard_ok, shared_ok, free_ok, squeezed, want, squeeze_ok])
+
+
+static func _powder_bomber() -> void:
+	var r: Array = _class_sim(53, _kind_swarm([Vector2(9.0, 0.0), Vector2(9.6, 0.0), Vector2(9.0, 0.6), Vector2(-12.0, 0.0)], [0, 0, 0, 0]), "powder_wraith")
+	var sim: Sim = r[0]
+	var pw := r[1] as PowderWraith
+	var sw: EnemySwarm = sim.swarm
+	var k: int = pw.first
+	var travel: float = float(pw.stats["travel"])
+	var reform: float = float(pw.stats["reform"])
+	var left_ok: bool = false
+	var gone_ok: bool = false
+	var launches := PackedInt32Array()
+	for n in int((travel + reform + 0.2) / MovementData.TICK):
+		sim.ticks += 1
+		sim.t += MovementData.TICK
+		sim.host.begin_tick()
+		pw.step(sim, MovementData.TICK)
+		if launches.is_empty() or launches[launches.size() - 1] != sim.host.pounce_tick[k]:
+			launches.append(sim.host.pounce_tick[k])
+		var age: float = float(sim.ticks - sim.host.pounce_tick[k]) * MovementData.TICK
+		if launches.size() == 1 and age < travel * 0.5:
+			left_ok = left_ok or (pw.ghost_visible(sim, k) and pw.bursts == 0)
+		elif launches.size() == 1 and age > travel + 0.05 and age < travel + reform - 0.05:
+			gone_ok = not pw.ghost_visible(sim, k) and pw.bursts == 1
+			sim.host.timer[k] = 0.0  # its timer is up, but it has not re-formed: it must not fly
+	var again: int = 0 if launches.size() == 2 and float(launches[1] - launches[0]) * MovementData.TICK >= travel + reform - 1e-4 else 1
+	var back_ok: bool = launches.size() == 2 and pw.ghost_visible(sim, k)
+	var hit_ok: bool = sw.hp[0] < 100.0 and sw.hp[1] < 100.0 and sw.hp[2] < 100.0 and sw.hp[3] == 100.0
+	var mid: Vector3 = BoneHounds.pounce_pos(Vector3.ZERO, Vector3(9.0, 0.9, 0.0), 0.25, 3.0)
+	var arc_ok: bool = mid.y > 2.0
+	_check(left_ok and gone_ok and back_ok and again == 0 and hit_ok and arc_ok,
+			"powder wraith flies out on its arc (%s, %s), bursts once on the pack and not the lone one (%s), is gone until it re-forms and cannot fly before (%s), then is back at its post (%s)" % [left_ok, arc_ok, hit_ok, gone_ok, back_ok])
+
+
+static func _succubus_charm() -> void:
+	var boss: int = -1
+	var elite: int = -1
+	for k in E_KINDS().size():
+		var row: Dictionary = E_KINDS()[k]
+		if boss < 0 and row.get("boss", false):
+			boss = k
+		if elite < 0 and row.get("elite", false) and String(row.get("behaviour", "")) == "":
+			elite = k
+	# slot 0: a boss right by her; slot 1: an elite; slot 2: a recruit (the one charmed); slot 3: its victim, touching.
+	var sw: EnemySwarm = _kind_swarm([Vector2(0.9, 0.0), Vector2(1.0, 0.5), Vector2(1.6, 0.0), Vector2(2.6, 0.0)], [boss, elite, 0, 0])
+	sw.dps[2] = 8.0
+	var r: Array = _class_sim(59, sw, "bound_succubus")
+	var sim: Sim = r[0]
+	var bs := r[1] as BoundSuccubus
+	var pick_ok: bool = not BoundSuccubus.charmable(sim, 0, true) and not BoundSuccubus.charmable(sim, 1, false) and BoundSuccubus.charmable(sim, 1, true) and BoundSuccubus.charmable(sim, 2, false)
+	var post: Vector3 = bs.ghost_pos(sim, bs.first, sim.motor.pos, sim.motor.facing)
+	var spots: Array[Vector2] = [Vector2(-0.6, 0.0), Vector2(0.0, -0.9), Vector2(0.2, 0.0), Vector2(0.7, 0.0)]  # boss and elite near her post; the recruit nearest it; its victim touching it
+	for j in 4:
+		sw.xs[j] = post.x + spots[j].x
+		sw.zs[j] = post.z + spots[j].y
+	sw.grid.build(sw.xs, sw.zs, sw.alive)
+	bs.step(sim, MovementData.TICK)
+	var charm_ok: bool = bs.charmed.size() == 1 and bs.charmed[0] == 2 and sw.lure[2] == 3 and sw.dps[2] == 0.0
+	var hp0: float = sim.hp
+	sim._contact(1.0)
+	var calm_ok: bool = sim.hp >= hp0 or sim.hp == sim.max_hp
+	for n in 60:  # 1 s
+		bs._charmed_step(sim, MovementData.TICK)
+	var bite_ok: bool = bs.bites >= 2 and sw.hp[3] < 100.0 and float(sim.damage_by.get("bound_succubus", 0.0)) > 0.0 and sw.hp[0] == 100.0
+	var x0: float = sw.xs[2]
+	sw.xs[3] = sw.xs[2] + 4.0  # the victim steps away: the charmed one walks at it, not at the necromancer
+	sw.step(Vector3(-20.0, 0.0, 0.0), MovementData.TICK, Ground.plane(Vector2.ZERO), sim.rng)
+	var walk_ok: bool = sw.xs[2] > x0
+	sim.damage_enemy(3, 1e6, "selfcheck")  # its victim dies: the next nearest (the elite) is taken
+	bs._charmed_step(sim, MovementData.TICK)
+	var retarget_ok: bool = sw.lure[2] == 1 or sw.lure[2] == 0
+	for n in int(8.0 / MovementData.TICK):
+		bs._charmed_step(sim, MovementData.TICK)
+	var release_ok: bool = bs.charmed.is_empty() and sw.lure[2] == -1 and sw.dps[2] == 8.0 and bs.released == 1
+	var sw2: EnemySwarm = _swarm([Vector2(5.0, 0.0), Vector2(4.0, 0.0), Vector2(6.5, 0.0)])  # charmed at 5 m; one nearer him, one farther out
+	var out_ok: bool = BoundSuccubus.victim_for(sw2, 0, 9.0, PackedInt32Array(), Vector3.ZERO) == 2 \
+			and BoundSuccubus.victim_for(sw2, 0, 9.0, PackedInt32Array([2]), Vector3.ZERO) == 1
+	release_ok = release_ok and out_ok
+	_check(pick_ok and charm_ok and calm_ok and bite_ok and walk_ok and retarget_ok and release_ok,
+			"succubus charms a plain enemy, never a boss, an elite only evolved (%s, %s); the charmed one does no contact damage (%s), bites its victim for this weapon (%s), walks at it (%s), takes another when it dies (%s), and is released with its damage back, a victim farther out chosen first (%s)" % [pick_ok, charm_ok, calm_ok, bite_ok, walk_ok, retarget_ok, release_ok])
+
+
+static func _mender_heal() -> void:
+	var C := preload("res://scripts/data/combat_data.gd")
+	var SPD := preload("res://scripts/data/spell_data.gd")
+	var r: Array = _class_sim(61, _kind_swarm([Vector2(1.5, 0.0), Vector2(9.0, 0.0)], [0, 0]), "grave_mender")
+	var sim: Sim = r[0]
+	var gm := r[1] as GraveMender
+	var sip := sim.arsenal.add_weapon("soul_siphon") as SoulSiphonSpell
+	sim.host.sync(sim)
+	gm.stats["heal"] = 100.0  # a huge heal: the shared ceiling must hold it
+	sim.max_hp = 10000.0
+	sim.hp = 1.0
+	var t: float = 0.0
+	var siphoned: float = 0.0
+	while t < 2.0:
+		sim.heal_room = SoulSiphonSpell.heal_budget(sim.heal_room, C.WEAPON_HEAL_CAP, MovementData.TICK)
+		gm.attack(sim, gm.first)
+		siphoned += sim.weapon_heal(50.0)  # the siphon's share comes out of the same room
+		t += MovementData.TICK
+	var total: float = sim.hp - 1.0
+	var cap_ok: bool = total <= C.WEAPON_HEAL_CAP * (t + SPD.HEAL_BUCKET_S) + 1e-3 and total > C.WEAPON_HEAL_CAP * (t - 0.1)
+	var ring_ok: bool = sim.swarm.hp[0] < 100.0 and sim.swarm.hp[1] == 100.0 and sip != null
+	var m: float = float(sim.stage["damage_mult"])
+	var hp0: float = sim.hp
+	sim.damage_player(10.0)
+	var unwarded_ok: bool = is_equal_approx(hp0 - sim.hp, 10.0 * m)
+	sim.arsenal.evolve("grave_mender", 0.0, "selfcheck", true)
+	gm.attack(sim, gm.first)
+	hp0 = sim.hp
+	sim.damage_player(10.0)
+	var ward_ok: bool = is_equal_approx(hp0 - sim.hp, 10.0 * m * (1.0 - float(gm.stats["ward"])))
+	gm.attack(sim, gm.first)  # a second pulse refreshes, never stacks
+	hp0 = sim.hp
+	sim.damage_player(10.0)
+	var once_ok: bool = is_equal_approx(hp0 - sim.hp, 10.0 * m * (1.0 - float(gm.stats["ward"])))
+	sim.t += float(gm.stats["ward_time"]) + 0.01
+	hp0 = sim.hp
+	sim.damage_player(10.0)
+	var off_ok: bool = is_equal_approx(hp0 - sim.hp, 10.0 * m)
+	_check(cap_ok and ring_ok and unwarded_ok and ward_ok and once_ok and off_ok,
+			"mender and siphon together heal %.1f HP in %.1f s, held to the shared %.0f HP/s ceiling (%s); its ring nips the near enemy only (%s); the Profane Bishop's ward cuts a hit once (%s, %s, %s) and lapses (%s)" % [total, t, C.WEAPON_HEAL_CAP, cap_ok, ring_ok, unwarded_ok, ward_ok, once_ok, off_ok])
+
+
+static func _release_point() -> void:
+	var sw: EnemySwarm = _swarm([Vector2(5.5, 0.0), Vector2(7.0, 0.0), Vector2(7.5, 0.5), Vector2(20.0, 0.0)])
+	var a := PackedInt32Array()
+	var b := PackedInt32Array()
+	var mark := Vector3(5.0, 0.9, 0.0)
+	var follow: Vector3 = GhostAim.release_point(sw, mark, 0, sw.gen[0], 2.0, a, b)
+	var g0: int = sw.gen[0]
+	sw.kill(0)
+	sw.grid.build(sw.xs, sw.zs, sw.alive)
+	var mates: Vector3 = GhostAim.release_point(sw, mark, 0, g0, 2.0, a, b)
+	var none: Vector3 = GhostAim.release_point(sw, Vector3(-10.0, 0.9, 0.0), -1, 0, 2.0, a, b)
+	var far_target: Vector3 = GhostAim.release_point(sw, mark, 3, sw.gen[3], 2.0, a, b)  # walked too far: not chased
+	var ok: bool = follow.is_equal_approx(sw.centre(0)) and (mates.x == 7.0 or mates.x == 7.5) and none.is_equal_approx(Vector3(-10.0, 0.9, 0.0)) and far_target.x != 20.0
+	_check(ok, "a leap, dive or bomb lands on its target where it walked to, on its pack-mates if it died, on the mark if nobody is near, and never chases a target far from the mark")
+
+
+static func _synergies2() -> void:
+	var sim := Sim.new(67)
+	var ok: bool = true
+	for pair: Array in [["banshee", "frost_wraith", "dirge_of_winter"], ["grave_mender", "corpse_abomination", "flesh_and_faith"], ["spawn_of_the_deep", "powder_wraith", "depth_charge"]]:
+		var a: Weapon = sim.arsenal.weapon(pair[0])
+		if a == null:
+			a = sim.arsenal.add_weapon(pair[0])
+		var b: Weapon = sim.arsenal.weapon(pair[1])
+		if b == null:
+			b = sim.arsenal.add_weapon(pair[1])
+		var before: int = Synergies.active(sim.arsenal).size()
+		if a.level < 2:
+			a.level_up(1.0)
+		var half: bool = Synergies.active(sim.arsenal).size() == before
+		if b.level < 2:
+			b.level_up(1.0)
+		var on: bool = false
+		for row: Dictionary in Synergies.active(sim.arsenal):
+			on = on or row["id"] == pair[2]
+		ok = ok and half and on
+	var iv: float = Synergies.mult(sim.arsenal, "banshee", "interval")
+	var dm: float = Synergies.mult(sim.arsenal, "powder_wraith", "damage")
+	_check(ok and is_equal_approx(iv, 0.85) and is_equal_approx(dm, 1.2), "the three new synergies switch on at Lv 2 of both classes (%s); Dirge of Winter x%.2f interval, Depth Charge x%.2f damage" % [ok, iv, dm])
+

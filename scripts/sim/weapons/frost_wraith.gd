@@ -91,9 +91,10 @@ func attack(sim: Sim, k: int) -> bool:
 	BoneHounds.bite_targets(sw, at, r, hits)
 	for i: int in hits:
 		sim.damage_enemy(i, dmg, id)
-		if sw.alive[i] == 1 and (immune_gen[i] != sw.gen[i] or sim.t >= immune_until[i]):  # never re-frozen before it thawed and walked a moment
+		if sw.alive[i] == 1 and (immune_gen[i] != sw.gen[i] or sim.t >= immune_until[i]) and sim.holds.can_hold(sim, i):  # never re-frozen (or held by any class) before it thawed and walked a moment
 			immune_until[i] = sim.t + time + float(stats["thaw_grace"])
 			immune_gen[i] = sw.gen[i]
+			sim.holds.mark(sim, i, time, float(stats["thaw_grace"]))
 			freezes.slow(sim, i, GhostAim.slow_share(sw, i, float(stats["freeze"]), float(stats["boss_slow"])), time)
 			last_pos[i] = sw.centre(i)
 	casts += 1

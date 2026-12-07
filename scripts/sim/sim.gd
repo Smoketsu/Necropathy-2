@@ -21,6 +21,7 @@ const E := preload("res://scripts/data/enemy_data.gd")
 const C := preload("res://scripts/data/combat_data.gd")
 const RD := preload("res://scripts/data/relic_data.gd")
 const PD := preload("res://scripts/data/poi_data.gd")
+const SP := preload("res://scripts/data/spell_data.gd")
 
 ## Run state.
 enum State {
@@ -189,6 +190,21 @@ var carry_top: float = 0.0
 var carry_2s: float = -1.0
 ## Seconds since the latest Grave Step slide began (counts up; large = none recent).
 var carry_age: float = 1e9
+## The one "may this enemy be held fast again yet?" rule shared by the Frost Wraith's freeze and the Spawn of the
+## Deep's grab (HoldGuard; GDD §15.0 "The last five summon classes").
+var holds: HoldGuard = HoldGuard.new()
+## The Banshee's wail list: an enemy in it (same gen) is weakened (Banshee.weak_mult(), read once in damage_player()
+## for its contact and its bolts); null while no Banshee is held. Set by the Banshee each tick.
+var weak_list: SlowList = null
+## Share of damage a weakened enemy's hits lose, 0..1 (the Banshee's `weak`; one list, so it never stacks).
+var weak_share: float = 0.0
+## Sim time until which the Profane Bishop's ward holds, s (read once in damage_player()).
+var ward_until: float = -1.0
+## Share of damage the ward takes off while it holds, 0..1 (the Profane Bishop's `ward`).
+var ward_share: float = 0.0
+## Healing the weapons (Soul Siphon, Grave Mender) may still give now, HP (0..WEAPON_HEAL_CAP × HEAL_BUCKET_S):
+## one shared per-second ceiling, refilled each tick (weapon_heal()).
+var heal_room: float = C.WEAPON_HEAL_CAP * SP.HEAL_BUCKET_S
 
 
 ## `loadout`: the plain data a run starts with (Loadout.build(): character, starting weapons, stat
@@ -250,6 +266,7 @@ func step(inp: PlayerInput) -> void:
 	motor.step(inp, dt)
 	if innate != "":
 		Innates.step(self)
+	heal_room = SoulSiphonSpell.heal_budget(heal_room, C.WEAPON_HEAL_CAP, dt)
 	player_travel += before.distance_to(motor.pos)
 	if motor.carries != carries_before:
 		carry_age = 0.0
@@ -494,11 +511,17 @@ func damage_area(c: Vector3, r: float, amount: float, source: String) -> void:
 
 
 ## The one path for damage to the necromancer (nothing while Grave Step's i-frames last, or in god mode).
-func damage_player(amount: float) -> void:
+## `from` / `from_gen`: the enemy slot (and its gen) the hit came from, for its contact and its bolts (-1 = none):
+## a Banshee-weakened enemy hits for less (once, never stacking); the Profane Bishop's ward cuts every hit.
+func damage_player(amount: float, from: int = -1, from_gen: int = -1) -> void:
 	if motor.invulnerable() or god:
 		return
 	amount *= float(stage["damage_mult"])  # the stage's difficulty (StageData): the one damage path
 	amount *= relics.taken_mult(self)  # Featherbone while airborne (1 without it)
+	if from >= 0 and weak_list != null:
+		amount *= Banshee.weak_mult(weak_list, from, from_gen, weak_share)
+	if t < ward_until:
+		amount *= 1.0 - ward_share
 	hp -= amount
 	damage_taken += amount
 
@@ -506,6 +529,15 @@ func damage_player(amount: float) -> void:
 ## Heals the necromancer, up to max_hp.
 func heal(amount: float) -> void:
 	hp = minf(max_hp, hp + amount)
+
+
+## A weapon's heal (Soul Siphon, Grave Mender): at most what the shared ceiling still allows (heal_room), so all
+## weapon healing together never passes WEAPON_HEAL_CAP HP/s. Returns the HP actually taken from the room.
+func weapon_heal(amount: float) -> float:
+	var a: float = clampf(amount, 0.0, heal_room)
+	heal_room -= a
+	heal(a)
+	return a
 
 
 ## A pickup reached the necromancer: XP (× XP Gain, levelling up as it crosses
@@ -579,7 +611,7 @@ func _contact(dt: float) -> void:
 		var dx: float = swarm.xs[i] - p.x
 		var dz: float = swarm.zs[i] - p.z
 		if dx * dx + dz * dz <= reach * reach:
-			damage_player(swarm.dps[i] * dt)
+			damage_player(swarm.dps[i] * dt, i, swarm.gen[i])
 
 
 func _stuck_check() -> void:

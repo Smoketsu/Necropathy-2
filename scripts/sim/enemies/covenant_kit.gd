@@ -254,7 +254,7 @@ func _volley(sim: Sim, i: int, sh: Dictionary) -> void:
 	for j in n:
 		var a: float = (float(j) - float(n - 1) * 0.5) * float(sh["spread"])
 		sim.hostile_shots.fire(from, aim.rotated(Vector3.UP, a) * float(sh["speed"]), float(sh["life"]),
-				float(sh["damage"]) * scale(sim, i), float(sh["radius"]))
+				float(sh["damage"]) * scale(sim, i), float(sh["radius"]), i, sim.swarm.gen[i])
 	volleys += 1
 
 
