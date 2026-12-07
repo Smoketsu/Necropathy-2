@@ -109,6 +109,19 @@ The five later classes (Dec 5) show the reusable pieces:
 - **Sounds:** the attack moment is `SoundData.GHOST_SOUNDS` (`slash_tick`) or `GHOST_LEAP_SOUNDS` (`pounce_tick`);
   the landing's BLAST is a `BLAST_SOUNDS` row.
 
+The last five classes (Dec 7) add:
+- **Effects without touching WorldFx:** override `Weapon.marks()` (rings, glows, beams, tethers in the class's
+  colour, numbers in `FxData`): the Banshee's weakened glints, the Spawn's tentacles, the Succubus's charm marks, the
+  Mender's beam and ward ring.
+- **A ghost that is gone for a while** (the Powder Wraith after its burst): override `SummonClass.ghost_visible()`.
+- **Holding an enemy fast:** check `sim.holds.can_hold()` and `mark()` it (`HoldGuard`), and cap the hold below
+  `CombatData.STUCK_CHECK_INTERVAL` in the row.
+- **Re-aiming at the landing:** `GhostAim.release_point()` in `_bite()` (or your burst), then write it back to
+  `pounce_at` so the view's return arc starts there.
+- **Healing the necromancer from a weapon:** `Sim.weapon_heal()` (the shared `CombatData.WEAPON_HEAL_CAP`), never
+  `Sim.heal()` directly. A hit-cutting buff is one multiplier read in `Sim.damage_player()` (the Banshee's weakness
+  by the hitting enemy's slot, the Bishop's ward).
+
 ## Add an army synergy
 
 One row in `SynergyData.ROWS` (`scripts/data/synergy_data.gd`): the classes, the level each needs, and `bonus`

@@ -44,3 +44,11 @@ const STUCK_CHECK_INTERVAL: float = 3.0  # TUNING (not in GDD)
 const STUCK_FAR: float = 3.0  # TUNING (not in GDD)
 ## Least path length a far enemy must walk between stuck checks, m.
 const STUCK_MIN_MOVE: float = 1.0  # TUNING (not in GDD)
+
+# --- Weapon healing (GDD §15.0 "The last five summon classes") ------------------------
+
+## The most HP per second all weapon healing together may give the necromancer (Soul Siphon and the Grave Mender
+## share it, Sim.weapon_heal(); bucket of SpellData.HEAL_BUCKET_S s): about one footman's contact damage (8 HP/s),
+## so healing weapons soften a fight but never outheal a crowd (30+ HP/s). Above Soul Rapture's own 6 HP/s, so the
+## Siphon alone is never cut.
+const WEAPON_HEAL_CAP: float = 8.0  # TUNING (not in GDD)

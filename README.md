@@ -5,8 +5,9 @@ A 3D third-person horde survivor in Godot 4.3 (GDScript, GL Compatibility). The 
 This repository now holds **M1** (GDD §14): one 10:00 depth with the run loop (clock, death,
 results, restart), soul crystals and gold, levels and the level-up card screen with rarities, eight
 weapons (Shadow Bolt, Bone Spear, Shadow Blast, Orb Shield, Soul Chains and the Skeleton Warrior, Archer
-and Bone Hounds) with their evolutions, five more summon classes (Skeleton Mage, Corpse Abomination, Grave Rogue,
-Crypt Gargoyle, Frost Wraith; unlockable) with their evolutions, three army synergies, twelve tomes through one run-stat path, a seeded Graveyard layout
+and Bone Hounds) with their evolutions, ten more summon classes (Skeleton Mage, Corpse Abomination, Grave Rogue,
+Crypt Gargoyle, Frost Wraith, Banshee, Spawn of the Deep, Powder Wraith, Bound Succubus, Grave Mender; unlockable) with
+their evolutions, six army synergies, twelve tomes through one run-stat path, a seeded Graveyard layout
 on a ~500 m disc with a bowl rim (half-pipes, quarter-pipes, bowls, rollers, gaps, ramps, slide lines and a
 landmark hill; walls are not ground), Soul Fonts, coffins, grave mounds, Curse Skulls, Coin Jars, the Boss Gate and 19 relics,
 the Covenant's enemy kinds on a spawn timeline (ranged, heavy, the Radiant Inquisitor's holy ground, the
@@ -31,6 +32,15 @@ Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as describ
 ![Crypt Gargoyles diving on a marked pack](docs/models/class_crypt_gargoyle.png)
 ![Frost Wraiths' chill rings and a frozen pack](docs/models/class_frost_wraith.png)
 ![Winter Revenants: shatter rings where frozen enemies died](docs/models/class_winter_revenant.png)
+![A Banshee's wail ring and the weakened pack](docs/models/class2_banshee.png)
+![Spawn of the Deep: tentacles holding a pack](docs/models/class2_spawn_of_the_deep.png)
+![A Powder Wraith's mark and burst](docs/models/class2_powder_wraith.png)
+![Charmed enemies (pink) turning on their own](docs/models/class2_bound_succubus.png)
+![Grave Menders' pulse ring](docs/models/class2_grave_mender.png)
+![The Keening Lady's wider violet wail](docs/models/class2_keening_lady.png)
+![Leviathans' wider grabs](docs/models/class2_leviathan.png)
+![A Lilim Matriarch's charmed enemies and the line to a victim](docs/models/class2_lilim_matriarch.png)
+![The Profane Bishop's gold pulse](docs/models/class2_profane_bishop.png)
 
 ## Running
 
@@ -311,6 +321,9 @@ scripts/sim/                        the simulation (headless)
   weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, aimed arrows, pounce)
   weapons/skeleton_mage.gd, corpse_abomination.gd, grave_rogue.gd, crypt_gargoyle.gd, frost_wraith.gd   the later classes (lobbed orb,
                                     leap and stomp, lane dash, orbit and dive, chill and freeze)
+  weapons/banshee.gd, spawn_of_the_deep.gd, powder_wraith.gd, bound_succubus.gd, grave_mender.gd   the last five classes
+                                    (wail that weakens, grab and squeeze, bomber, charm, heal pulse and ward)
+  weapons/hold_guard.gd             the one "may this enemy be held again yet?" rule (freeze and grab), Sim.holds
   weapons/ghost_aim.gd, bleed_list.gd   the densest pack in reach and the boss cap on slows; the Grave Rogue's bleeds
   synergies.gd                      the army synergies: which are active, mult() (the one place a bonus applies), card hints
   debug_cheats.gd                   the debug menu's actions, each through the sim's own single paths; god / stop-spawning flags
@@ -421,7 +434,11 @@ assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Co
                                     `assets/sprites/bosses/`: vael.png (120 px, 4.3 m) and seraphine.png (130 px, 4.7 m); the Dec 5
                                     summon classes, unchanged from N1's `assets/sprites/summons/` (ghost billboards) and
                                     `assets/sprites/icons/` (same names): mage, lich, abomination, bone_colossus, rogue,
-                                    shadow_reaper, gargoyle, cathedral_horror, frost_wraith, winter_revenant
+                                    shadow_reaper, gargoyle, cathedral_horror, frost_wraith, winter_revenant; the Dec 7
+                                    classes, unchanged from the same two folders (same names): banshee, keening_lady,
+                                    spawn_of_the_deep, leviathan, powder_wraith, magazine_lord, bound_succubus,
+                                    lilim_matriarch, mender; and the Profane Bishop, `summons/bishop.png` copied as
+                                    `sprites/profane_bishop.png` (its icon `icons/profane_bishop.png`, same name)
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
 assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and three of its songs (see Sound)
 ```
@@ -492,9 +509,28 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   Lingering; Winter Revenant) chills everything within 2.4 m of its post 30% and every 3 s locks the densest pack
   within 5 m in ice (24 damage, a 95% slow for 1.2 s × Duration; bosses only 35%); as the Winter Revenant an enemy
   that dies frozen shatters into the ones around it.
+  **The last five classes** (GDD §15.0 "The last five summon classes"; each unlockable, on / off in the Arsenal):
+  the **Banshee** (1-3 on the inner ring, Tome of Command; Keening Lady) wails when an enemy is within 4 m of her
+  post: a spreading ring, 14 on everything inside, slowed 35% and weakened for 2.5 s × Duration (its contact and
+  its bolts hurt you 25% less, 30% at Lv 3; never stacking). The **Spawn of the Deep** (1-2 on the ring, Tome of the
+  Legion; Leviathan) raises tentacles under the densest pack within 7 m of its post: everything within 1.8 m is held
+  fast for 1.2 s (never more than 1.6 s, then 1 s free before any class may hold it again; bosses only slowed 40%)
+  and squeezed for 40 over the hold. The **Powder Wraith** (1-2 on the inner ring, Tome of Ruin; Magazine Lord) flies
+  a high arc into the densest pack within 15 m and bursts for 130 on everything in 2.8 m (the biggest single hit of
+  the classes), then is gone and re-forms at its post 2.5 s later (every 5.5 s at Lv 1). The **Bound Succubus**
+  (1-2, Tome of Haste; Lilim Matriarch) charms the nearest plain enemy near her post for 4 s (1-3 at once; never a
+  boss, the miniboss, a kind with its own attacks, or an elite before the evolution): it stops advancing on you,
+  does you no contact damage, and walks at the nearest other enemy, biting it for 18 every 0.5 s (credited to the
+  Succubus). The **Grave Mender** (1-3, Tome of Insight; Profane Bishop) pulses every 4.5 s while you are hurt or an
+  enemy is close: 5 HP to you and 8 to everything within 2.5 m; all weapon healing (Mender and Soul Siphon) shares
+  one 8 HP/s ceiling. The Profane Bishop's pulses also ward you: hits cut 30% for 1 s after each.
+  The Corpse Abomination's landing, the Crypt Gargoyle's dive and the Powder Wraith's burst re-aim at the moment
+  they land (their target where it walked to, else its pack-mates near the mark).
   **Army synergies** (GDD §6, §15.0 "Army synergies"; both classes at Lv 2, named on their cards, listed on the HUD
   above the weapon slots): **Steel and Sorcery** (Warriors + Mages: +15% damage to both), **Hunting Party**
-  (Archers + Hounds: both attack 12% sooner), **Earth and Sky** (Abomination + Gargoyle: +20% damage to both).
+  (Archers + Hounds: both attack 12% sooner), **Earth and Sky** (Abomination + Gargoyle: +20% damage to both),
+  **Dirge of Winter** (Banshee + Frost Wraith: both 15% sooner), **Flesh and Faith** (Mender + Abomination: both 12%
+  sooner), **Depth Charge** (Spawn of the Deep + Powder Wraith: +20% damage to both).
 - **Tomes:** 4 slots, 5 levels, all twelve GDD §6 lines. Every modifier goes through `RunStats`:
   `(base + flat) × (1 + pct) × mult`. Move Speed multiplies `RUN_SPEED` only.
 - **Map:** a disc (owner, Dec 4, 2026): a 436 m floor inside a rim that curves up like a bowl's edge to 40 m
@@ -639,7 +675,9 @@ spells: none held | <id> <counts> | …             each held M2 spell: flaming_
                                                  added to other weapons), soul_siphon drains / drained / healed / bursts
 classes: none held | <id> <counts> | …            the later classes: mage bursts / hits, abomination stomps / hits / staggered_now,
                                                   rogue dashes / cuts / bleed_dmg, gargoyle dives / hits, wraith freezes / frozen /
-                                                  chilled_now / shatters
+                                                  chilled_now / shatters, banshee wails / hits / weakened_now, spawn_of_the_deep grabs /
+                                                  held / squeezes / held_now, powder_wraith bursts / hits, bound_succubus charms /
+                                                  bites / released / charmed_now, grave_mender pulses / healed / hits / warded
 synergies: active=<ids>|none
 pickups: crystals=… xp=… gold=… gold_held=… lying=…
 enemies: spawned=… killed=… peak_alive=… alive_end=… killed/spawned: <kind> k/s, …
@@ -790,8 +828,12 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - The clutter is built once for the whole disc at startup (none on faces steeper than grade 0.55, no props on
   features). Terrain: 119k triangles at 2 m quads over the disc and a 24 m skirt (45k on the old square);
   terrain + clutter build in ~0.5-0.8 s under xvfb (0.88 s before, normals now come from the samples).
-- The five later summon classes (Dec 5) are billboards only (no models yet: the model batch comes later). A leap,
-  dive, orb or freeze lands where the pack was when it started (the mage leads its aim; the others do not), so a
-  pack killed meanwhile wastes it. The Crypt Gargoyle's dive tests 3D distance, so it would reach fliers at height,
+- The ten later summon classes (Dec 5, Dec 7) are billboards only (no models yet: the model batch comes later). A
+  mage's orb lands where it was aimed (led by the pack's walk); a leap, dive or bomb re-aims at the landing, but
+  only near its mark, so a pack that fled or died there wastes it (the freeze is instant). The Crypt Gargoyle's dive tests 3D distance, so it would reach fliers at height,
   but no flier exists yet. The Frost Wraith's ice is the SlowList's 95% slow (never a full stop, so the speed can be
   given back), and frozen enemies still hurt on contact. Synergy bonuses are damage and interval multipliers only.
+  The Banshee's weakness covers an enemy's contact and its bolts only (a boss's slams and the holy ground are not
+  weakened). Charmed enemies walk straight at their victim (no flow field, like every enemy) and may still be hit by
+  your other weapons; the Bound Succubus never charms a kind with its own behaviour kit. The shared weapon-heal
+  ceiling is spent even when a heal finds you at full health.

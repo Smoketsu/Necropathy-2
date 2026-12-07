@@ -105,6 +105,8 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 				flip = _face_flip(heading, cam_right, flip)
 				p = BoneHounds.pounce_pos(p, at, pu, float(FX.POUNCE_HEIGHTS.get(w.id, FX.POUNCE_HEIGHT)))
 		ghost_at[g] = p
+		if not w.ghost_visible(sim, g):
+			continue  # burst and not re-formed yet (a Powder Wraith)
 		if prog >= 0.0:
 			var e: Vector3 = sim.swarm.centre(host.target[g]) - Vector3(0.0, 0.6, 0.0)
 			heading = Vector2(e.x - p.x, e.z - p.z)

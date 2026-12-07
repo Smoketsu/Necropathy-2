@@ -39,7 +39,7 @@ const SHOT_KICK: float = -0.25  # TUNING (not in GDD)
 const POUNCE_HEIGHT: float = 0.9  # TUNING (not in GDD)
 ## The same hump for the other classes that leave their posts (GDD §15.0 "Five more summon classes"), m by weapon
 ## id; a class missing here uses POUNCE_HEIGHT. The rogue's dash is flat, the gargoyle's dive a shallow climb first.
-const POUNCE_HEIGHTS: Dictionary = {"corpse_abomination": 2.2, "grave_rogue": 0.0, "crypt_gargoyle": 0.6}  # TUNING (not in GDD)
+const POUNCE_HEIGHTS: Dictionary = {"corpse_abomination": 2.2, "grave_rogue": 0.0, "crypt_gargoyle": 0.6, "powder_wraith": 3.0}  # TUNING (not in GDD); the Powder Wraith's high bomber arc
 
 # --- Colours per weapon -----------------------------------------------------------------
 
@@ -79,6 +79,11 @@ const WEAPON_COLORS: Dictionary = {
 	"crypt_gargoyle": [Color(0.7, 0.85, 0.95, 0.8), Color(1.0, 0.75, 0.4, 1.0)],  # TUNING (not in GDD); the Cathedral Horror's stained-glass amber
 	"frost_wraith": [Color(0.6, 0.85, 1.0, 0.85), Color(0.85, 0.95, 1.0, 1.0)],  # TUNING (not in GDD); the Winter Revenant whiter
 	"frost_wraith_shatter": [Color(0.85, 0.95, 1.0, 1.0), Color(0.85, 0.95, 1.0, 1.0)],  # TUNING (not in GDD): a frozen enemy shattering
+	"banshee": [Color(0.75, 0.9, 1.0, 0.7), Color(0.85, 0.55, 1.0, 0.9)],  # TUNING (not in GDD); the Keening Lady's mourning violet
+	"spawn_of_the_deep": [Color(0.2, 0.85, 0.7, 0.85), Color(0.25, 0.5, 1.0, 1.0)],  # TUNING (not in GDD), abyssal teal; the Leviathan deep blue
+	"powder_wraith": [Color(1.0, 0.6, 0.2, 0.95), Color(1.0, 0.3, 0.15, 1.0)],  # TUNING (not in GDD), powder fire; the Magazine Lord red
+	"bound_succubus": [Color(1.0, 0.4, 0.75, 0.9), Color(1.0, 0.25, 0.5, 1.0)],  # TUNING (not in GDD), charm pink; the Lilim Matriarch deeper rose
+	"grave_mender": [Color(0.55, 1.0, 0.6, 0.8), Color(0.95, 0.8, 0.35, 1.0)],  # TUNING (not in GDD), mending green; the Profane Bishop's tarnished gold
 }
 ## Effect colour of a source not in WEAPON_COLORS (relics, the Banner nova, ...).
 const DEFAULT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.6)  # TUNING (not in GDD)
@@ -261,7 +266,7 @@ const LOB_CORE: float = 0.28  # TUNING (not in GDD)
 ## Colour of the orb's core (additive near-white).
 const LOB_CORE_COLOR: Color = Color(0.9, 1.0, 1.0, 0.9)  # TUNING (not in GDD)
 ## Weapon id -> the number key whose radius (× Area) the mark under its leap or dive closes to.
-const SORTIE_MARKS: Dictionary = {"corpse_abomination": "stomp_radius", "crypt_gargoyle": "dive_radius"}  # TUNING (not in GDD)
+const SORTIE_MARKS: Dictionary = {"corpse_abomination": "stomp_radius", "crypt_gargoyle": "dive_radius", "powder_wraith": "blast_radius"}  # TUNING (not in GDD)
 ## The mark's radius when the leap or dive starts, × the real radius (it closes to 1 at the landing).
 const MARK_START: float = 1.6  # TUNING (not in GDD)
 ## Strength of the mark against the weapon colour's alpha, ×.
@@ -284,3 +289,58 @@ const ICE_COLOR: Color = Color(0.3, 0.6, 1.0, 0.3)  # TUNING (not in GDD)
 const ICE_COLOR_EVOLVED: Color = Color(0.5, 0.8, 1.0, 0.4)  # TUNING (not in GDD)
 ## Largest SlowList factor still drawn as ice (a boss slowed to 0.65 of its speed is not frozen), 0..1.
 const ICE_MAX_FACTOR: float = 0.2  # TUNING (not in GDD)
+
+# --- The last five summon classes (their Weapon.marks(); GDD §15.0 "The last five summon classes") ------
+
+## Most weakened enemies a Banshee marks with a glint at once, count.
+const WEAK_MARKS: int = 24  # TUNING (not in GDD), inside SPELL_FX_CAP
+## Height of a weakened enemy's glint above its body centre, × its centre height.
+const WEAK_UP: float = 0.6  # TUNING (not in GDD)
+## Radius of that glint, × its body radius.
+const WEAK_SIZE: float = 0.8  # TUNING (not in GDD)
+## Strength of that glint against the weapon colour's alpha, ×.
+const WEAK_ALPHA: float = 0.45  # TUNING (not in GDD)
+## Tentacles drawn round a Spawn of the Deep's grab, count.
+const TENTACLES: int = 6  # TUNING (not in GDD)
+## Where a tentacle rises, share of the grab radius out from its centre, 0..1.
+const TENTACLE_OUT: float = 0.8  # TUNING (not in GDD)
+## How far a tentacle's tip leans in toward the grab's centre, share of the way, 0..1.
+const TENTACLE_LEAN: float = 0.35  # TUNING (not in GDD)
+## Height of a tentacle's tip above the ground at full rise, m.
+const TENTACLE_HEIGHT: float = 1.9  # TUNING (not in GDD)
+## Half-width of a tentacle, m.
+const TENTACLE_WIDTH: float = 0.22  # TUNING (not in GDD)
+## Seconds a tentacle takes to rise (and to sink at the end of the hold).
+const TENTACLE_RISE: float = 0.2  # TUNING (not in GDD)
+## Band width of the grab's ground ring, share of its radius (0..1).
+const TENTACLE_RING_WIDTH: float = 0.12  # TUNING (not in GDD)
+## Strength of that ring against the weapon colour's alpha, ×.
+const TENTACLE_ALPHA: float = 0.7  # TUNING (not in GDD)
+## Seconds before a Powder Wraith re-forms over which a glow gathers at its post.
+const REFORM_GLOW_TIME: float = 0.5  # TUNING (not in GDD)
+## Height of that glow above the post, m.
+const REFORM_GLOW_UP: float = 0.5  # TUNING (not in GDD)
+## Radius of that glow when the wraith re-forms, m.
+const REFORM_GLOW_SIZE: float = 0.8  # TUNING (not in GDD)
+## Height of a charmed enemy's heart-glow above its body centre, × its centre height.
+const CHARM_UP: float = 1.3  # TUNING (not in GDD)
+## Radius of the heart-glow, m.
+const CHARM_HEART: float = 0.4  # TUNING (not in GDD)
+## Radius of the ring at a charmed enemy's feet (and of the charm's BLAST), × its body radius.
+const CHARM_RING: float = 1.5  # TUNING (not in GDD)
+## Band width of that ring, share of its radius (0..1).
+const CHARM_RING_WIDTH: float = 0.18  # TUNING (not in GDD)
+## Half-width of the faint line from a charmed enemy to its victim, m.
+const CHARM_LINE_WIDTH: float = 0.12  # TUNING (not in GDD)
+## Strength of that line against the weapon colour's alpha, ×.
+const CHARM_LINE_ALPHA: float = 0.5  # TUNING (not in GDD)
+## Seconds the beam from a Grave Mender to the necromancer shows after its pulse.
+const MEND_BEAM_TIME: float = 0.35  # TUNING (not in GDD)
+## Half-width of that beam, m.
+const MEND_BEAM_WIDTH: float = 0.15  # TUNING (not in GDD)
+## Radius of the ring round the necromancer while the Profane Bishop's ward holds, m.
+const WARD_RING: float = 1.1  # TUNING (not in GDD)
+## Band width of that ring, share of its radius (0..1).
+const WARD_RING_WIDTH: float = 0.15  # TUNING (not in GDD)
+## Strength of that ring against the weapon colour's alpha, ×.
+const WARD_ALPHA: float = 0.6  # TUNING (not in GDD)

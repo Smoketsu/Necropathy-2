@@ -53,8 +53,10 @@ func attack(sim: Sim, k: int) -> bool:
 
 ## The bottom of the dive: the impact (overrides the hound's bite).
 func _bite(sim: Sim, k: int) -> void:
-	var at: Vector3 = sim.host.pounce_at[k]
+	var h: GhostHost = sim.host
 	var r: float = float(stats["dive_radius"]) * sim.stats.value(S.Stat.AREA)
+	var at: Vector3 = GhostAim.release_point(sim.swarm, h.pounce_at[k], h.target[k], h.target_gen[k], r, near, scratch)  # re-aimed at the landing
+	h.pounce_at[k] = at
 	if sim.fx != null:
 		sim.fx.add(FxEvents.Kind.BLAST, at, r, id)
 	CorpseAbomination.stomp(sim, self, slows, at, r, hit_damage(sim), hits)

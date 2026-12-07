@@ -42,6 +42,12 @@ func ghost_pos(sim: Sim, k: int, p: Vector3, f: Vector2) -> Vector3:
 	return sim.host.post_pos(k, p, f)
 
 
+## True if ghost k is drawn right now (override; the Powder Wraith is gone between its burst and re-forming at
+## its post). View only: the sim never reads it.
+func ghost_visible(_sim: Sim, _k: int) -> bool:
+	return true
+
+
 ## Steps every ghost of this class one tick.
 func step(sim: Sim, dt: float) -> void:
 	var h: GhostHost = sim.host

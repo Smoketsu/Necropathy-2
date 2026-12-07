@@ -48,3 +48,16 @@ static func big(sw: EnemySwarm, i: int) -> bool:
 ## boss or the miniboss.
 static func slow_share(sw: EnemySwarm, i: int, share: float, boss_cap: float) -> float:
 	return minf(share, boss_cap) if big(sw, i) else share
+
+
+## Where a leap, dive or bomb started at mark `at` lands now (GDD §15.0 "The last five summon classes": re-aimed at
+## the moment of release, not at the wind-up, so a fast-dying pack is not missed): on its target `e` if that enemy
+## still lives (same `e_gen`) within 2 × r of the mark (it walked a little); else on the densest pack whose body is
+## within r of the mark (the target died, its pack-mates are still there); else on the mark itself. Staying within
+## a short reach of the mark keeps the attack readable: it lands where it was seen to aim. Pure.
+static func release_point(sw: EnemySwarm, at: Vector3, e: int, e_gen: int, r: float,
+		near: PackedInt32Array, scratch: PackedInt32Array) -> Vector3:
+	if e >= 0 and sw.alive[e] == 1 and sw.gen[e] == e_gen and sw.centre(e).distance_to(at) <= 2.0 * r:
+		return sw.centre(e)
+	var j: int = densest(sw, at, r, r, PackedInt32Array(), near, scratch)
+	return sw.centre(j) if j >= 0 else at

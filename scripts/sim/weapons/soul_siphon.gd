@@ -100,7 +100,7 @@ func cast(sim: Sim) -> bool:
 	var heal: float = minf(got * float(stats["leech"]), budget)
 	budget -= heal
 	var hp0: float = sim.hp
-	sim.heal(heal)
+	sim.weapon_heal(heal)  # the shared weapon-heal ceiling (CombatData.WEAPON_HEAL_CAP) on top of its own cap
 	healed += sim.hp - hp0
 	return true
 

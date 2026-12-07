@@ -101,6 +101,27 @@
 ##   freeze        Frost Wraith: share of walk speed a freeze takes, 0..1 (below 1, so it can be given back);
 ##   boss_slow     Frost Wraith, Corpse Abomination, Crypt Gargoyle: the most a freeze or stagger slows a
 ##                 boss or the miniboss, 0..1 (they are slowed, never locked).
+## The last five summon classes (Dec 7, 2026, GDD §15.0 "The last five summon classes"; range, travel, boss_slow as above):
+##   wail_radius   Banshee: m around her post within which the wail hits (× Area);
+##   weak          Banshee: share of damage a wailed enemy's contact and bolts lose while weakened, 0..1 (never stacks);
+##   weak_time     Banshee: s the slow and the weakness last (× the Duration stat)
+##                 (slow: share of walk speed the wail takes, 0..1);
+##   grab_radius   Spawn of the Deep: m around the grab point within which enemies are held (× Area);
+##   hold_time     Spawn of the Deep: s a grab holds (× the Duration stat); damage: the whole squeeze over it;
+##   hold_cap      Spawn of the Deep: the most s one grab holds, after the Duration stat;
+##   hold          Spawn of the Deep: share of walk speed the hold takes, 0..1 (below 1, so it can be given back)
+##                 (thaw_grace: s after a hold before any class may hold that enemy again, Sim.holds);
+##   squeeze_tick  Spawn of the Deep: s between two squeezes of the held enemies;
+##   blast_radius  Powder Wraith: m around the burst point within which the burst hits (× Area);
+##   reform        Powder Wraith: s after its burst before it re-forms at its post (it cannot fly again before);
+##   charms        Bound Succubus: enemies charmed at once (int; at most 3);
+##   charm_time    Bound Succubus: s a charm lasts (× the Duration stat);
+##   charm_cap     Bound Succubus: the most s one charm lasts, after the Duration stat;
+##   seek          Bound Succubus: farthest a charmed enemy looks for an enemy to attack, m;
+##   bite_every    Bound Succubus: s between two bites of a charmed enemy on its victim;
+##   bite_reach    Bound Succubus: m between the two bodies within which a charmed enemy bites;
+##   heal          Grave Mender: HP each pulse heals (Sim.weapon_heal(): the shared ceiling);
+##   pulse_radius  Grave Mender: m round the necromancer within which a pulse nips enemies (× Area).
 ## Evolutions add more keys (EvolutionData).
 class_name WeaponData
 extends RefCounted
@@ -156,6 +177,17 @@ const LABELS: Dictionary = {
 	"chill": ["chill", ""],
 	"freeze_radius": ["freeze radius", " m"],
 	"freeze_time": ["freeze time", " s"],
+	"wail_radius": ["wail radius", " m"],
+	"weak": ["weaken", ""],
+	"weak_time": ["weaken time", " s"],
+	"grab_radius": ["grab radius", " m"],
+	"hold_time": ["hold time", " s"],
+	"blast_radius": ["blast radius", " m"],
+	"reform": ["re-form time", " s"],
+	"charms": ["charms", ""],
+	"charm_time": ["charm time", " s"],
+	"heal": ["heal", " HP"],
+	"pulse_radius": ["pulse radius", " m"],
 }
 
 ## Every weapon, in card order.
@@ -697,5 +729,145 @@ const ROWS: Array[Dictionary] = [
 		# Past Lv 8: per enemy frozen: 44 / 81 / 119 / 163 DPS at Lv 8 / 20 / 35 / 50 (×3.7); a freeze holds 2.0 s at most (Duration included), then 1.0 s before that enemy can freeze again; 4 wraiths at most.
 		"beyond": [{"damage": 2.0}, {"damage": 2.0}, {"freeze_time": 0.03}, {"damage": 2.0}, {"interval": -0.04}, {"damage": 2.0}, {"ghosts": 1}],  # TUNING (not in GDD)
 		"beyond_limit": {"freeze_time": 2.0, "interval": 2.0, "ghosts": 4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "banshee",
+		"name": "Banshee",
+		"desc": "Ghost banshees wail in a spreading ring that slows enemies and weakens their blows.",
+		"kind": "summon",
+		"role": "support",
+		"script": "res://scripts/sim/weapons/banshee.gd",
+		"icon": "res://assets/icons/banshee.png",
+		"sprite": "res://assets/sprites/banshee.png",
+		"tome": "strike_range",  # TUNING (not in GDD): the Tome of Command, her voice carries the order
+		"evolution": "keening_lady",  # GDD §5
+		# Added Dec 7, 2026 (GDD §15.0 "The last five summon classes"): the control class, low damage. Per enemy in the
+		# ring: Lv1 14 / 2.8 s = 5 DPS, Lv8 2 × 24 / 2.5 s = 19 (Frost Wraith Lv8 44 per frozen enemy), with everything
+		# near the necromancer slowed 45% and its contact and bolts 30% weaker almost all the time.
+		"base": {"ghosts": 1, "damage": 14.0, "interval": 2.8, "range": 4.0, "wail_radius": 4.0, "slow": 0.35, "weak": 0.25, "weak_time": 2.5, "boss_slow": 0.2},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 4.0},  # Lv 2  # TUNING (not in GDD)
+			{"weak": 0.05},  # Lv 3  # TUNING (not in GDD)
+			{"wail_radius": 0.5},  # Lv 4  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 5  # TUNING (not in GDD)
+			{"interval": -0.3},  # Lv 6  # TUNING (not in GDD)
+			{"weak_time": 0.5},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 6.0, "slow": 0.1},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy in the ring: 19 / 36 / 55 / 78 DPS at Lv 8 / 20 / 35 / 50 (×4); the weakness never grows past Lv 8 (0.30); 3 banshees at most.
+		"beyond": [{"damage": 1.5}, {"damage": 1.5}, {"wail_radius": 0.05}, {"damage": 1.5}, {"interval": -0.03}, {"damage": 1.5}, {"ghosts": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"wail_radius": 5.5, "interval": 1.8, "ghosts": 3},  # TUNING (not in GDD)
+	},
+	{
+		"id": "spawn_of_the_deep",
+		"name": "Spawn of the Deep",
+		"desc": "Tentacles rise from the ground under a pack near you, hold it fast and squeeze.",
+		"kind": "summon",
+		"role": "melee",
+		"script": "res://scripts/sim/weapons/spawn_of_the_deep.gd",
+		"icon": "res://assets/icons/spawn_of_the_deep.png",
+		"sprite": "res://assets/sprites/spawn_of_the_deep.png",
+		"tome": "ghost_count",  # TUNING (not in GDD): the Tome of the Legion, more arms from below
+		"evolution": "leviathan",  # GDD §5
+		# Added Dec 7, 2026 (GDD §15.0 "The last five summon classes"): the grab, control with real damage. Per enemy
+		# held: Lv1 40 / 3.2 s = 13 DPS, Lv8 2 × 70 / 2.9 s = 48 (Abomination Lv8 91 per enemy in the ring), with a
+		# pack held fast 1.4 s of every 2.9 s per spawn.
+		"base": {"ghosts": 1, "damage": 40.0, "interval": 3.2, "range": 7.0, "grab_radius": 1.8, "hold_time": 1.2, "hold_cap": 1.6, "thaw_grace": 1.0, "hold": 0.97, "boss_slow": 0.4, "squeeze_tick": 0.25},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 8.0},  # Lv 2  # TUNING (not in GDD)
+			{"grab_radius": 0.3},  # Lv 3  # TUNING (not in GDD)
+			{"hold_time": 0.2},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 10.0},  # Lv 5  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 6  # TUNING (not in GDD)
+			{"interval": -0.3},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 12.0, "grab_radius": 0.2},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy held: 48 / 67 / 86 / 107 DPS at Lv 8 / 20 / 35 / 50 (×2.2, the grab 2.3 -> 2.6 m); a grab holds 1.6 s at most (Duration included), then 1.0 s before that enemy can be held again; two spawn, never more.
+		"beyond": [{"damage": 3.0}, {"damage": 3.0}, {"grab_radius": 0.05}, {"damage": 3.0}, {"interval": -0.04}, {"damage": 3.0}, {"hold_time": 0.02}],  # TUNING (not in GDD)
+		"beyond_limit": {"grab_radius": 2.8, "interval": 2.0, "hold_time": 1.6},  # TUNING (not in GDD)
+	},
+	{
+		"id": "powder_wraith",
+		"name": "Powder Wraith",
+		"desc": "A powder-keg ghost flies into the thickest pack and bursts, then slowly re-forms at your side.",
+		"kind": "summon",
+		"role": "support",
+		"script": "res://scripts/sim/weapons/powder_wraith.gd",
+		"icon": "res://assets/icons/powder_wraith.png",
+		"sprite": "res://assets/sprites/powder_wraith.png",
+		"tome": "damage",  # TUNING (not in GDD): the Tome of Ruin, the one big blow
+		"evolution": "magazine_lord",  # GDD §5
+		# Added Dec 7, 2026 (GDD §15.0 "The last five summon classes"): the bomber, the biggest single hit of any class
+		# and the longest cooldown. Per enemy in the burst: Lv1 130 / 5.5 s = 24 DPS (one hit of 130; Abomination Lv8
+		# 105), Lv8 2 × 220 / 5.1 s = 86 (~690 on the 8 a 3.4 m burst holds; Abomination Lv8 91 per enemy).
+		"base": {"ghosts": 1, "damage": 130.0, "interval": 5.5, "range": 15.0, "travel": 0.55, "reform": 2.5, "blast_radius": 2.8},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 25.0},  # Lv 2  # TUNING (not in GDD)
+			{"blast_radius": 0.3},  # Lv 3  # TUNING (not in GDD)
+			{"interval": -0.4},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 30.0},  # Lv 5  # TUNING (not in GDD)
+			{"reform": -0.4},  # Lv 6  # TUNING (not in GDD)
+			{"blast_radius": 0.3},  # Lv 7  # TUNING (not in GDD)
+			{"ghosts": 1, "damage": 35.0},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy in the burst: 86 / 117 / 140 / 172 DPS at Lv 8 / 20 / 35 / 50 (×2, the burst 3.4 -> 3.6 m); two wraiths, never more; the interval never drops below 4 s (always longer than the flight and the re-forming).
+		"beyond": [{"damage": 8.0}, {"damage": 8.0}, {"blast_radius": 0.04}, {"damage": 8.0}, {"interval": -0.05}, {"damage": 8.0}, {"reform": -0.05}],  # TUNING (not in GDD)
+		"beyond_limit": {"blast_radius": 4.0, "interval": 4.0, "reform": 1.5},  # TUNING (not in GDD)
+	},
+	{
+		"id": "bound_succubus",
+		"name": "Bound Succubus",
+		"desc": "Ghost succubi charm an enemy near you: it turns on its own kind for a while.",
+		"kind": "summon",
+		"role": "support",
+		"script": "res://scripts/sim/weapons/bound_succubus.gd",
+		"icon": "res://assets/icons/bound_succubus.png",
+		"sprite": "res://assets/sprites/bound_succubus.png",
+		"tome": "attack_speed",  # TUNING (not in GDD): the Tome of Haste, quicker charms
+		"evolution": "lilim_matriarch",  # GDD §5
+		# Added Dec 7, 2026 (GDD §15.0 "The last five summon classes"): the charm, single-target damage plus one enemy
+		# taken out of the fight. Per charmed enemy biting: Lv1 18 / 0.5 s = 36 DPS on its victim for 4 s of every 5
+		# (~29), Lv8 3 charmed × 34 / 0.5 s = up to 204 on three victims (Warrior Lv8 320 per enemy in the arc).
+		"base": {"ghosts": 1, "damage": 18.0, "interval": 5.0, "range": 6.0, "charms": 1, "charm_time": 4.0, "charm_cap": 7.0, "seek": 9.0, "bite_every": 0.5, "bite_reach": 0.5},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 4.0},  # Lv 2  # TUNING (not in GDD)
+			{"charm_time": 1.0},  # Lv 3  # TUNING (not in GDD)
+			{"charms": 1},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 6.0},  # Lv 5  # TUNING (not in GDD)
+			{"interval": -0.6},  # Lv 6  # TUNING (not in GDD)
+			{"range": 1.0},  # Lv 7  # TUNING (not in GDD)
+			{"ghosts": 1, "charms": 1, "damage": 6.0},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per charmed enemy biting: 68 / 104 / 140 / 176 DPS at Lv 8 / 20 / 35 / 50 (×2.6); three charmed at most, two succubi.
+		"beyond": [{"damage": 1.5}, {"damage": 1.5}, {"charm_time": 0.05}, {"damage": 1.5}, {"interval": -0.05}, {"damage": 1.5}, {"range": 0.1}],  # TUNING (not in GDD)
+		"beyond_limit": {"charm_time": 6.0, "interval": 3.0, "range": 8.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "grave_mender",
+		"name": "Grave Mender",
+		"desc": "Ghost menders pulse a small heal to you on a slow beat; the pulse nips enemies close by.",
+		"kind": "summon",
+		"role": "support",
+		"script": "res://scripts/sim/weapons/grave_mender.gd",
+		"icon": "res://assets/icons/mender.png",
+		"sprite": "res://assets/sprites/mender.png",
+		"tome": "xp_gain",  # TUNING (not in GDD): the Tome of Insight, the mender's learning
+		"evolution": "profane_bishop",  # GDD §5
+		# Added Dec 7, 2026 (GDD §15.0 "The last five summon classes"): the healer. Lv1 5 HP / 4.5 s = 1.1 HP/s, Lv8
+		# 2 × 9 HP / 4.1 s = 4.4 HP/s (Soul Siphon Lv8 4 HP/s), and all weapon healing shares one 8 HP/s ceiling
+		# (CombatData.WEAPON_HEAL_CAP; one footman's contact is 8 HP/s, a crowd 30+). The ring: 8 -> 16 per pulse.
+		"base": {"ghosts": 1, "damage": 8.0, "interval": 4.5, "range": 2.5, "heal": 5.0, "pulse_radius": 2.5},  # TUNING (not in GDD)
+		"levels": [
+			{"heal": 1.0},  # Lv 2  # TUNING (not in GDD)
+			{"damage": 4.0},  # Lv 3  # TUNING (not in GDD)
+			{"interval": -0.4},  # Lv 4  # TUNING (not in GDD)
+			{"heal": 1.5},  # Lv 5  # TUNING (not in GDD)
+			{"pulse_radius": 0.5},  # Lv 6  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 7  # TUNING (not in GDD)
+			{"heal": 1.5, "damage": 4.0},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: heal 9 -> 12 HP a pulse, 3 menders and pulses 4.1 -> 3.0 s at most: ~12 HP/s asked, held to the shared 8 HP/s ceiling.
+		"beyond": [{"damage": 1.0}, {"damage": 1.0}, {"pulse_radius": 0.05}, {"damage": 1.0}, {"interval": -0.04}, {"heal": 0.2}, {"ghosts": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"pulse_radius": 3.5, "interval": 3.0, "heal": 12.0, "ghosts": 3},  # TUNING (not in GDD)
 	},
 ]

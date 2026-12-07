@@ -39,6 +39,10 @@ var gen: PackedInt32Array = PackedInt32Array()
 ## Path length each slot walked since the last stuck check, m (autotest stuck
 ## detection; INF = spawned or recycled since, not judged until the next check).
 var travel: PackedFloat32Array = PackedFloat32Array()
+## Slot each enemy walks at instead of the necromancer (-1 = the necromancer, as always; GDD §1). Only a Bound
+## Succubus's charm sets it, briefly and on a bounded few (GDD §15.0 "The last five summon classes"); spawn()
+## clears it. The despawn distance is still measured from the necromancer.
+var lure: PackedInt32Array = PackedInt32Array()
 ## Free slot indices (a stack).
 var free: PackedInt32Array = PackedInt32Array()
 ## Living enemies right now.
@@ -65,6 +69,8 @@ func _init() -> void:
 	travel.resize(C.ALIVE_CAP)
 	alive.resize(C.ALIVE_CAP)
 	gen.resize(C.ALIVE_CAP)
+	lure.resize(C.ALIVE_CAP)
+	lure.fill(-1)
 	for i in C.ALIVE_CAP:
 		free.append(C.ALIVE_CAP - 1 - i)
 	grid = SpatialHash.new(C.ALIVE_CAP)
@@ -97,6 +103,7 @@ func spawn(k: int, x: float, z: float, health: float, contact_dps: float, walk_s
 	ctr[i] = centre_height
 	max_radius = maxf(max_radius, body_radius)
 	alive[i] = 1
+	lure[i] = -1
 	gen[i] += 1
 	count += 1
 	return i
@@ -118,10 +125,17 @@ func step(p: Vector3, dt: float, ground: Ground, rng: RandomNumberGenerator) -> 
 			xs[i] = q.x
 			zs[i] = q.y
 			travel[i] = INF
-		elif d > stop:
-			var s: float = minf(speed[i] * dt, d - stop) / d
-			xs[i] += dx * s
-			zs[i] += dz * s
+		else:
+			var j: int = lure[i]
+			if j >= 0 and alive[j] == 1:  # charmed: walk at the lured-to enemy instead
+				dx = xs[j] - xs[i]
+				dz = zs[j] - zs[i]
+				d = sqrt(dx * dx + dz * dz)
+				stop = radius[i] + radius[j]
+			if d > stop:
+				var s: float = minf(speed[i] * dt, d - stop) / d
+				xs[i] += dx * s
+				zs[i] += dz * s
 
 	grid.build(xs, zs, alive)
 	for i in C.ALIVE_CAP:
