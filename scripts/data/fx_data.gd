@@ -78,6 +78,12 @@ const WEAPON_COLORS: Dictionary = {
 	"grave_rogue": [Color(0.5, 1.0, 0.85, 0.85), Color(0.7, 0.3, 1.0, 1.0)],  # TUNING (not in GDD); the Shadow Reaper violet
 	"crypt_gargoyle": [Color(0.7, 0.85, 0.95, 0.8), Color(1.0, 0.75, 0.4, 1.0)],  # TUNING (not in GDD); the Cathedral Horror's stained-glass amber
 	"frost_wraith": [Color(0.6, 0.85, 1.0, 0.85), Color(0.85, 0.95, 1.0, 1.0)],  # TUNING (not in GDD); the Winter Revenant whiter
+	"corpse_explosion": [Color(0.75, 0.9, 0.35, 0.9), Color(1.0, 0.4, 0.2, 1.0)],  # TUNING (not in GDD): bile green; Grave Eruption ember red
+	"undertow": [Color(0.3, 0.6, 1.0, 0.85), Color(0.35, 1.0, 0.9, 1.0)],  # TUNING (not in GDD): deep blue; Maelstrom sea-teal
+	"bone_mines": [Color(1.0, 0.9, 0.7, 0.85), Color(1.0, 0.55, 0.25, 1.0)],  # TUNING (not in GDD): bone; Killing Ground powder orange
+	"wheel_of_eyes": [Color(0.45, 0.7, 1.0, 0.9), Color(1.0, 0.9, 0.5, 1.0)],  # TUNING (not in GDD): the Ophan's blue fire; Ophanim gold
+	"bone_wall": [Color(0.95, 0.9, 0.8, 0.7), Color(0.85, 0.3, 0.3, 0.9)],  # TUNING (not in GDD): bone; Charnel Bastion blood red
+	"heros_fist": [Color(1.0, 0.8, 0.3, 0.9), Color(1.0, 0.3, 0.6, 1.0)],  # TUNING (not in GDD): heroic gold; Doomsday star magenta
 	"frost_wraith_shatter": [Color(0.85, 0.95, 1.0, 1.0), Color(0.85, 0.95, 1.0, 1.0)],  # TUNING (not in GDD): a frozen enemy shattering
 }
 ## Effect colour of a source not in WEAPON_COLORS (relics, the Banner nova, ...).

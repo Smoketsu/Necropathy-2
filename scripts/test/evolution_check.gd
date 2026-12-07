@@ -22,6 +22,11 @@ const FIGHT_SPAWN_DISTANCE: float = 5.0  # TUNING (not in GDD), test only
 const FIGHT_KIND: int = 1  # TUNING (not in GDD), test only
 ## HP multiplier of the fight's enemies (tough, so every weapon gets to hit them).
 const FIGHT_HP_MULT: float = 4.0  # TUNING (not in GDD), test only
+## Weapons that cannot deal damage alone standing still, and what their fight gives them (GDD §15.0 "The last
+## six spells"): "kills" = the enemies come in threes at 1× HP and the necromancer
+## cannot be hurt, so the starting weapon makes the kills a kill burst needs and a burst has neighbours to hit;
+## "moving" = the necromancer runs forward (a trail weapon lays nothing standing).
+const FIGHT_NEEDS: Dictionary = {"corpse_explosion": "kills", "bone_mines": "moving"}  # TUNING (not in GDD), test only
 
 
 static func run() -> bool:
@@ -66,6 +71,10 @@ static func _evolved_fight() -> bool:
 			w.level_up(1.0)
 		w.evolve(Arsenal.evolution_row(w.id))
 		var inp := PlayerInput.new()
+		var need: String = FIGHT_NEEDS.get(w.id, "")
+		if need == "moving":
+			inp.move = Vector2(0.0, 1.0)
+		sim.god = need == "kills"
 		var n: int = 0
 		while sim.t < EVOLVED_FIGHT and sim.state != Sim.State.DEAD:
 			if sim.state == Sim.State.CARDS:
@@ -75,7 +84,10 @@ static func _evolved_fight() -> bool:
 				n += 1
 				var a: float = float(n) * 2.4
 				var q := Vector2(sim.motor.pos.x, sim.motor.pos.z) + Vector2(cos(a), sin(a)) * FIGHT_SPAWN_DISTANCE
-				sim.spawner.spawn_at(sim, FIGHT_KIND, q, FIGHT_HP_MULT)
+				sim.spawner.spawn_at(sim, FIGHT_KIND, q, 1.0 if need == "kills" else FIGHT_HP_MULT)
+				if need == "kills":
+					sim.spawner.spawn_at(sim, FIGHT_KIND, q + Vector2(0.7, 0.0))
+					sim.spawner.spawn_at(sim, FIGHT_KIND, q + Vector2(0.0, 0.7))
 			sim.step(inp)
 		var d: float = float(sim.damage_by.get(w.id, 0.0))
 		ok = ok and d > 0.0

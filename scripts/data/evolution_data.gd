@@ -273,4 +273,74 @@ const ROWS: Array[Dictionary] = [
 		"gains": {"aura_radius": 0.6, "freeze_radius": 0.6, "shatter": 1.0, "shatter_radius": 2.0, "shatter_cap": 6},  # TUNING (not in GDD), N1 Winter Revenant's shatter
 		"mult": {"damage": 1.5},  # TUNING (not in GDD)
 	},
+	{
+		"id": "grave_eruption",  # GDD §5
+		"weapon": "corpse_explosion",
+		"name": "Grave Eruption",
+		"desc": "Corpses erupt wider and harder, and the dead they make erupt in turn, three deep.",
+		"icon": "res://assets/icons/grave_eruption.png",
+		"sprite": "res://assets/sprites/spells/corpse_charge.png",
+		# Added Dec 7, 2026. Lv8 + Grave Eruption = 73 per enemy in 3.5 m, 4 charges / 0.85 s, chains 3 links deep (held
+		# to 3 bursts a tick and 10 a second): a dying pack keeps dying.
+		"gains": {"chain": 2, "radius": 0.8, "count": 1},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "maelstrom",  # GDD §5
+		"weapon": "undertow",
+		"name": "Maelstrom",
+		"desc": "Each wave ends in a whirlpool that drags the pack into its eye and holds it there.",
+		"icon": "res://assets/icons/maelstrom.png",
+		"sprite": "res://assets/sprites/spells/undertow_crest.png",  # the crest stays; the whirlpool is drawn as rings
+		# Added Dec 7, 2026. Lv8 + Maelstrom = waves of 46 and, at each wave's end, a 3 m vortex for 2.5 s pulling at
+		# 6 m/s and tearing 23 every 0.5 s (46 DPS on every enemy held; bosses resist the pull).
+		"gains": {"vortex_time": 2.5, "vortex_radius": 3.0, "pull": 6.0, "vortex_damage": 0.5, "wave_width": 0.3},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "killing_ground",  # GDD §5
+		"weapon": "bone_mines",
+		"name": "Killing Ground",
+		"desc": "More mines, linked: one bursting sets off every armed mine near it, rippling down your trail.",
+		"icon": "res://assets/icons/killing_ground.png",
+		"sprite": "res://assets/sprites/spells/bone_mine.png",
+		# Added Dec 7, 2026. Lv8 + Killing Ground = 12 mines of 76 in 2.7 m, linked within 6 m: one touch can fire the
+		# whole trail (each mine once: at most 16 bursts).
+		"gains": {"mines": 4, "radius": 0.4, "link": 6.0},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "ophanim",  # GDD §5
+		"weapon": "wheel_of_eyes",
+		"name": "Ophanim",
+		"desc": "Four burning wheels roll out around you at once, wider, harder and rebounding longer.",
+		"icon": "res://assets/icons/ophanim.png",
+		"sprite": "res://assets/sprites/spells/ophan.png",
+		# Added Dec 7, 2026. Lv8 + Ophanim = 4 wheels of 57 / 1.4 s, hub reach 1.5 m, 5 rebounds.
+		"gains": {"count": 2, "hit_radius": 0.3, "bounces": 2},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "charnel_bastion",  # GDD §5
+		"weapon": "bone_wall",
+		"name": "Charnel Bastion",
+		"desc": "A third, longer wall that holds a moment longer and tears harder; each bursts into bone when it falls.",
+		"icon": "res://assets/icons/charnel_bastion.png",
+		"sprite": "res://assets/sprites/spells/bone_wall_bastion.png",
+		# Added Dec 7, 2026. Lv8 + Charnel Bastion = three 7 m walls tearing 22 every 0.25 s (90 DPS per enemy touching),
+		# held 1.3 s, and a fall burst of 90 within 1.5 m of the line.
+		"gains": {"length": 2.0, "hold_time": 0.3, "walls": 1, "burst": 4.0, "burst_radius": 1.5},  # TUNING (not in GDD)
+		"mult": {"damage": 1.5},  # TUNING (not in GDD)
+	},
+	{
+		"id": "doomsday",  # GDD §5
+		"weapon": "heros_fist",
+		"name": "Doomsday",
+		"desc": "The fist hurls them much farther, and every landing bursts like a falling star.",
+		"icon": "res://assets/icons/doomsday.png",
+		"sprite": "res://assets/sprites/spells/guardian_fist.png",
+		# Added Dec 7, 2026. Lv8 + Doomsday = 105 a hit, throws of 13.5 m, and a 126 burst in 2.5 m at each landing.
+		"gains": {"throw": 4.0, "burst": 1.2, "burst_radius": 2.5},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
+	},
 ]

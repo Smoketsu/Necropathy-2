@@ -118,6 +118,13 @@ func bodies(_sim: Sim, _out: PackedVector3Array) -> void:
 	pass
 
 
+## Appends where this weapon's world-fixed props stand, as feet positions in sim space, m (override; the view
+## draws the row's sprite upright at each, at ViewData.PROP_SCALES × its pixel size: Bone Mines' mines, Wheel of
+## Eyes' wheels, Bone Wall's spikes). Unlike bodies() they do not follow the necromancer. Default: none.
+func props(_sim: Sim, _out: PackedVector3Array) -> void:
+	pass
+
+
 ## Appends this weapon's effect shapes for the view this frame (override; WorldFx draws them in the
 ## weapon's colour). Each is a Dictionary with "type" and its keys (positions in sim space, m):
 ##   "arc"    at (centre), yaw (rad, 0 = +x), r, half (half-angle, rad), u (sweep 0..1), flip (bool): a crescent;

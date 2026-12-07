@@ -142,8 +142,11 @@ autotest and the self-check never read or write it and play with everything unlo
   Sled of Ribs (kill 1,000 enemies), Gravedigger's Lodestone (reach level 30), Tome of the Pact (defeat Sir Alaric),
   Tome of Fate (survive 1:00 of the Reckoning). Neither tome is any weapon's evolution pair. The six M2 spells
   (GDD §15.0 "Six more spells"): Soul Siphon (kill 500 enemies), Plague Cloud (reach level 15), Wither (survive 0:30
-  of the Reckoning), Death Ray (evolve two weapons), Meteor Call (pick up 200 gold: the new `gold` counter) and Flaming
-  Sword (defeat two stage bosses), all in one run.
+  of the Reckoning), Death Ray (evolve two weapons), Meteor Call (pick up 150 gold, was 200: the new `gold` counter) and Flaming
+  Sword (defeat two stage bosses), all in one run. The last six spells (GDD §15.0 "The last six spells"): Corpse
+  Explosion (kill 3 elites in one run), Undertow (open 2 coffins in one run), Bone Mines (reach 25 m/s), Wheel of Eyes
+  (chain 10 bunny-hops), Bone Wall (take 2 grave mounds in one run), Hero's Fist (defeat the Cathedral Guardian); these
+  read `Quests.counters()` keys, which the game checks unlock rows with.
 - **One path:** `Unlocks.offerable(sim.blocked, id)`, read by the card draw (`LevelUps`) and the relic roll
   (`Relics.roll()`). `Sim.blocked` is plain data built from the save once, before the run (`SaveGame.blocked()`),
   so a seed with the same set always plays the same run.
@@ -308,6 +311,10 @@ scripts/sim/                        the simulation (headless)
   weapons/flaming_sword.gd, death_ray.gd, meteor_call.gd   the M2 spells: his flaming slash, the sweeping beam, the sky strike
   weapons/plague_cloud.gd, wither.gd, soul_siphon.gd       the lingering cloud, the aura (its shred read in damage_enemy()), the drain tether
   weapons/pack_finder.gd            "where is the densest pack?" for Meteor Call and Plague Cloud
+  weapons/corpse_explosion.gd, undertow.gd, bone_mines.gd   the last spells: the kill burst (reads Sim's kill feed), the pushing
+                                    wave (EnemySwarm.knock(), the one knockback path), the trail of mines laid per metre travelled
+  weapons/wheel_of_eyes.gd, bone_wall.gd, heros_fist.gd     the bouncer (rebounds off wall-steep ground and the rim), the wall of
+                                    spikes (holds through a SlowList, then a grace), the launch (the thrown body on a fixed path)
   weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, aimed arrows, pounce)
   weapons/skeleton_mage.gd, corpse_abomination.gd, grave_rogue.gd, crypt_gargoyle.gd, frost_wraith.gd   the later classes (lobbed orb,
                                     leap and stomp, lane dash, orbit and dive, chill and freeze)
@@ -417,7 +424,13 @@ assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Co
                                     Dec 5 M2 spells, unchanged from N1: icons flaming_sword, sword_at_the_gate, death_ray,
                                     event_horizon, meteor_call, extinction_event, plague_cloud, pestilence, wither,
                                     necrotic_blight, soul_siphon, soul_rapture (`sprites/icons/`, same names) and the falling
-                                    meteor corpse_boulder_burning.png (`sprites/projectiles/`)
+                                    meteor corpse_boulder_burning.png (`sprites/projectiles/`); the Dec 7 last six spells,
+                                    unchanged from N1: icons corpse_explosion, grave_eruption, undertow, maelstrom, bone_mines,
+                                    killing_ground, wheel_of_eyes, ophanim, bone_wall, charnel_bastion, heros_fist, doomsday
+                                    (`sprites/icons/`, same names) and the props in `assets/sprites/spells/`: corpse_charge.png
+                                    (N1 `sprites/decals/corpse.png`), undertow_crest.png (`sprites/overlays/`), bone_mine.png (`sprites/spells/`), ophan.png (`sprites/host/`, N1's
+                                    Ophan enemy as the wheel), bone_wall_segment.png and bone_wall_bastion.png
+                                    (`sprites/structures/`), guardian_fist.png (`sprites/holy/`)
                                     `assets/sprites/bosses/`: vael.png (120 px, 4.3 m) and seraphine.png (130 px, 4.7 m); the Dec 5
                                     summon classes, unchanged from N1's `assets/sprites/summons/` (ghost billboards) and
                                     `assets/sprites/icons/` (same names): mage, lich, abomination, bone_colossus, rogue,
@@ -459,7 +472,8 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   faster).
   **The M2 spells** (GDD §15.0 "Six more spells"; all unlockable, see Save, Arsenal and unlocks): **Flaming Sword**
   (Tome of Ruin): every 1.4 s (1.2 from Lv 5) he swings a great flaming blade, cutting every enemy within 4 m (× Area)
-  and 57° either side of the way he faces (72° from Lv 6), forehand then backhand; from Lv 4 the flame lingers in the
+  and 57° either side of the way he faces (72° from Lv 6), forehand then backhand (with nothing in that arc, the arc
+  turns to the densest group within reach, on the same beat: at speed the crowd is behind him); from Lv 4 the flame lingers in the
   arc for 1.5 s (× Duration), burning what stands in it; **Sword at the Gate** cuts ahead and behind at once, farther
   and hotter. **Death Ray** (Tome of Insight): a beam from the staff turns a full circle in 1 s, 11-14 m long, and
   sears each enemy it passes once a turn; **Event Horizon** turns twice a cast, farther. **Meteor Call** (Tome of
@@ -472,6 +486,28 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   Blight** is wider, deeper (+45%) and slows. **Soul Siphon** (Tome of Hunger): 2-4 soul tethers bind the strongest
   enemies within 9-10.5 m and drain them every 0.5 s, healing him by 10-15% of the drain but never more than 2-4 HP/s
   (6 as **Soul Rapture**, whose bound enemies burst when they die); a tether breaks out of range.
+  **The last six spells** (GDD §15.0 "The last six spells"; all unlockable): **Corpse Explosion** (Tome of the Legion):
+  enemies killed within 9 m of him leave fresh corpses (the Sim's kill feed); every 1.0 s (0.85 from Lv 6) 1-3 of the
+  newest swell and burst 0.5 s later on everything within 2.2-2.7 m (× Area), and an enemy a burst kills bursts once more;
+  at most 16 charges, 3 bursts a tick and 10 a second; **Grave Eruption** chains three deep, wider and harder.
+  **Undertow** (Tome of Command): every 2.0 s (1.7 from Lv 7) a wave 3.2-3.8 m wide (× Area) rolls 10-12 m ahead of him
+  along the ground at 14 m/s (toward the densest pack if nothing is ahead), lightly hits every enemy it passes and
+  shoves it 3-3.8 m back (`EnemySwarm.knock()`, kept on the floor; bosses and the miniboss resist), two fanned waves
+  from Lv 6; **Maelstrom** ends each wave in a 3 m whirlpool that drags the pack into its eye and holds it 2.5 s.
+  **Bone Mines** (Tome of Haste): a mine at his feet every 4.5 m he travels (3.5 m at Lv 8; never twice in 0.2 s), armed
+  after 0.6 s, bursting on the first enemy to touch it (2.0-2.3 m, × Area), 5-8 down for 10 s (× Duration); standing
+  lays none, speed lays more; **Killing Ground** links them: one burst sets off every armed mine within 6 m, down the
+  trail. **Wheel of Eyes** (Tome of Insight): every 1.6 s (1.4 at Lv 8) a burning wheel rolls from his feet toward the
+  nearest enemy within 14 m at 11 m/s for 2.6-3.2 s (× Duration), following the ground, scorching what it rolls
+  through, and rebounding 2-3 times off ground too steep to ride (grade along its heading past 0.8, the wall line) and
+  off the rim; two wheels from Lv 6; **Ophanim** rolls four, wider, rebounding longer. **Bone Wall** (Tome of Reach):
+  every 3.0 s (2.6 at Lv 8) a 4-5 m line of spikes (× Area) rises 2 m in front of the densest pack within 12 m, square
+  to its path, for 3-4 s (× Duration); enemies that reach it are held 0.8-1.0 s (bosses only slowed 40%), then walk on
+  through (1.5 s before the same one is held again), and it tears everything touching it every 0.25 s; **Charnel
+  Bastion** raises a third, longer wall that bursts into bone when it falls. **Hero's Fist** (Tome of Ruin): every
+  2.0 s (1.7 at Lv 8) a fist punches the strongest enemy within 6-7 m and hurls it 8-9.5 m straight away from him, a
+  fixed-path projectile striking every body on the line, and its blow lands with it; a boss or the miniboss takes a
+  triple punch instead; two punches from Lv 6; **Doomsday** throws farther and every landing bursts.
   Ghost classes share the Bone Ring (melee on it, ranged and support inside and above), up to 40.
   The Skeleton Warrior is a small squad (1 ghost, 4 at Lv 8, 5 as the Death Knight) that never leaves
   its posts: each slashes every enemy in a cone in front of itself (reach 2.6 m × Strike Range, ±52°).
@@ -636,7 +672,13 @@ soul_chains: not held | casts=… links=… avg_chain=…
 spells: none held | <id> <counts> | …             each held M2 spell: flaming_sword swings / cuts / burns, death_ray sweeps /
                                                  struck, meteor_call meteors / landed_on_enemies / struck, plague_cloud clouds /
                                                  enemy_ticks / rotted / spread, wither pulses / touched / shred_bonus (HP the shred
-                                                 added to other weapons), soul_siphon drains / drained / healed / bursts
+                                                 added to other weapons), soul_siphon drains / drained / healed / bursts;
+                                                 the last six: corpse_explosion laid / bursts / struck / chained / deepest /
+                                                 peak_tick / peak_s, undertow waves / shoved / resisted / vortices / swirl_ticks,
+                                                 bone_mines dropped / burst / struck / linked, wheel_of_eyes wheels / hits /
+                                                 rebounds, bone_wall walls / holds / tears / bursts / holding_now, heros_fist
+                                                 punches / throws / struck / heavy / bursts; flaming_sword also turned (swings
+                                                 aimed at the densest group in reach because nothing was ahead)
 classes: none held | <id> <counts> | …            the later classes: mage bursts / hits, abomination stomps / hits / staggered_now,
                                                   rogue dashes / cuts / bleed_dmg, gargoyle dives / hits, wraith freezes / frozen /
                                                   chilled_now / shatters
@@ -736,10 +778,13 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   each weapon's view-only `Weapon.marks()` (the sword's crescents and burning arcs, the beam with three after-images,
   the meteor's filling circles, the clouds' discs and drifting puffs, the aura rings, the tethers as jagged soul lines)
   and drawn by `WorldFx._weapon_marks()`; the beam is a new procedural shape (5 in `shaders/fx.gdshader`). Not
-  measured on a real GPU. Flaming Sword cuts only ahead of where he last moved (the GDD's shape), so at speed with the
-  crowd behind him it swings rarely (11-24 swings in 150 s of a fast stage-3 bot run against ~100 in 240 s on stage 1).
+  measured on a real GPU. Flaming Sword cut only ahead of where he last moved, so at speed with the crowd behind
+  him it swung rarely; since Dec 7 it turns to the densest group in reach when nothing is ahead (GDD §15.0 "Flaming
+  Sword at speed").
   Screenshots (xvfb, `--shot-spell=ID[:evo]` stages it at Lv 8 with a ring of tough, nearly still footmen):
-  `docs/models/spell_*.png`.
+  `docs/models/spell_*.png`; the last six spells' `docs/models/spell2_*.png` (Bone Mines staged with a trail of armed
+  mines, Corpse Explosion with a few ordinary footmen to kill). Their props are one MultiMesh per sprite (64 each at most,
+  `ViewData.PROP_CAP`).
 - Model reactions (GDD §15.0 "Reactions on the models") are read from the sim's plain data between frames (a slot's HP
   dropping, a slot emptying, the contact reach, `damage_taken` rising); nothing new is recorded by the sim. Corpses: at
   most 64 baked ones at once (oldest dropped), one extra draw call per crowd model, dithered fade (no blending); Sir
