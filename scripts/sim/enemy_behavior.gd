@@ -34,11 +34,18 @@ func damage_taken_mult(_sim: Sim, _i: int) -> float:
 	return 1.0
 
 
+## Multiplier on a hit on slot i that came from world point `origin` (override; Sim.damage_enemy() applies it once,
+## only when the caller passed the hit's origin): the Shieldbearer's front (ShieldKit). 1 = normal, ×.
+func hit_from_mult(_sim: Sim, _i: int, _origin: Vector3) -> float:
+	return 1.0
+
+
 ## Appends this kind's telegraphs to `out` for the view (override; view only, never
 ## gameplay). Each is a Dictionary with "type": "lane" (x, z, dx, dz, length, width,
 ## k = fill 0..1), "disc" (x, z, r, k), "ring" (x, z, r, width), "line" (from, to), "zone" (x, z, r,
 ## k = life left), "aura" (x, z, r), "beam" (a burning lane: x, z, dx, dz, length, width), "judge"
-## (x, z, r, k, safe = safe centres, sr = their radius) or "wall" (x, z, r: all outside burns).
+## (x, z, r, k, safe = safe centres, sr = their radius), "wall" (x, z, r: all outside burns), "shadow" (x, z, r: a
+## flier's dark shadow on the ground) or "shield" (x, z, dx, dz = facing, r, arc = half-angle: a shield's front).
 func marks(_sim: Sim, _out: Array) -> void:
 	pass
 

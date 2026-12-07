@@ -173,7 +173,22 @@ must stop sooner than 99), icon. If the stat breaks the game when unbounded, giv
    must be answerable by movement and readable at speed: a mark of at least ~1 s. The bot dodges strikes
    by itself (`BossBot`); add a self-check for any new hit test. Examples: `vael_kit.gd`, `seraphine_kit.gd`.
 
-Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `hostile_shots:` lines;
+7. **Since Dec 7, 2026** (GDD §15.0 "World content: four enemy kinds"):
+   - **Packs and stage weights:** a `SpawnData` stream or wave row may carry `"pack": n` (placed together by
+     `Spawner.spawn_pack()`) and a stream `"stage_mult": [s1, s2, s3]` (one rate factor per stage).
+   - **A burst** instead of a fan: a `shot` key `"gap"` (s between bolts, each aimed afresh) in CovenantKit.
+   - **A flier:** name `enemies/flier_kit.gd` and give the row a `"fly"` key (and a `"charge"` for its swoop). Its
+     height is `EnemySwarm.lift[i]` (one plain number; `ys = ground + lift`), so every 3D test reads it; contact and the
+     sources in `EnemyData.GROUND_ONLY_SOURCES` skip it above `AIR_LOW_LIFT`. A new weapon that strikes along the
+     ground (a slash from a post, a stomp, a ground cloud) should add its id to that list; every other source reaches
+     fliers by default.
+   - **A directional defence:** override `EnemyBehavior.hit_from_mult(sim, i, origin)` (`shield_kit.gd`). It is read
+     only when the caller passes the hit's origin: `sim.damage_enemy(i, dmg, id, origin)` (optional; no origin =
+     unblocked). Shots, the Flaming Sword, the Death Ray and the Skeleton Warrior pass one; a new weapon with a clear
+     source point should too.
+   - Marks `"shadow"` (x, z, r) and `"shield"` (x, z, dx, dz, r, arc) draw a flier's shadow and a shield's front.
+
+Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:`, `hostile_shots:` and `world_kinds:` lines;
 `-- --autotest --boss-at=T` for a boss (the `boss:` line).
 
 ## Add a map object (point of interest)
@@ -199,6 +214,13 @@ Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `host
    row in `SoundData.BLAST_SOUNDS`. Many small walk-through things (Coin Jars) are not MapObjects but
    plain parallel arrays stepped once a tick (`coin_jars.gd`: one `Sim.jars` field, one step line), drawn
    as one prop MultiMesh (`WorldModels.put_jar()`).
+   **The Dec 7 objects** (`challenge_cairn.gd`, `soul_bell.gd`, `ferryman.gd`) show three more patterns: an object that
+   spawns a marked pack and pays when it is gone (`ChallengeCairn.alive_count()`, checked against each slot's gen); an
+   object that acts on a whole pool once (`SoulBell.pull()` wakes every crystal; the magnet path does the rest); an
+   object that opens a shop as cards (`Ferryman.cards()` queued through `LevelUps.queue()`, card types `buy` / `leave`
+   handed back to `Ferryman.pick()` by `LevelUps.pick()`). A new kind of object also wants a `CompassStrip.kind_of()` /
+   `pending()` case to show on the compass and the full map, a `Sim.used()` key if a quest or the Codex counts it, and
+   a `CodexData.PLACES` row; force it in the autotest like `--cairn-at=T` (`Autotest._force_poi()`).
 3. Boss Gate: opening it sets `sim.boss_requested = true`; the boss's behaviour (`alaric_kit.gd`)
    spawns him and calls `sim.clear_depth()` when he dies (the portal opens at the gate). The Reckoning at
    a stage's 0:00 is `scripts/sim/reckoning.gd`, its numbers in `SpawnData.RECKONING_*`.
@@ -214,6 +236,11 @@ Test: `-- --autotest --seconds=120` and read the `enemies:`, `elites:` and `host
   `Sim.damage_area()` / `damage_enemy()`, `RunStats.add()`). A relic that plays off movement reads the
   motor's own counters and flags (`hops_total`, `steps_used`, `sliding`, `speed()`) and never changes the
   motor (`leapers_skull`, `step_shroud`, `sled_ribs`, `lodestone` in `Relics.step()`).
+- A relic whose strength depends on the run's state (curses, kills, HP, speed, evolutions) holds its share of a stat
+  through `Relics._hold(sim, key, stat, want)` (only the change goes into RunStats) in `Relics._step_late()`; a relic
+  that changes another system is a small reader on `Relics` that system asks once (`jar_extra()`, `font_rate()`,
+  `mound_mult()`, `altar_time()`, `portal_heal_add()`, `on_coffin()`; `hit_mult()` / `chain()` from `Sim.damage_enemy()`,
+  `taken_mult()` from `Sim.damage_player()`). Give each copy a linear effect or name its cap (GDD §15.0 "Relics to 40").
 - Give one from anywhere (a boss drop): `sim.relics.grant_random(sim)` or
   `sim.relics.grant(sim, Relics.index_of("id"))`. A coffin's reward (an evolution if one is ready,
   else a relic) is `Coffin.grant_reward(sim, "<source>")`; the miniboss's kill uses it, an elite's

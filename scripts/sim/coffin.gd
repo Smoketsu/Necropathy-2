@@ -45,6 +45,7 @@ func interact(sim: Sim) -> void:
 		return
 	sim.gold -= c
 	alive = false
+	sim.relics.on_coffin(sim)  # Coffin Nail heals
 	var r: Variant = grant_reward(sim, "free_coffin" if free else "coffin")
 	if r is String:
 		evolved = r

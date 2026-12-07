@@ -17,5 +17,8 @@ const PLACES: Array[Dictionary] = [
 	{"id": "altar", "name": "Evolution Altar", "sprite": "res://assets/sprites/objects/evo_altar.png", "counter": "altars_won", "desc": "Win its challenge to evolve a Ready weapon."},  # GDD §15.0
 	{"id": "skull", "name": "Curse Skull", "sprite": "res://assets/sprites/objects/curse_skull.png", "counter": "curses", "desc": "A stacking curse for more reward."},  # GDD §15.0
 	{"id": "jar", "name": "Coin Jar", "sprite": "res://assets/sprites/objects/coin_jar.png", "counter": "jars", "desc": "Run through it for coins."},  # GDD §15.0
+	{"id": "cairn", "name": "Challenge Cairn", "sprite": "res://assets/sprites/objects/challenge_cairn.png", "counter": "cairns", "desc": "Wake its elite pack; kill it for a relic."},  # GDD §8, added Dec 7, 2026
+	{"id": "bell", "name": "Soul Bell", "sprite": "res://assets/sprites/objects/soul_bell.png", "counter": "bells", "desc": "Ring it: every crystal on the map comes to you."},  # GDD §8, added Dec 7, 2026
+	{"id": "ferryman", "name": "The Ferryman", "sprite": "res://assets/sprites/objects/ferryman.png", "counter": "ferry_buys", "desc": "Relics and rest for gold, once a stage."},  # GDD §8, added Dec 7, 2026
 	{"id": "gate", "name": "Boss Gate", "sprite": "res://assets/sprites/objects/boss_gate.png", "counter": "boss_kills", "desc": "Opens on the stage's boss; its portal leads on."},  # GDD §8
 ]

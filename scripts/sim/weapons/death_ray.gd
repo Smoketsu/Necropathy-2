@@ -76,7 +76,7 @@ func _turn(sim: Sim, dt: float) -> void:
 			struck.append(i)
 			struck_gen.append(sw.gen[i])
 		struck_total += 1
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, c)  # origin: the beam's root
 	# A full circle done (more to come with Event Horizon): the next turn may strike everyone again.
 	if left > 0.0 and int(floor((angle - start_angle) / TAU - 1e-6)) > done_turns:
 		struck.clear()

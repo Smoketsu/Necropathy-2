@@ -4,7 +4,8 @@
 ## ranged enemy to the necromancer, a Radiant Inquisitor's burning holy ground (a gold disc that
 ## fades as it goes out), a Banner Bearer's aura (a dashed crimson-gold circle), the bosses' strikes
 ## (BossKit: a burning beam in gold, a Judgment's darkening disc with its soul-teal safe discs, the Last
-## Light's closing ring of holy fire); also each Soul Font's circle (a soul-teal ring, filling
+## Light's closing ring of holy fire), a flier's dark shadow (FlierKit) and a Shieldbearer's crimson front arc
+## (ShieldKit); also each Soul Font's circle (a soul-teal ring, filling
 ## as it charges). Ground marks hug the terrain (Ground.height per
 ## vertex). One ImmediateMesh rebuilt each frame. View only: it reads the Sim.
 class_name HazardMarks
@@ -101,6 +102,10 @@ func update(sim: Sim) -> void:
 				var wr: float = mk["r"]
 				_band(wc, wr, wr + HD.WALL_EDGE, HD.WALL_COLOR)
 				_band(wc, wr + HD.WALL_EDGE, wr + HD.WALL_DEPTH, HD.WALL_FILL)
+			"shadow":
+				_band(Vector2(mk["x"], mk["z"]), 0.0, float(mk["r"]), HD.SHADOW_COLOR)
+			"shield":
+				_arc(Vector2(mk["x"], mk["z"]), Vector2(mk["dx"], mk["dz"]), float(mk["r"]), float(mk["arc"]))
 			"font":
 				var fc := Vector2(mk["x"], mk["z"])
 				var fr: float = mk["r"]
@@ -144,6 +149,16 @@ func _band(c: Vector2, r0: float, r1: float, col: Color, dashed: bool = false) -
 		var u0 := Vector2(cos(a0), sin(a0))
 		var u1 := Vector2(cos(a1), sin(a1))
 		_quad(_g(c + u0 * r0), _g(c + u0 * r1), _g(c + u1 * r1), _g(c + u1 * r0), col)
+
+
+## A Shieldbearer's front: a band of radius r round c, `arc` either side of unit facing f.
+func _arc(c: Vector2, f: Vector2, r: float, arc: float) -> void:
+	var a0: float = atan2(f.y, f.x) - arc
+	var n: int = 8
+	for s in n:
+		var u0 := Vector2.from_angle(a0 + 2.0 * arc * float(s) / float(n))
+		var u1 := Vector2.from_angle(a0 + 2.0 * arc * float(s + 1) / float(n))
+		_quad(_g(c + u0 * r), _g(c + u0 * (r + HD.SHIELD_WIDTH)), _g(c + u1 * (r + HD.SHIELD_WIDTH)), _g(c + u1 * r), HD.SHIELD_COLOR)
 
 
 ## A thin ribbon from a to b (an aim line), flat side up.

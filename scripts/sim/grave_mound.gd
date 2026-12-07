@@ -26,7 +26,7 @@ func step(sim: Sim, dt: float) -> void:
 			taken = true
 			sprite = ""
 			radius = 0.0  # no longer touchable (nor takes an Interact press from a neighbour)
-			left = MD.MOUND_TIME * sim.stats.value(S.Stat.DURATION)
+			left = MD.MOUND_TIME * sim.stats.value(S.Stat.DURATION) * sim.relics.mound_mult()  # Barrow Dirt
 			sim.stats.add(S.Stat.GHOST_COUNT, MD.MOUND_GHOSTS)
 		return
 	left -= dt

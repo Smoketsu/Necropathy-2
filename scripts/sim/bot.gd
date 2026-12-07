@@ -182,6 +182,10 @@ func choose(sim: Sim) -> int:
 				score = INF  # always: the Evolve card
 			"heal":
 				score = SCORE_HEAL_LOW if sim.hp < sim.max_hp * 0.5 else SCORE_FALLBACK * 0.5
+			"buy":  # the Ferryman's shop (only when the autotest forces a visit): buys what it can afford, in order
+				score = SCORE_FALLBACK if sim.gold >= int(c["price"]) else -INF
+			"leave":
+				score = SCORE_FALLBACK * 0.25
 		if score > best_score:
 			best_score = score
 			best = i

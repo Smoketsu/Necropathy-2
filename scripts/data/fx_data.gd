@@ -78,6 +78,12 @@ const WEAPON_COLORS: Dictionary = {
 	"grave_rogue": [Color(0.5, 1.0, 0.85, 0.85), Color(0.7, 0.3, 1.0, 1.0)],  # TUNING (not in GDD); the Shadow Reaper violet
 	"crypt_gargoyle": [Color(0.7, 0.85, 0.95, 0.8), Color(1.0, 0.75, 0.4, 1.0)],  # TUNING (not in GDD); the Cathedral Horror's stained-glass amber
 	"frost_wraith": [Color(0.6, 0.85, 1.0, 0.85), Color(0.85, 0.95, 1.0, 1.0)],  # TUNING (not in GDD); the Winter Revenant whiter
+	"soul_bell": [Color(0.4, 1.0, 0.9, 0.9), Color(0.4, 1.0, 0.9, 0.9)],  # GDD §10 soul-teal: a Soul Bell's toll (added Dec 7, 2026)
+	"challenge_cairn": [Color(1.0, 0.25, 0.2, 0.9), Color(1.0, 0.8, 0.35, 1.0)],  # GDD §10 crimson as its pack wakes, gold when it pays (added Dec 7, 2026)
+	"ferryman": [Color(0.7, 0.45, 1.0, 0.8), Color(0.7, 0.45, 1.0, 0.8)],  # GDD §10 violet: the Ferryman's lantern (added Dec 7, 2026)
+	"relic_gravel_heel": [Color(0.85, 0.75, 0.6, 0.8), Color(0.85, 0.75, 0.6, 0.8)],  # TUNING (not in GDD), dust (added Dec 7, 2026)
+	"relic_drummers_femur": [Color(0.5, 1.0, 0.85, 0.75), Color(0.5, 1.0, 0.85, 0.75)],  # TUNING (not in GDD), soul-teal (added Dec 7, 2026)
+	"relic_ouroboros": [Color(0.95, 0.85, 0.55, 0.9), Color(0.95, 0.85, 0.55, 0.9)],  # TUNING (not in GDD), old bone gold (added Dec 7, 2026)
 	"frost_wraith_shatter": [Color(0.85, 0.95, 1.0, 1.0), Color(0.85, 0.95, 1.0, 1.0)],  # TUNING (not in GDD): a frozen enemy shattering
 }
 ## Effect colour of a source not in WEAPON_COLORS (relics, the Banner nova, ...).

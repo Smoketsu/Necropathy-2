@@ -94,6 +94,9 @@ const SOUNDS: Dictionary = {  # TUNING (not in GDD), all rows
 	"altar": {"file": "boss_telegraph", "takes": 1, "db": -8.0, "pitch": 0.8, "var": 0.0, "gap": 400, "voices": 1, "prio": 3},
 	"evolve": {"file": "ult_decree", "takes": 1, "db": -6.0, "pitch": 1.25, "var": 0.0, "gap": 500, "voices": 1, "prio": 3},
 	"altar_fail": {"file": "player_death", "takes": 1, "db": -9.0, "pitch": 0.7, "var": 0.0, "gap": 500, "voices": 1, "prio": 3},
+	"soul_bell": {"file": "ult_decree", "takes": 1, "db": -4.0, "pitch": 0.6, "var": 0.0, "gap": 600, "voices": 1, "prio": 3},  # TUNING (not in GDD), added Dec 7, 2026
+	"cairn": {"file": "boss_telegraph", "takes": 1, "db": -7.0, "pitch": 0.65, "var": 0.0, "gap": 400, "voices": 1, "prio": 3},  # TUNING (not in GDD), added Dec 7, 2026
+	"ferry": {"file": "chest_open", "takes": 1, "db": -8.0, "pitch": 0.8, "var": 0.0, "gap": 300, "voices": 1, "prio": 3},  # TUNING (not in GDD), added Dec 7, 2026
 	"unlock": {"file": "chest_open", "takes": 1, "db": -6.0, "pitch": 1.0, "var": 0.0, "gap": 500, "voices": 1, "prio": 3},
 	# UI (every Button and Slider gets these by itself).
 	"card_pick": {"file": "card_select", "takes": 1, "db": -6.0, "pitch": 1.0, "var": 0.0, "gap": 100, "voices": 1, "prio": 3},
@@ -123,6 +126,7 @@ const BLAST_SOUNDS: Dictionary = {  # TUNING (not in GDD)
 	"meteor_call": "meteor_impact", "soul_siphon": "rapture_burst",
 	"skeleton_mage": "mage_burst", "corpse_abomination": "stomp", "crypt_gargoyle": "dive_land",
 	"frost_wraith": "freeze", "frost_wraith_shatter": "shatter",
+	"soul_bell": "soul_bell", "challenge_cairn": "cairn", "ferryman": "ferry", "relic_gravel_heel": "stomp", "relic_drummers_femur": "shroud",
 }
 ## See BLAST_SOUNDS.
 const BLAST_DEFAULT: String = "blast_misc"  # TUNING (not in GDD)

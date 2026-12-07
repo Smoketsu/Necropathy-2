@@ -78,3 +78,9 @@ const WALL_FILL: Color = Color(1.0, 0.55, 0.15, 0.18)  # TUNING (not in GDD)
 const WALL_EDGE: float = 1.2  # TUNING (not in GDD)
 ## How far past its edge the burning ground beyond the closing ring is drawn, m.
 const WALL_DEPTH: float = 14.0  # TUNING (not in GDD)
+## Colour of a flier's shadow on the ground (the Censer Angel; GDD §7), RGBA.
+const SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.45)  # TUNING (not in GDD)
+## Colour of a Shieldbearer's front arc on the ground, RGBA.
+const SHIELD_COLOR: Color = Color(0.9, 0.2, 0.15, 0.6)  # GDD §10 crimson = danger, value TUNING
+## Width of that arc's band, m.
+const SHIELD_WIDTH: float = 0.25  # TUNING (not in GDD)

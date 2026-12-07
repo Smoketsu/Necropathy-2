@@ -1,5 +1,5 @@
 ## RelicData: the relics (GDD §6 "Relics come from coffins and bosses, have a rarity,
-## and stack without limit"; M1 asks for 15, 19 since Dec 3, 2026). One row each. A relic is either a stat
+## and stack without limit"; M1 asks for 15, 19 since Dec 3, 2026, 40 since Dec 7, 2026). One row each. A relic is either a stat
 ## line (RunStats.add() with `flat` / `pct` / `mult`, applied again for every copy) or
 ## a triggered effect named by `effect` and run by Relics with the copies held as its
 ## strength. Adding a stat relic is one row here and its icon. Read by Relics, Coffin,
@@ -13,7 +13,12 @@
 ##   icon    String  32×32 icon path (N1's relic icons);
 ##   stats   Array   stat lines, each [StatData.Stat, flat, pct, mult] (mult 1.0 = none); may be empty;
 ##   effect  String  "" or a triggered effect: "cheap_coffins", "regen", "speed_damage", "speed_nova",
-##                   "hop_volley", "step_burst", "sled", "slide_magnet".
+##                   "hop_volley", "step_burst", "sled", "slide_magnet"; since Dec 7, 2026 (GDD §15.0 "Relics to 40")
+##                   "hop_quake", "jar_gold", "curse_damage", "coffin_heal", "ghost_nova", "portal_heal", "step_fury",
+##                   "slide_regen", "kill_tally", "font_speed", "mound_time", "reckoning_damage", "speed_haste",
+##                   "evo_damage", "synergy_haste", "altar_short", "low_hp_damage", "elite_damage", "air_guard",
+##                   "gold_damage", "chain" (each one's numbers below; every copy adds its step again, linearly, unless
+##                   its constant names a cap).
 class_name RelicData
 extends RefCounted
 
@@ -75,6 +80,82 @@ const SLED_REHIT: float = 0.5  # TUNING (not in GDD)
 ## Gravedigger's Lodestone: Pickup Radius multiplier while sliding with one copy, × (each copy adds this minus 1).
 const LODESTONE_MULT: float = 3.0  # TUNING (not in GDD)
 
+# --- The 21 relics of Dec 7, 2026 (GDD §6 "where builds break", §15.0 "Relics to 40") ---------------------------
+# Every effect is per copy and linear (n copies = n steps) unless a cap or a soft cap is named.
+
+## Gravel Heel: each chained hop's landing cracks the ground: damage per copy, HP (× Damage).
+const QUAKE_DAMAGE: float = 12.0  # TUNING (not in GDD)
+## Gravel Heel: radius of that crack round the feet, m (× Area; a ground strike: fliers high up are not hit).
+const QUAKE_RADIUS: float = 2.5  # TUNING (not in GDD)
+## Potter's Glove: extra gold coins a broken Coin Jar spills per copy, coins.
+const GLOVE_COINS: int = 1  # TUNING (not in GDD)
+## Cursed Tooth: Damage per curse stack per copy, share (0.04 = +4%).
+const TOOTH_DAMAGE: float = 0.04  # TUNING (not in GDD)
+## Coffin Nail: HP healed per copy when a coffin is opened (bought or free), HP.
+const NAIL_HEAL: float = 15.0  # TUNING (not in GDD)
+## Drummer's Femur: a nova fires on every this-many-th ghost attack of the run, attacks.
+const FEMUR_EVERY: int = 15  # TUNING (not in GDD)
+## Drummer's Femur: nova damage per copy, HP (× Damage).
+const FEMUR_DAMAGE: float = 20.0  # TUNING (not in GDD)
+## Drummer's Femur: nova radius round the necromancer's body centre, m (× Area).
+const FEMUR_RADIUS: float = 3.0  # TUNING (not in GDD)
+## Portal Shard: extra share of max HP a portal heals per copy, share (added to StageData.PORTAL_HEAL).
+const SHARD_HEAL: float = 0.15  # TUNING (not in GDD)
+## Bloodied Spur: Damage per copy for a while after each Grave Step, share.
+const SPUR_DAMAGE: float = 0.2  # TUNING (not in GDD)
+## Bloodied Spur: how long that lasts after the step, s.
+const SPUR_TIME: float = 2.0  # TUNING (not in GDD)
+## Slide Salve: healing per copy while sliding, HP/s.
+const SALVE_REGEN: float = 1.0  # TUNING (not in GDD)
+## Reaper's Tally: a step comes on every this-many-th kill of the run, kills.
+const TALLY_EVERY: int = 500  # TUNING (not in GDD)
+## Reaper's Tally: Damage per step per copy, share (kept for the run; ~+10% per copy after one stage, ~+30% after three).
+const TALLY_DAMAGE: float = 0.01  # TUNING (not in GDD)
+## Font Water: extra Soul Font fill rate per copy, share (0.25 = 25% faster).
+const FONT_WATER_RATE: float = 0.25  # TUNING (not in GDD)
+## Barrow Dirt: extra grave-mound ghost time per copy, share.
+const BARROW_TIME: float = 0.5  # TUNING (not in GDD)
+## Last Rites: Damage per copy while the Reckoning lasts, share.
+const RITES_DAMAGE: float = 0.3  # TUNING (not in GDD)
+## Racing Heart: least horizontal speed for its bonus, m/s.
+const HEART_MIN_SPEED: float = 20.0  # TUNING (not in GDD)
+## Racing Heart: Attack Speed per copy above that speed, share.
+const HEART_HASTE: float = 0.15  # TUNING (not in GDD)
+## Alchemist's Dregs: Damage per evolved weapon per copy, share.
+const DREGS_DAMAGE: float = 0.06  # TUNING (not in GDD)
+## Twin Bones: Attack Speed per active army synergy per copy, share.
+const TWIN_HASTE: float = 0.06  # TUNING (not in GDD)
+## Alchemist's Dregs and Twin Bones: their counts are read every this many ticks, ticks (cheap; deterministic).
+const SLOW_READ_TICKS: int = 30  # TUNING (not in GDD)
+## Altar Ember: seconds an altar challenge is shortened per copy, s.
+const EMBER_CUT: float = 4.0  # TUNING (not in GDD)
+## Altar Ember: the shortest a challenge gets, s (the cap on stacking).
+const EMBER_MIN_TIME: float = 10.0  # TUNING (not in GDD)
+## Martyr's Ember: its bonus is on below this share of max HP, 0..1.
+const MARTYR_HP: float = 0.4  # TUNING (not in GDD)
+## Martyr's Ember: Damage per copy while low, share.
+const MARTYR_DAMAGE: float = 0.25  # TUNING (not in GDD)
+## Trophy Hook: extra damage taken by elites, the miniboss and stage bosses per copy, share.
+const HOOK_DAMAGE: float = 0.12  # TUNING (not in GDD)
+## Featherbone: damage taken while airborne is × this per copy (soft cap: 0.88^n), ×.
+const FEATHER_MULT: float = 0.88  # TUNING (not in GDD)
+## Featherbone: the least that multiplier gets with any number of copies, ×.
+const FEATHER_FLOOR: float = 0.3  # TUNING (not in GDD)
+## Featherbone: the feet count as airborne this far above the ground, m (a hop's apex is ~1 m).
+const FEATHER_CLEAR: float = 0.4  # TUNING (not in GDD)
+## Miser's Skull: Damage per MISER_STEP gold held per copy, share.
+const MISER_DAMAGE: float = 0.01  # TUNING (not in GDD)
+## Miser's Skull: gold per step, gold.
+const MISER_STEP: int = 10  # TUNING (not in GDD)
+## Miser's Skull: the most Damage it gives per copy, share (the cap on hoarding).
+const MISER_CAP: float = 0.4  # TUNING (not in GDD)
+## Ouroboros Vertebra: share of each hit's damage that chains to the nearest other enemy per copy (GDD §6 "strikes chain once").
+const CHAIN_SHARE: float = 0.3  # GDD §6 (the example), share TUNING
+## Ouroboros Vertebra: the most share with any number of copies, 0..1.
+const CHAIN_CAP: float = 1.0  # TUNING (not in GDD)
+## Ouroboros Vertebra: farthest the chain leaps from the struck enemy's body centre, m.
+const CHAIN_RANGE: float = 5.0  # TUNING (not in GDD)
+
 ## Every relic, in a fixed order (the order the roll and the HUD walk them in).
 const ROWS: Array[Dictionary] = [
 	{"id": "tallow_candle", "name": "Tallow Candle", "desc": "+10% Area", "rarity": 0, "icon": "res://assets/icons/relic_tallow_candle.png", "stats": [[S.Stat.AREA, 0.0, 0.10, 1.0]], "effect": ""},  # TUNING (not in GDD)
@@ -96,4 +177,25 @@ const ROWS: Array[Dictionary] = [
 	{"id": "sled_ribs", "name": "Sled of Ribs", "desc": "Sliding at 12+ m/s cuts every enemy you pass through", "rarity": 1, "icon": "res://assets/icons/relic_sled_ribs.png", "stats": [], "effect": "sled"},  # TUNING (not in GDD), added Dec 3, 2026
 	{"id": "lodestone", "name": "Gravedigger's Lodestone", "desc": "x3 Pickup Radius while sliding", "rarity": 2, "icon": "res://assets/icons/relic_lodestone.png", "stats": [], "effect": "slide_magnet"},  # TUNING (not in GDD), added Dec 3, 2026
 	{"id": "deathlords_seal", "name": "Deathlord's Seal", "desc": "x1.1 Damage and Attack Speed", "rarity": 3, "icon": "res://assets/icons/relic_deathlords_seal.png", "stats": [[S.Stat.DAMAGE, 0.0, 0.0, 1.1], [S.Stat.ATTACK_SPEED, 0.0, 0.0, 1.1]], "effect": ""},  # TUNING (not in GDD)
+	{"id": "gravel_heel", "name": "Gravel Heel", "desc": "Each chained hop's landing cracks the ground round you", "rarity": 0, "icon": "res://assets/icons/relic_gravel_heel.png", "stats": [], "effect": "hop_quake"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "potters_glove", "name": "Potter's Glove", "desc": "Coin Jars spill +1 gold", "rarity": 0, "icon": "res://assets/icons/relic_potters_glove.png", "stats": [], "effect": "jar_gold"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "cursed_tooth", "name": "Cursed Tooth", "desc": "+4% Damage per curse stack", "rarity": 0, "icon": "res://assets/icons/relic_cursed_tooth.png", "stats": [], "effect": "curse_damage"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "coffin_nail", "name": "Coffin Nail", "desc": "Opening a coffin heals 15 HP", "rarity": 0, "icon": "res://assets/icons/relic_coffin_nail.png", "stats": [], "effect": "coffin_heal"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "drummers_femur", "name": "Drummer's Femur", "desc": "Every 15th ghost attack, a soul nova round you", "rarity": 0, "icon": "res://assets/icons/relic_drummers_femur.png", "stats": [], "effect": "ghost_nova"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "portal_shard", "name": "Portal Shard", "desc": "A portal heals 15% more of your max HP", "rarity": 0, "icon": "res://assets/icons/relic_portal_shard.png", "stats": [], "effect": "portal_heal"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "bloodied_spur", "name": "Bloodied Spur", "desc": "+20% Damage for 2 s after a Grave Step", "rarity": 0, "icon": "res://assets/icons/relic_bloodied_spur.png", "stats": [], "effect": "step_fury"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "slide_salve", "name": "Slide Salve", "desc": "Heal 1 HP per second while sliding", "rarity": 0, "icon": "res://assets/icons/relic_slide_salve.png", "stats": [], "effect": "slide_regen"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "reapers_tally", "name": "Reaper's Tally", "desc": "Every 500th kill: +1% Damage for the run", "rarity": 0, "icon": "res://assets/icons/relic_reapers_tally.png", "stats": [], "effect": "kill_tally"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "font_water", "name": "Font Water", "desc": "Soul Fonts fill 25% faster", "rarity": 0, "icon": "res://assets/icons/relic_font_water.png", "stats": [], "effect": "font_speed"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "barrow_dirt", "name": "Barrow Dirt", "desc": "Grave mound ghosts last 50% longer", "rarity": 0, "icon": "res://assets/icons/relic_barrow_dirt.png", "stats": [], "effect": "mound_time"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "last_rites", "name": "Last Rites", "desc": "+30% Damage during the Reckoning", "rarity": 0, "icon": "res://assets/icons/relic_last_rites.png", "stats": [], "effect": "reckoning_damage"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "racing_heart", "name": "Racing Heart", "desc": "Above 20 m/s, +15% Attack Speed", "rarity": 1, "icon": "res://assets/icons/relic_racing_heart.png", "stats": [], "effect": "speed_haste"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "alchemists_dregs", "name": "Alchemist's Dregs", "desc": "+6% Damage per evolved weapon", "rarity": 1, "icon": "res://assets/icons/relic_alchemists_dregs.png", "stats": [], "effect": "evo_damage"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "twin_bones", "name": "Twin Bones", "desc": "+6% Attack Speed per active army synergy", "rarity": 1, "icon": "res://assets/icons/relic_twin_bones.png", "stats": [], "effect": "synergy_haste"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "altar_ember", "name": "Altar Ember", "desc": "Altar challenges are 4 s shorter (10 s at least)", "rarity": 1, "icon": "res://assets/icons/relic_altar_ember.png", "stats": [], "effect": "altar_short"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "martyrs_ember", "name": "Martyr's Ember", "desc": "Below 40% HP, +25% Damage", "rarity": 1, "icon": "res://assets/icons/relic_martyrs_ember.png", "stats": [], "effect": "low_hp_damage"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "trophy_hook", "name": "Trophy Hook", "desc": "Elites, the miniboss and bosses take +12% damage", "rarity": 1, "icon": "res://assets/icons/relic_trophy_hook.png", "stats": [], "effect": "elite_damage"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "featherbone", "name": "Featherbone", "desc": "Take 12% less damage while airborne", "rarity": 2, "icon": "res://assets/icons/relic_featherbone.png", "stats": [], "effect": "air_guard"},  # TUNING (not in GDD), added Dec 7, 2026 (quest-locked)
+	{"id": "miser_skull", "name": "Miser's Skull", "desc": "+1% Damage per 10 gold held (up to +40%)", "rarity": 2, "icon": "res://assets/icons/relic_miser_skull.png", "stats": [], "effect": "gold_damage"},  # TUNING (not in GDD), added Dec 7, 2026 (quest-locked)
+	{"id": "ouroboros", "name": "Ouroboros Vertebra", "desc": "Every hit chains once to the nearest enemy for 30% of its damage", "rarity": 3, "icon": "res://assets/icons/relic_ouroboros.png", "stats": [], "effect": "chain"},  # GDD §6 "strikes chain once", added Dec 7, 2026 (quest-locked)
 ]

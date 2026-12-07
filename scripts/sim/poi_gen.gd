@@ -4,7 +4,8 @@
 ## stream is untouched by placement. For a valid spot it asks MapGen's own helper (`_spot()`,
 ## which owns every rule about the map's shape), lending it this stream for the call; the spacing
 ## list starts from every object already placed. Coin Jars go into Sim.jars; the Evolution Altars
-## (GDD §15.0 "Evolutions: Ready and Mastered") come after them, so they move nothing placed before.
+## (GDD §15.0 "Evolutions: Ready and Mastered") come after them, then the Challenge Cairns, Soul Bells and the
+## Ferryman (§15.0 "World content"), so each later kind moves nothing placed before.
 class_name PoiGen
 extends RefCounted
 
@@ -33,6 +34,13 @@ static func generate(sim: Sim, seed_value: int) -> void:
 			sim.jars.add(Vector3(x, sim.ground.height(x, z), z), CoinJars.roll_gold(own))
 	for i in PD.ALTARS_PER_DEPTH:
 		sim.objects.append(EvoAltar.new(_spot(sim, own, spots)))
+	# Dec 7, 2026 (GDD §15.0 "World content"): after the altars, so nothing older moves.
+	for i in PD.CAIRNS_PER_DEPTH:
+		sim.objects.append(ChallengeCairn.new(_spot(sim, own, spots)))
+	for i in PD.BELLS_PER_DEPTH:
+		sim.objects.append(SoulBell.new(_spot(sim, own, spots)))
+	for i in PD.FERRY_PER_DEPTH:
+		sim.objects.append(Ferryman.new(_spot(sim, own, spots)))
 
 
 ## A ground point from MapGen's placement rules, drawn from `own` instead of the sim's RNG.

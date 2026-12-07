@@ -70,7 +70,7 @@ func interact(sim: Sim) -> void:
 func start(sim: Sim) -> void:
 	active = true
 	began_at = sim.t
-	ends_at = sim.t + PD.ALTAR_CHALLENGE_TIME
+	ends_at = sim.t + sim.relics.altar_time(PD.ALTAR_CHALLENGE_TIME)  # Altar Ember shortens it
 	waves = 0
 	outside = 0.0
 	marked.clear()

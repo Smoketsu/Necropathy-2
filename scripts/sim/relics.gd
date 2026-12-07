@@ -3,7 +3,11 @@
 ## copy; a triggered relic is run by step() once a tick with its copy count as its
 ## strength, only through the single paths (Sim.heal(), Sim.damage_area() / damage_enemy(),
 ## RunStats.add(), Shots.fire() for the Leaper's Skull's bolts). The movement relics read the
-## motor's own counters and flags (hops_total, steps_used, sliding) and never change the motor.
+## motor's own counters and flags (hops_total, steps_used, sliding) and never change the motor. The 21 relics of
+## Dec 7, 2026 (GDD §15.0 "Relics to 40") step in _step_late(); the dynamic Damage / Attack Speed ones are held in
+## RunStats through _hold() (only the change is added); the rest are readers other code asks once (jar_extra(),
+## font_rate(), mound_mult(), altar_time(), portal_heal_add(), on_coffin(), hit_mult() and chain() from
+## Sim.damage_enemy(), taken_mult() from Sim.damage_player()).
 ## roll() draws a relic with the run's seeded RNG (RELIC_RARITY_ODDS, Luck raising the
 ## rarer ones, then uniform among that rarity's offerable rows in row order; Unlocks.offerable()). Coffins call grant_random();
 ## a boss or any later source can call grant() / grant_random() the same way.
@@ -14,6 +18,7 @@ const RD := preload("res://scripts/data/relic_data.gd")
 const R := preload("res://scripts/data/run_data.gd")
 const S := preload("res://scripts/data/stat_data.gd")
 const C := preload("res://scripts/data/combat_data.gd")
+const E := preload("res://scripts/data/enemy_data.gd")
 
 ## Copies held per relic, indexed like RelicData.ROWS (0 = none).
 var counts: PackedInt32Array = PackedInt32Array()
@@ -54,6 +59,41 @@ var aimed: PackedInt32Array = PackedInt32Array()
 ## Sled of Ribs: scratch list of enemy slots near the necromancer.
 var near: PackedInt32Array = PackedInt32Array()
 
+# --- The relics of Dec 7, 2026 (GDD §15.0 "Relics to 40") ----------------------------------------------------
+
+## Damage source id of the Ouroboros Vertebra's chained hits (they never chain again).
+const CHAIN_SOURCE: String = "relic_ouroboros"
+## True while Trophy Hook is held (Sim.damage_enemy() then asks hit_mult(); set by grant()).
+var hits_mult_on: bool = false
+## Ouroboros Vertebra: the share of each hit that chains, 0..CHAIN_CAP (0 = not held; set by grant()).
+var chain_share: float = 0.0
+## Featherbone copies held (set by grant(); read on every hit on the necromancer).
+var feather: int = 0
+## Damage and Attack Speed shares the dynamic relics currently hold in RunStats, by key ("damage", "haste"); read
+## and written by key only, never iterated.
+var held: Dictionary = {"damage": 0.0, "haste": 0.0}
+## Bloodied Spur: run time its bonus lasts until, s.
+var spur_until: float = -1.0
+## Drummer's Femur: GhostHost.attacks last tick (a rise is new ghost attacks).
+var femur_seen: int = 0
+## Evolved weapons and active army synergies, read every SLOW_READ_TICKS ticks (Alchemist's Dregs, Twin Bones).
+var evolved_n: int = 0
+## See evolved_n.
+var synergy_n: int = 0
+## Gravel Heel cracks, Drummer's Femur novas, Ouroboros chains, Slide Salve and Coffin Nail HP healed this run (the
+## autotest's relics2 line).
+var quakes: int = 0
+## See quakes.
+var femur_novas: int = 0
+## See quakes.
+var chains: int = 0
+## See quakes.
+var salve_healed: float = 0.0
+## See quakes.
+var nail_healed: float = 0.0
+## Ouroboros Vertebra: scratch list (the struck enemy, passed over by the leap).
+var chain_skip: PackedInt32Array = PackedInt32Array([-1])
+
 
 func _init() -> void:
 	counts.resize(RD.ROWS.size())
@@ -82,6 +122,9 @@ func grant(sim: Sim, i: int) -> void:
 		sim.stats.add(int(line[0]), float(line[1]), float(line[2]), float(line[3]))
 	counts[i] += 1
 	total += 1
+	hits_mult_on = count("trophy_hook") > 0
+	chain_share = minf(RD.CHAIN_CAP, RD.CHAIN_SHARE * float(count("ouroboros")))
+	feather = count("featherbone")
 	last = i
 	last_t = sim.t
 
@@ -127,6 +170,7 @@ func coffin_cost_mult() -> float:
 
 ## One tick of the triggered relics.
 func step(sim: Sim, dt: float) -> void:
+	_step_late(sim, dt)
 	var regen: int = count("lichs_phylactery")
 	if regen > 0 and sim.hp < sim.max_hp:
 		var before: float = sim.hp
@@ -208,3 +252,140 @@ func _sled(sim: Sim, c: Vector3, dmg: float) -> void:
 		sled_next[i] = sim.t + RD.SLED_REHIT
 		sled_cuts += 1
 		sim.damage_enemy(i, dmg, "relic_sled_ribs")
+
+
+# --- The relics of Dec 7, 2026 ----------------------------------------------------------------------------------
+
+## One tick of the Dec 7 relics; runs before the older ones (it reads the motor's counters before they are marked seen).
+func _step_late(sim: Sim, dt: float) -> void:
+	var m: NecroMotor = sim.motor
+	var heel: int = count("gravel_heel")
+	if heel > 0 and m.hops_total > hops_seen:
+		quakes += 1
+		var feet: Vector3 = m.pos + Vector3(0.0, 0.5, 0.0)
+		var r: float = RD.QUAKE_RADIUS * sim.stats.value(S.Stat.AREA)
+		if sim.fx != null:
+			sim.fx.add(FxEvents.Kind.BLAST, feet, r, "relic_gravel_heel")
+		sim.damage_area(feet, r, RD.QUAKE_DAMAGE * float(heel) * sim.stats.value(S.Stat.DAMAGE), "relic_gravel_heel")
+	if m.steps_used > steps_seen:
+		spur_until = sim.t + RD.SPUR_TIME
+	var femur: int = count("drummers_femur")
+	if femur > 0:
+		for a in range(femur_seen + 1, sim.host.attacks + 1):
+			if a % RD.FEMUR_EVERY == 0:
+				femur_novas += 1
+				var c: Vector3 = m.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0)
+				var fr: float = RD.FEMUR_RADIUS * sim.stats.value(S.Stat.AREA)
+				if sim.fx != null:
+					sim.fx.add(FxEvents.Kind.BLAST, c, fr, "relic_drummers_femur")
+				sim.damage_area(c, fr, RD.FEMUR_DAMAGE * float(femur) * sim.stats.value(S.Stat.DAMAGE), "relic_drummers_femur")
+	femur_seen = sim.host.attacks
+	var salve: int = count("slide_salve")
+	if salve > 0 and m.sliding and sim.hp < sim.max_hp:
+		var before: float = sim.hp
+		sim.heal(RD.SALVE_REGEN * float(salve) * dt)
+		salve_healed += sim.hp - before
+	if sim.ticks % RD.SLOW_READ_TICKS == 0:
+		evolved_n = 0
+		for w: Weapon in sim.arsenal.weapons:
+			evolved_n += 1 if w.evolved else 0
+		synergy_n = Synergies.active(sim.arsenal).size()
+	_hold(sim, "damage", S.Stat.DAMAGE, damage_share(sim))
+	var haste: float = RD.TWIN_HASTE * float(synergy_n * count("twin_bones"))
+	if m.speed() >= RD.HEART_MIN_SPEED:
+		haste += RD.HEART_HASTE * float(count("racing_heart"))
+	_hold(sim, "haste", S.Stat.ATTACK_SPEED, haste)
+
+
+## The Damage share the dynamic Dec 7 relics give right now (Cursed Tooth, Bloodied Spur, Reaper's Tally, Last Rites,
+## Alchemist's Dregs, Martyr's Ember, Miser's Skull), 0+.
+func damage_share(sim: Sim) -> float:
+	var d: float = RD.TOOTH_DAMAGE * float(sim.curses * count("cursed_tooth"))
+	if sim.t < spur_until:
+		d += RD.SPUR_DAMAGE * float(count("bloodied_spur"))
+	d += RD.TALLY_DAMAGE * float(sim.kills / RD.TALLY_EVERY * count("reapers_tally"))
+	if sim.reckoning.active:
+		d += RD.RITES_DAMAGE * float(count("last_rites"))
+	d += RD.DREGS_DAMAGE * float(evolved_n * count("alchemists_dregs"))
+	if sim.hp < sim.max_hp * RD.MARTYR_HP:
+		d += RD.MARTYR_DAMAGE * float(count("martyrs_ember"))
+	var miser: int = count("miser_skull")
+	if miser > 0:
+		d += minf(RD.MISER_CAP, RD.MISER_DAMAGE * float(sim.gold / RD.MISER_STEP)) * float(miser)
+	return d
+
+
+## Keeps `want` of `stat` (pct) applied under `key` through RunStats: adds only the change, only when it changes.
+func _hold(sim: Sim, key: String, stat: int, want: float) -> void:
+	var had: float = held[key]
+	if not is_equal_approx(want, had):
+		sim.stats.add(stat, 0.0, want - had)
+		held[key] = want
+
+
+## Extra gold coins a broken Coin Jar spills (Potter's Glove), coins.
+func jar_extra() -> int:
+	return RD.GLOVE_COINS * count("potters_glove")
+
+
+## Soul Font fill rate (Font Water), ×.
+func font_rate() -> float:
+	return 1.0 + RD.FONT_WATER_RATE * float(count("font_water"))
+
+
+## Grave mound ghost time (Barrow Dirt), ×.
+func mound_mult() -> float:
+	return 1.0 + RD.BARROW_TIME * float(count("barrow_dirt"))
+
+
+## An altar challenge's length from its base `base` s (Altar Ember: shorter per copy, never under EMBER_MIN_TIME), s.
+func altar_time(base: float) -> float:
+	var n: int = count("altar_ember")
+	return base if n == 0 else maxf(minf(base, RD.EMBER_MIN_TIME), base - RD.EMBER_CUT * float(n))
+
+
+## Extra share of max HP a portal heals (Portal Shard), share.
+func portal_heal_add() -> float:
+	return RD.SHARD_HEAL * float(count("portal_shard"))
+
+
+## A coffin was opened: Coffin Nail heals.
+func on_coffin(sim: Sim) -> void:
+	var n: int = count("coffin_nail")
+	if n > 0:
+		var before: float = sim.hp
+		sim.heal(RD.NAIL_HEAL * float(n))
+		nail_healed += sim.hp - before
+
+
+## Multiplier on a hit on swarm slot i from the relics held (Trophy Hook on elites, the miniboss and bosses), ×.
+func hit_mult(sim: Sim, i: int) -> float:
+	var row: Dictionary = E.KINDS[sim.swarm.kind[i]]
+	if row.get("elite", false) or row.get("miniboss", false) or row.get("boss", false):
+		return 1.0 + RD.HOOK_DAMAGE * float(count("trophy_hook"))
+	return 1.0
+
+
+## Multiplier on damage to the necromancer from the relics held (Featherbone while his feet are off the ground), ×.
+func taken_mult(sim: Sim) -> float:
+	if feather == 0:
+		return 1.0
+	var m: NecroMotor = sim.motor
+	if m.pos.y - sim.ground.height(m.pos.x, m.pos.z) <= RD.FEATHER_CLEAR:
+		return 1.0
+	return maxf(RD.FEATHER_FLOOR, pow(RD.FEATHER_MULT, float(feather)))
+
+
+## Ouroboros Vertebra: a hit of `amount` on slot i chains chain_share of it to the nearest other enemy within
+## CHAIN_RANGE (once: chained hits carry CHAIN_SOURCE and never chain again). Through Sim.damage_enemy().
+func chain(sim: Sim, i: int, amount: float) -> void:
+	var sw: EnemySwarm = sim.swarm
+	var from: Vector3 = sw.centre(i)
+	chain_skip[0] = i
+	var j: int = sw.nearest(from, RD.CHAIN_RANGE, chain_skip)
+	if j < 0:
+		return
+	chains += 1
+	if sim.fx != null:
+		sim.fx.add(FxEvents.Kind.ARC, from, 0.0, CHAIN_SOURCE, sw.centre(j))
+	sim.damage_enemy(j, amount * chain_share, CHAIN_SOURCE, from)

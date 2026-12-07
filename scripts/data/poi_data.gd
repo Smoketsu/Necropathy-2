@@ -108,3 +108,58 @@ const ALTAR_MARK_CAP: int = 48  # TUNING (not in GDD)
 const ALTAR_PULSE_RADIUS: float = 8.0  # TUNING (not in GDD)
 ## A stage boss's free coffin stands this far from the portal, toward the map's start, m (beside it, never on it).
 const FREE_COFFIN_OFFSET: float = 7.0  # TUNING (not in GDD)
+
+# --- Challenge Cairns, Soul Bells and the Ferryman (GDD §8 "Points of interest"; §15.0 "World content: Challenge
+# Cairn, Soul Bell, the Ferryman"). PoiGen places them after the Evolution Altars, so nothing older moves. -----------
+
+## Challenge Cairns generated on a stage, count.
+const CAIRNS_PER_DEPTH: int = 3  # TUNING (not in GDD)
+## Interact range of a cairn, m.
+const CAIRN_RADIUS: float = 2.5  # TUNING (not in GDD)
+## Billboard of a cairn waiting to be touched (N1's hex stone).
+const CAIRN_SPRITE: String = "res://assets/sprites/objects/challenge_cairn.png"  # TUNING (not in GDD)
+## Billboard of a cairn whose pack is out or beaten (N1's broken hex stone).
+const CAIRN_SPENT_SPRITE: String = "res://assets/sprites/objects/challenge_cairn_spent.png"  # TUNING (not in GDD)
+## Enemies in a cairn's elite pack on stage 1, count.
+const CAIRN_PACK: int = 6  # TUNING (not in GDD)
+## Extra enemies in the pack for each stage after the first, count.
+const CAIRN_PACK_PER_STAGE: int = 2  # TUNING (not in GDD)
+## The pack's kinds, taken in turn (elites and the heavies), EnemyData ids.
+const CAIRN_KINDS: Array[String] = ["elite_footman", "elite_purifier", "shieldbearer", "elite_footman", "censer_angel", "templar"]  # TUNING (not in GDD)
+## HP and contact damage multiplier of the pack, × (on top of Spawner.spawn_at()'s scaling by stage time, stage and curse).
+const CAIRN_MULT: float = 1.3  # TUNING (not in GDD)
+## The pack appears this far from the cairn, m (on a golden-angle spiral, no RNG).
+const CAIRN_SPAWN_DISTANCE: float = 14.0  # TUNING (not in GDD)
+## Radius of the pulse when the pack wakes and when it is beaten, m (view only, FxEvents BLAST).
+const CAIRN_PULSE_RADIUS: float = 8.0  # TUNING (not in GDD)
+
+## Soul Bells generated on a stage, count.
+const BELLS_PER_DEPTH: int = 2  # GDD §15.0 (brief: one or two per stage)
+## Interact range of a bell, m.
+const BELL_RADIUS: float = 2.5  # TUNING (not in GDD)
+## Billboard of a bell (N1's bell buoy).
+const BELL_SPRITE: String = "res://assets/sprites/objects/soul_bell.png"  # TUNING (not in GDD)
+## Radius of the soul-teal ring its toll sends out, m (view only, FxEvents BLAST; the pull itself reaches the whole map).
+const BELL_PULSE_RADIUS: float = 40.0  # TUNING (not in GDD)
+
+## Ferrymen on a stage, count (GDD §8 "once per depth").
+const FERRY_PER_DEPTH: int = 1  # GDD §8
+## Interact range of the Ferryman, m.
+const FERRY_RADIUS: float = 3.0  # TUNING (not in GDD)
+## Billboard of the Ferryman (N1's Ferrywoman).
+const FERRY_SPRITE: String = "res://assets/sprites/objects/ferryman.png"  # TUNING (not in GDD)
+## Relics he offers, count (GDD §8: 3).
+const FERRY_RELICS: int = 3  # GDD §8
+## Price of a relic he sells by rarity (common, rare, epic, legendary) on stage 1, gold (a coffin's first price is 30).
+const FERRY_RELIC_PRICE: Array[int] = [40, 70, 120, 220]  # TUNING (not in GDD)
+## Price of his heal on stage 1, gold.
+const FERRY_HEAL_PRICE: int = 25  # TUNING (not in GDD)
+## Share of max HP his heal restores, 0..1.
+const FERRY_HEAL_SHARE: float = 0.5  # TUNING (not in GDD)
+## Every price grows by this share for each stage after the first (stage 3 = ×2), share.
+const FERRY_STAGE_STEP: float = 0.5  # TUNING (not in GDD)
+## Re-rolls allowed per offer to find a relic not already on it (deterministic: the sim's RNG), count.
+const FERRY_DISTINCT_TRIES: int = 6  # TUNING (not in GDD)
+## Radius of the violet pulse when he leaves, m (view only, FxEvents BLAST).
+const FERRY_PULSE_RADIUS: float = 5.0  # TUNING (not in GDD)
+

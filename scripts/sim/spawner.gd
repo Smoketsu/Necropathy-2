@@ -89,19 +89,41 @@ func step(sim: Sim, dt: float) -> void:
 		if t < from or t >= to:
 			continue
 		var rate: Vector2 = row["rate"]
-		acc[r] += lerpf(rate.x, rate.y, (t - from) / (to - from)) * rate_mult * dt
+		var stage_k: float = float(row["stage_mult"][sim.depth - 1]) if row.has("stage_mult") else 1.0  # later stages lean on it more
+		acc[r] += lerpf(rate.x, rate.y, (t - from) / (to - from)) * rate_mult * stage_k * dt
 		var k: int = kind_index(row["kind"])
-		while acc[r] >= 1.0:
-			acc[r] -= 1.0
-			if spawn_ring(sim, k) < 0:
+		var pack: int = int(row.get("pack", 1))  # a packed stream owes whole packs
+		while acc[r] >= float(pack):
+			acc[r] -= float(pack)
+			if spawn_pack(sim, k, pack) < pack:
 				acc[r] = 0.0  # the pool is full
 				break
 	for w in SD.WAVES.size():
 		if waves_done[w] == 0 and t >= float(SD.WAVES[w]["at"]):
 			waves_done[w] = 1
 			var k2: int = kind_index(SD.WAVES[w]["kind"])
-			for n in int(SD.WAVES[w]["count"]):
-				spawn_ring(sim, k2)
+			var left: int = int(SD.WAVES[w]["count"])
+			var pk: int = int(SD.WAVES[w].get("pack", 1))
+			while left > 0:
+				spawn_pack(sim, k2, mini(pk, left))
+				left -= pk
+
+
+## Spawns `n` enemies of kind k in one tight pack around a random point of the spawn ring (a golden-angle spiral
+## SpawnData.PACK_SPACING apart, no further RNG; n = 1 is spawn_ring()); returns how many were placed.
+func spawn_pack(sim: Sim, k: int, n: int) -> int:
+	if n <= 1:
+		return 1 if spawn_ring(sim, k) >= 0 else 0
+	var c: Vector2 = EnemySwarm.ring_point(sim.motor.pos.x, sim.motor.pos.z, sim.rng, sim.ground)
+	var placed: int = 0
+	for j in n:
+		var a: float = float(j) * SD.PACK_ANGLE_STEP
+		var r: float = SD.PACK_SPACING * sqrt(float(j))
+		var q: Vector2 = sim.ground.clamp_floor(c + Vector2(cos(a), sin(a)) * r, WorldData.SPAWN_FLOOR_MARGIN)
+		if spawn_at(sim, k, q) < 0:
+			break
+		placed += 1
+	return placed
 
 
 ## Spawns one enemy of kind k at a random point of the spawn ring around the necromancer; returns its slot or -1.

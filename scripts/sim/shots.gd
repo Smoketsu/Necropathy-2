@@ -122,7 +122,7 @@ func step(sim: Sim, dt: float) -> void:
 		if blast[b] > 0.0:
 			sim.damage_area(swarm.centre(hit), blast[b], damage[b], src[b])
 		else:
-			sim.damage_enemy(hit, damage[b], src[b])
+			sim.damage_enemy(hit, damage[b], src[b], pos[b] - dir[b] * 2.0)  # origin: back along its flight (a shield's front blocks it)
 		last_hit[b] = hit
 		if pierce[b] > 0:
 			pierce[b] -= 1

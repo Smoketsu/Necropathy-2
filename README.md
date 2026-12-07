@@ -8,8 +8,10 @@ weapons (Shadow Bolt, Bone Spear, Shadow Blast, Orb Shield, Soul Chains and the 
 and Bone Hounds) with their evolutions, five more summon classes (Skeleton Mage, Corpse Abomination, Grave Rogue,
 Crypt Gargoyle, Frost Wraith; unlockable) with their evolutions, three army synergies, twelve tomes through one run-stat path, a seeded Graveyard layout
 on a ~500 m disc with a bowl rim (half-pipes, quarter-pipes, bowls, rollers, gaps, ramps, slide lines and a
-landmark hill; walls are not ground), Soul Fonts, coffins, grave mounds, Curse Skulls, Coin Jars, the Boss Gate and 19 relics,
-the Covenant's enemy kinds on a spawn timeline (ranged, heavy, the Radiant Inquisitor's holy ground, the
+landmark hill; walls are not ground), Soul Fonts, coffins, grave mounds, Curse Skulls, Coin Jars, Challenge Cairns, Soul
+Bells, the Ferryman, the Boss Gate and 40 relics, a compass strip and a full map on Tab,
+the Covenant's enemy kinds on a spawn timeline (fodder in dense Zealot packs, ranged with the Acolyte's bursts, the
+flying Censer Angel, the Shieldbearer's front, heavy, the Radiant Inquisitor's holy ground, the
 Banner Bearer's aura, elites, the Cathedral Guardian miniboss),
 Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as described in
 [`docs/m1/EXTENDING.md`](docs/m1/EXTENDING.md).
@@ -223,8 +225,9 @@ Character portraits copied unchanged from the first game (`Vampire-Survivors-Clo
 | Slide (gains speed downhill) | Ctrl or C | B |
 | Grave Step (dash, i-frames) | Shift | RB |
 | Dash-slide: keep Grave Step's speed | Hold slide as the dash ends (or press it within 0.1 s) | Hold B |
-| Interact (wake a Soul Font, open a coffin or the Boss Gate) | E | X |
-| Pick a level-up card | Click it, or 1 / 2 / 3 (the mouse is freed while the cards show) | |
+| Interact (wake a Soul Font, open a coffin or the Boss Gate, wake a Challenge Cairn, ring a Soul Bell, visit the Ferryman) | E | X |
+| Full map (held) | Tab | |
+| Pick a level-up card (or a Ferryman item) | Click it, or its number key (the mouse is freed while the cards show) | |
 | Menus (title, Arsenal, Settings, results) | Mouse, or Tab / arrows and Enter (left / right moves a slider); Esc leaves the Arsenal and Settings | D-pad and A; B leaves the Arsenal and Settings |
 | Debug menu (testing; pauses the run, frees the mouse) | F1 or ` (backquote; F1 may open the browser's help on the Web) | |
 
@@ -291,7 +294,7 @@ scripts/data/                       every tunable number, no logic
   stage_data.gd                     one row per stage: the disc and rim, feature counts, ground colours
   atmosphere_data.gd                one row per stage id: fog, sky, light, ground tones, hollow mist, motes (view only)
   map_data.gd                       map generation (feature shapes, flow chains, placement) and the points of interest's numbers
-  relic_data.gd                     the 19 relics: one row each, rarity odds, triggered-relic numbers
+  relic_data.gd                     the 40 relics: one row each, rarity odds, triggered-relic numbers
   view_data.gd, ui_data.gd          camera, sprite scale, colours; HUD fonts, sizes, colours
   model_data.gd                     which figures are 3D models, bake frames, walk rate, turn rate, ghost look
   debug_data.gd                     the debug menu's keys, spawn counts, cheat amounts, panel size
@@ -340,6 +343,11 @@ scripts/sim/                        the simulation (headless)
   poi_gen.gd                        places the later points of interest from its own seeded stream (MapGen's _spot() rules)
   evo_altar.gd                      Evolution Altar: E with a Ready weapon starts the challenge; a win evolves one
   curse_skull.gd                    Curse Skull: E adds a curse stack (Sim.curses); the curse's factors
+  challenge_cairn.gd                Challenge Cairn: E wakes an elite pack; killing all of it gives a relic
+  soul_bell.gd                      Soul Bell: E sets every lying crystal flying home (the magnet path)
+  ferryman.gd                       the Ferryman: a shop of 3 relics, a heal and Leave as a card offer, once a stage
+  enemies/flier_kit.gd              the Censer Angel: hovers (EnemySwarm.lift), swoops down its lane, climbs; a ground shadow
+  enemies/shield_kit.gd             the Shieldbearer: a turning shield; hits from its front (by origin) take `block`
   coin_jars.gd                      Coin Jars as plain arrays: broken by passing through, spill gold pickups
   relics.gd                         relics held: grant / roll, triggered effects
   ground.gd                         height(x, z) / normal(x, z): the world as a pure function (disc, rim, hills, indexed features)
@@ -407,7 +415,7 @@ shaders/                            upright billboard, additive soul-teal ghost,
                                     hollow mist), sky, motes and mist shaders; none reads the screen or the depth buffer
 assets/models/                      the rigged models (`*_rigged.glb`: `walk`, `idle`, `attack` each) and the earlier model tests
 assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Covenant kinds, Sir Alaric, bolts, crystal; objects/:
-                                    font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the 19 relics); the Dec 3
+                                    font, coffin, grave mound, crypt door as the gate) and icons (relic_*: the first 19 relics); the Dec 3
                                     content batch copied from N1 (`Vampire-Survivors-Clone-Lol/assets/sprites/`), unchanged:
                                     orb.png, eclipse_orb.png (projectiles/), radiant_inquisitor.png, banner_bearer.png (enemies/),
                                     icons orb_shield, eclipse_ward, soul_chains, chains_of_the_damned (icons/, same names) and the
@@ -421,7 +429,21 @@ assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Co
                                     `assets/sprites/bosses/`: vael.png (120 px, 4.3 m) and seraphine.png (130 px, 4.7 m); the Dec 5
                                     summon classes, unchanged from N1's `assets/sprites/summons/` (ghost billboards) and
                                     `assets/sprites/icons/` (same names): mage, lich, abomination, bone_colossus, rogue,
-                                    shadow_reaper, gargoyle, cathedral_horror, frost_wraith, winter_revenant
+                                    shadow_reaper, gargoyle, cathedral_horror, frost_wraith, winter_revenant; the Dec 7 world
+                                    content, unchanged from N1 (`Vampire-Survivors-Clone-Lol/assets/sprites/`): zealot.png
+                                    (enemies/battle_sister), acolyte.png (enemies/chaplain), censer_angel.png (host/choir_angel),
+                                    shieldbearer.png (enemies/shieldbearer); objects/challenge_cairn.png (structures/hex_stone),
+                                    challenge_cairn_spent.png (structures/hex_stone_broken), soul_bell.png (structures/bell_buoy),
+                                    ferryman.png (player/ferrywoman); icons/heal.png (icons/heal) and the 21 relic icons
+                                    relic_gravel_heel (grounded_bones), relic_potters_glove (ach_no_jars_left), relic_cursed_tooth
+                                    (dark_tithe), relic_coffin_nail (ach_coffin_nails), relic_drummers_femur (offering_war_horn),
+                                    relic_portal_shard (seventh_seal), relic_bloodied_spur (shade_stride), relic_slide_salve
+                                    (necrotic_vigor), relic_reapers_tally (grim_ledger), relic_font_water (soul_conduit),
+                                    relic_barrow_dirt (barrow_grasp), relic_last_rites (last_rites), relic_racing_heart
+                                    (blood_scent), relic_alchemists_dregs (echo_weaving), relic_twin_bones (syn_unholy_host),
+                                    relic_altar_ember (furnace_heart), relic_martyrs_ember (undying_will), relic_trophy_hook
+                                    (trophy_rack), relic_featherbone (fallen_grace), relic_miser_skull (hoarders_bones),
+                                    relic_ouroboros (turning_bones)
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
 assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and three of its songs (see Sound)
 ```
@@ -519,6 +541,21 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   15 **grave mounds** (run over one: +1 ghost per summon class for 45 s), 15 **Curse Skulls** (E curses the
   run for good: each stack gives enemies spawned after it +12% HP and +8% contact damage, the spawn timeline
   +10%, and XP and gold collected +15%; stacks add; the HUD shows a lit skull ×N under the gold); the **portal** once the boss is dead.
+  Since Dec 7: 3 **Challenge Cairns** (E wakes a pack of 6 elites and heavies, +2 per later stage, ×1.3 HP and damage;
+  killing all of it gives a relic), 2 **Soul Bells** (E: every crystal lying on the map flies to you) and the
+  **Ferryman** (E: 3 relics at 40 / 70 / 120 / 220 gold by rarity and a heal of half your HP at 25 gold, ×1.5 on stage 2
+  and ×2 on stage 3, as cards with a Leave card; buy as many as you can pay for, then he leaves the stage).
+- **Compass and map** (GDD §10): a strip under the clock shows the nearest point of interest of each kind still to
+  visit (its own sprite by bearing, its distance under it; gold = an affordable coffin or a usable altar, crimson = the
+  Boss Gate or a woken cairn's pack count, soul-teal = the portal); holding **Tab** shows the whole disc, its terrain
+  shaded from the heightfield (rendered once per stage), every point of interest (dim once used), a running altar's
+  ring, the boss and you as an arrow.
+- **Enemy kinds added Dec 7** (GDD §7): the **Zealot** (12 HP, 5.6 m/s, in packs of 8-15), the **Acolyte** (bursts of
+  three slow 9 m/s bolts at chest height while it keeps walking: hop, step aside or slide under), the **Censer Angel**
+  (hovers 4.5 m up with a shadow under it, out of reach of ground strikes and contact; shows a lane and swoops down it
+  low enough to hit and be hit, then climbs; shots, beams, lightning, blasts and the Gargoyle's dive reach it in the
+  air) and the **Shieldbearer** (140 HP, 3 m/s; its shield, turning at 1.5 rad/s, lets only 20% through from its front
+  126° when the hit has a direction: flank it, hit it from behind, or use blasts and clouds).
 - **Coin Jars:** ~90 clay jars in 30 small clusters (2-4 each) per stage. Run, slide, Grave-Step or land through one and it
   breaks with a shard burst, spilling 1-3 gold (a rare rich jar: 8) as ordinary coins; a hop clean over it misses.
   Attacks do not break them.
@@ -607,7 +644,12 @@ and stage time); the `pacing:` line adds the level at each stage's end, the top 
 each weapon was Mastered. `--god`: the necromancer cannot be hurt, to
 measure a whole run's level and card pacing (`pacing:` line). Before the run the evolution check asserts
 the rule on a fresh Sim; a failure makes the exit code 1. `--curses=N`: the bot ignores Curse Skulls; this
-activates N of them (map order), the first at 60 s and then every 45 s (`curses:` line).
+activates N of them (map order), the first at 60 s and then every 45 s (`curses:` line). `--cairn-at=T`,
+`--bell-at=T`, `--ferry-at=T`: T s into each stage the nearest Challenge Cairn is woken / Soul Bell rung / Ferryman
+visited (no walk; the bot shops his offer: whatever it can afford, then Leave), the crash checks of the new points of
+interest (`world_pois:` line). The `world_kinds:` line counts the Dec 7 kinds' own moves (ground strikes that passed
+under a high Censer Angel, its swoops and their damage, the Shieldbearer's blocked and flanked hits, the Acolyte's
+bursts); `relics2:` the Dec 7 relics' effects.
 
 The bot commits to a build: it fills its weapon slots, takes only the held weapons' paired tomes
 (another tome only into a slot no paired tome will need), then levels the held weapons (the highest
@@ -681,7 +723,11 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 
 ## Known limitations (M1)
 
-- Of the GDD §8 points of interest only the Soul Font, coffin, grave mound, Curse Skull and Boss Gate exist.
+- Of the GDD §8 points of interest the Pact Altar and the Rib Vault do not exist yet (the Soul Font, coffin, grave mound,
+  Curse Skull, Coin Jar, Evolution Altar, Challenge Cairn, Soul Bell, the Ferryman and the Boss Gate do). The full map
+  opens on Tab, not rebindable yet. The bot ignores the cairns, bells and the Ferryman. Hits carry a direction (for the
+  Shieldbearer) only from the necromancer's shots, the Flaming Sword, the Death Ray and the Skeleton Warrior; every
+  other weapon's hits count as directionless (unblocked).
   Relics are granted at once (no relic pickup). Marshal Vael and Seraphine are billboards with one pose each (N1's walk,
   windup and cast poses are not used yet); their numbers are a first pass (a `--stages=3 --god` bot run on seed 1 kills
   Sir Alaric in 72 s, Vael in 80 s, Seraphine in 91 s).

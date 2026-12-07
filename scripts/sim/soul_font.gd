@@ -27,7 +27,7 @@ func _init(at: Vector3) -> void:
 func step(sim: Sim, dt: float) -> void:
 	if not woken or distance_to_player(sim) > radius:
 		return
-	charge += dt
+	charge += dt * sim.relics.font_rate()  # Font Water fills it faster
 	if charge < MD.FONT_CHARGE_TIME:
 		return
 	claimed = true

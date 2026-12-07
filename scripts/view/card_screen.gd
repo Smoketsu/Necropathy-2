@@ -1,6 +1,6 @@
 ## CardScreen: the level-up card screen (GDD §5). While the Sim shows an offer it
 ## dims the view and shows the cards (icon, name, "New" or the next level, rarity in
-## its colour, the gain (an Evolve card in gold), and a small gold line with the evolution progress when the card has one); the player picks with the mouse or keys 1-3 and the
+## its colour, the gain (an Evolve card in gold; the Ferryman's shop: its title, prices as tags, narrower cards so five fit), and a small gold line with the evolution progress when the card has one); the player picks with the mouse or keys 1-3 and the
 ## screen emits `picked`. Main hands the pick to Sim.pick(). On a level-up offer with Ossuary charges
 ## (GDD §5, §15.0 "Meta: Soul Ash, quests, the Ossuary, characters, the Codex") a row of Reroll /
 ## Banish / Skip buttons with the charges left shows under the cards (keys R, B, S); Banish arms a
@@ -58,7 +58,7 @@ func _ready() -> void:
 	charge_row.add_theme_constant_override("separation", 16)
 	box.add_child(charge_row)
 	var hint := Label.new()
-	hint.text = "Click a card or press 1-3"
+	hint.text = "Click a card or press its number"
 	hint.add_theme_font_size_override("font_size", U.SIZE_SMALL)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
@@ -75,12 +75,17 @@ func update(sim: Sim) -> void:
 	banishing = false
 	shown_cards = sim.level_ups.cards.duplicate()
 	_charges(sim.level_ups)
-	title.text = "Level %d" % sim.level
+	var shop: bool = sim.level_ups.cards.any(func(c: Dictionary) -> bool: return c["type"] == "leave")
+	title.text = ("The Ferryman  ·  %d gold" % sim.gold) if shop else "Level %d" % sim.level
 	for c in row.get_children():
 		row.remove_child(c)
 		c.queue_free()
-	for i in sim.level_ups.cards.size():
-		row.add_child(_card(sim.level_ups.cards[i], i))
+	var n: int = sim.level_ups.cards.size()
+	var w: float = minf(U.CARD_SIZE.x, (get_viewport_rect().size.x - U.CARD_ROW_INSET - 20.0 * float(n - 1)) / float(maxi(1, n)))  # more than 3 cards (the shop): narrower, so they fit
+	for i in n:
+		var b: Button = _card(sim.level_ups.cards[i], i)
+		b.custom_minimum_size.x = w
+		row.add_child(b)
 
 
 func _input(event: InputEvent) -> void:
@@ -191,8 +196,8 @@ func _card(c: Dictionary, i: int) -> Button:
 		var syn := _text(c["synergy"], U.SIZE_SMALL, U.SOUL)
 		syn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(syn)
-	if String(c.get("hint", "")) != "":  # the evolution progress of the weapon (or of the weapon this tome evolves)
-		var hint := _text(c["hint"], U.SIZE_SMALL, U.GOLD.darkened(0.1))
+	if String(c.get("hint", "")) != "":  # the evolution progress of the weapon (or of the weapon this tome evolves); a shop's "not enough gold"
+		var hint := _text(c["hint"], U.SIZE_SMALL, U.CRIMSON if c["type"] == "buy" else U.GOLD.darkened(0.1))
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(hint)
 	return b

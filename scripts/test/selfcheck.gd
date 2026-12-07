@@ -97,6 +97,13 @@
 ##  29. Characters: the Gravecaller's loadout is the baseline run; every row starts with a real weapon (a
 ##      missing one takes its fallback); the Houndmaster's extra hound; the Bone Oracle's speed damage
 ##      comes and goes through RunStats; Ossuary levels reach the loadout.
+##  31. World content (GDD §15.0 "World content"): the Censer Angel hovers out of the ground strikes' reach, swoops
+##      down its lane low enough to hit a necromancer standing in it and climbs back; a shot reaches it in the air;
+##      zealot packs come out tight; the Shieldbearer's front lets only `block` through from ahead, all from behind or
+##      with no origin, and its shield turns at its rate; a Challenge Cairn's pack is marked and its death pays one
+##      relic; a Soul Bell sets every lying crystal flying and they arrive; the Ferryman's offers are the same for the
+##      same seed, priced by rarity and stage, a buy pays and grants and reopens without it, a too-dear pick does
+##      nothing, Leave sends him away; every Dec 7 relic's hook acts with its copies (and its cap where it has one).
 ##  30. Reroll / Banish / Skip: the same seed and the same uses give the same offers, one charge each, a
 ##      banished item is never offered again, nothing happens without a charge.
 class_name SelfCheck
@@ -153,6 +160,9 @@ static func run() -> int:
 	_meta_quests()
 	_meta_characters()
 	_meta_charges()
+	_world_kinds()
+	_world_pois()
+	_world_relics()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -1595,3 +1605,279 @@ static func _meta_charges() -> void:
 	none.use_charge(2)
 	var no_charge_ok: bool = none.level_ups.cards == before and none.state == Sim.State.CARDS
 	_check(same and spent_ok and never_ok and no_charge_ok, "meta charges: same seed same rerolls / banish / skip %s, one charge each %s, banished never offered %s, nothing without a charge %s" % [same, spent_ok, never_ok, no_charge_ok])
+
+
+# --- World content (GDD §15.0 "World content", Dec 7, 2026) ------------------------------------------------------
+
+## A quiet stage-1 Sim for the world checks: no spawns, the necromancer standing at the start.
+static func _quiet_sim(seed_value: int = 5) -> Sim:
+	var sim := Sim.new(seed_value)
+	sim.spawns_off = true
+	return sim
+
+
+static func _world_kinds() -> void:
+	var E := preload("res://scripts/data/enemy_data.gd")
+	# The Censer Angel: hovering, swooping through a necromancer who stands in its lane, climbing back.
+	var sim := _quiet_sim()
+	var k: int = sim.spawner.kind_index("censer_angel")
+	var fl: Dictionary = E.KINDS[k]["fly"]
+	var p: Vector3 = sim.motor.pos
+	var i: int = sim.spawner.spawn_at(sim, k, Vector2(p.x + 12.0, p.z))
+	var kit := sim.spawner.behaviours[k] as FlierKit
+	kit.cd_charge[i] = 0.0
+	sim.swarm.hp[i] = 1e9  # the starting Shadow Bolt must not kill it before it swoops
+	var hovered: bool = is_equal_approx(sim.swarm.lift[i], float(fl["height"]))
+	var low_seen: float = INF
+	var hit_ground: bool = false
+	var inp := PlayerInput.new()
+	for t in 240:
+		sim.step(inp)
+		sim.motor.pos = p  # stands still in the lane
+		sim.motor.vel = Vector3.ZERO
+		if sim.swarm.alive[i] == 1:
+			low_seen = minf(low_seen, sim.swarm.lift[i])
+			if kit.mode[i] == CovenantKit.CHARGE_WARN and t < 60:
+				hovered = hovered and sim.swarm.lift[i] >= float(fl["height"]) - 0.01
+	var climbed: bool = sim.swarm.lift[i] > E.AIR_LOW_LIFT
+	_check(hovered and low_seen <= E.AIR_LOW_LIFT and kit.charges >= 1 and kit.dealt > 0.0 and climbed,
+			"censer angel: hovers %s, swoops low (%.2f m) %s, hits the necromancer in its lane %s, climbs back %s" % [hovered, low_seen, kit.charges >= 1, kit.dealt > 0.0, climbed])
+	_check(is_equal_approx(FlierKit.swoop_lift(4.0, 0.3, 10.0, 0.5), 0.3) and is_equal_approx(FlierKit.hover_lift(1.0, 4.5, 2.0, 0.5), 2.0),
+			"censer angel: the dive stops at its low point and the climb rises at its rate")
+	# High in the air: a ground strike passes under it, a shot reaches it.
+	var sim2 := _quiet_sim()
+	var j: int = sim2.spawner.spawn_at(sim2, k, Vector2(sim2.motor.pos.x + 8.0, sim2.motor.pos.z))
+	var hp0: float = sim2.swarm.hp[j]
+	sim2.damage_enemy(j, 5.0, "skeleton_warrior")
+	var missed: bool = sim2.swarm.hp[j] == hp0 and sim2.air_misses == 1
+	sim2.damage_enemy(j, 5.0, "shadow_bolt")
+	var shot: bool = is_equal_approx(sim2.swarm.hp[j], hp0 - 5.0)
+	sim2.swarm.lift[j] = 0.3
+	sim2.damage_enemy(j, 5.0, "skeleton_warrior")
+	var low_hit: bool = is_equal_approx(sim2.swarm.hp[j], hp0 - 10.0)
+	_check(missed and shot and low_hit, "censer angel: a ground strike misses it high %s, a shot reaches it %s, a ground strike hits it low %s" % [missed, shot, low_hit])
+	# A zealot pack comes out tight.
+	var sim3 := _quiet_sim()
+	var zk: int = sim3.spawner.kind_index("zealot")
+	var placed: int = sim3.spawner.spawn_pack(sim3, zk, 8)
+	var xs := PackedFloat32Array()
+	var zs := PackedFloat32Array()
+	for n in sim3.swarm.alive.size():
+		if sim3.swarm.alive[n] == 1 and sim3.swarm.kind[n] == zk:
+			xs.append(sim3.swarm.xs[n])
+			zs.append(sim3.swarm.zs[n])
+	var span: float = 0.0
+	for a in xs.size():
+		for b in xs.size():
+			span = maxf(span, Vector2(xs[a] - xs[b], zs[a] - zs[b]).length())
+	_check(placed == 8 and xs.size() == 8 and span < 6.0, "zealots: a pack of 8 comes out together (%d placed, %.1f m across)" % [placed, span])
+	# The Shieldbearer's front.
+	var arc: float = float(E.KINDS[sim.spawner.kind_index("shieldbearer")]["shield"]["arc"])
+	var f := Vector2(1.0, 0.0)
+	_check(ShieldKit.in_front(Vector2.ZERO, f, arc, Vector2(5.0, 1.0), 0.6) and not ShieldKit.in_front(Vector2.ZERO, f, arc, Vector2(-5.0, 0.5), 0.6)
+			and not ShieldKit.in_front(Vector2.ZERO, f, arc, Vector2(0.5, 4.0), 0.6) and not ShieldKit.in_front(Vector2.ZERO, f, arc, Vector2(0.3, 0.0), 0.6),
+			"shieldbearer: its front blocks from ahead, not from behind, the side or inside its body")
+	var sim4 := _quiet_sim()
+	var sk: int = sim4.spawner.kind_index("shieldbearer")
+	var block: float = float(E.KINDS[sk]["shield"]["block"])
+	var q: Vector3 = sim4.motor.pos + Vector3(10.0, 0.0, 0.0)
+	var s: int = sim4.spawner.spawn_at(sim4, sk, Vector2(q.x, q.z))  # faces the necromancer: -x
+	var shp: float = sim4.swarm.hp[s]
+	sim4.damage_enemy(s, 10.0, "shadow_bolt", q + Vector3(-3.0, 1.0, 0.0))
+	var front: bool = is_equal_approx(shp - sim4.swarm.hp[s], 10.0 * block)
+	shp = sim4.swarm.hp[s]
+	sim4.damage_enemy(s, 10.0, "shadow_bolt", q + Vector3(3.0, 1.0, 0.0))
+	var back: bool = is_equal_approx(shp - sim4.swarm.hp[s], 10.0)
+	shp = sim4.swarm.hp[s]
+	sim4.damage_enemy(s, 10.0, "shadow_blast")
+	var none: bool = is_equal_approx(shp - sim4.swarm.hp[s], 10.0)
+	var turned: Vector2 = ShieldKit.turn_toward(Vector2(1.0, 0.0), Vector2(0.0, 1.0), 0.1)
+	_check(front and back and none and is_equal_approx(turned.angle(), 0.1), "shieldbearer: ×%.1f from its front %s, full from behind %s, full with no origin %s, turns at its rate %s" % [block, front, back, none, is_equal_approx(turned.angle(), 0.1)])
+
+
+static func _world_pois() -> void:
+	var PD := preload("res://scripts/data/poi_data.gd")
+	var RD := preload("res://scripts/data/relic_data.gd")
+	# Challenge Cairn: the pack, then the relic.
+	var sim := _quiet_sim()
+	var cairn: ChallengeCairn = null
+	var bell: SoulBell = null
+	var ferry: Ferryman = null
+	var n_c: int = 0
+	var n_b: int = 0
+	var n_f: int = 0
+	for o: MapObject in sim.objects:
+		if o is ChallengeCairn:
+			n_c += 1
+			cairn = o if cairn == null else cairn
+		elif o is SoulBell:
+			n_b += 1
+			bell = o if bell == null else bell
+		elif o is Ferryman:
+			n_f += 1
+			ferry = o
+	_check(n_c == PD.CAIRNS_PER_DEPTH and n_b == PD.BELLS_PER_DEPTH and n_f == PD.FERRY_PER_DEPTH, "world: %d cairns, %d bells, %d Ferryman placed" % [n_c, n_b, n_f])
+	if cairn == null or bell == null or ferry == null:
+		return
+	cairn.interact(sim)
+	var pack_ok: bool = cairn.active and cairn.marked.size() == PD.CAIRN_PACK and cairn.left == PD.CAIRN_PACK
+	var relics0: int = sim.relics.total
+	for n in cairn.marked.size() - 1:
+		sim.damage_enemy(cairn.marked[n], 1e9, "debug")
+	cairn.step(sim, M.TICK)
+	var not_yet: bool = cairn.active and cairn.left == 1 and sim.relics.total == relics0
+	sim.damage_enemy(cairn.marked[-1], 1e9, "debug")
+	cairn.step(sim, M.TICK)
+	cairn.interact(sim)
+	_check(pack_ok and not_yet and cairn.won and not cairn.active and sim.relics.total == relics0 + 1 and cairn.marked.size() == PD.CAIRN_PACK,
+			"challenge cairn: a pack of %d %s, no relic while one lives %s, one relic when the last dies, once" % [PD.CAIRN_PACK, pack_ok, not_yet])
+	# Soul Bell: every lying crystal flies home and arrives.
+	var crystals0: int = sim.crystals
+	for n in 20:
+		sim.pickups.drop(Pickups.CRYSTAL, sim.motor.pos + Vector3(60.0 + float(n) * 5.0, 0.0, 30.0), 1.0)
+	sim.pickups.drop(Pickups.GOLD, sim.motor.pos + Vector3(80.0, 0.0, -40.0), 1.0)
+	bell.interact(sim)
+	var flying: bool = bell.rung and bell.pulled >= 20
+	for t in 600:
+		sim.pickups.step(sim, M.TICK)
+	var lying_crystals: int = 0
+	var lying_gold: int = 0
+	for n in sim.pickups.alive.size():
+		if sim.pickups.alive[n] == 1:
+			lying_crystals += 1 if sim.pickups.kind[n] == Pickups.CRYSTAL else 0
+			lying_gold += 1 if sim.pickups.kind[n] == Pickups.GOLD else 0
+	_check(flying and sim.crystals - crystals0 >= 20 and lying_crystals == 0 and lying_gold >= 1, "soul bell: every crystal flies home %s and arrives (%d), gold stays" % [flying, sim.crystals - crystals0])
+	# The Ferryman: same offers for the same seed, prices, buy, too dear, leave.
+	var offers: Array = []
+	for n in 2:
+		var s := _quiet_sim(9)
+		for o: MapObject in s.objects:
+			if o is Ferryman:
+				o.interact(s)
+				offers.append(Array((o as Ferryman).offer))
+	var same: bool = offers.size() == 2 and offers[0] == offers[1] and (offers[0] as Array).size() == PD.FERRY_RELICS
+	sim.gold = 0
+	ferry.interact(sim)
+	sim.step(PlayerInput.new())
+	var shop: Array[Dictionary] = sim.level_ups.cards
+	var priced: bool = shop.size() == PD.FERRY_RELICS + 2 and shop[-1]["type"] == "leave"
+	for n in PD.FERRY_RELICS:
+		priced = priced and int(shop[n]["price"]) == int(round(float(PD.FERRY_RELIC_PRICE[int(RD.ROWS[ferry.offer[n]]["rarity"])])))
+	priced = priced and int(shop[PD.FERRY_RELICS]["price"]) == PD.FERRY_HEAL_PRICE
+	sim.pick(0)  # no gold: nothing happens, the shop reopens
+	var dear: bool = sim.state == Sim.State.CARDS and ferry.bought == 0 and sim.level_ups.cards.size() == PD.FERRY_RELICS + 2
+	sim.gold = 500
+	var r0: int = sim.relics.total
+	var price: int = int(sim.level_ups.cards[0]["price"])
+	sim.pick(0)
+	var bought: bool = ferry.bought == 1 and sim.gold == 500 - price and sim.relics.total == r0 + 1 and sim.state == Sim.State.CARDS \
+			and sim.level_ups.cards.size() == PD.FERRY_RELICS + 1
+	sim.pick(sim.level_ups.cards.size() - 1)
+	var left_ok: bool = not ferry.alive and not sim.level_ups.cards.any(func(c: Dictionary) -> bool: return c["type"] == "leave")
+	_check(same and priced and dear and bought and left_ok and Ferryman.relic_price(ferry.offer[0], 3) == int(round(float(PD.FERRY_RELIC_PRICE[int(RD.ROWS[ferry.offer[0]]["rarity"])]) * 2.0)),
+			"ferryman: same offers for the same seed %s, priced by rarity %s, too dear does nothing %s, a buy pays and grants %s, Leave sends him away %s" % [same, priced, dear, bought, left_ok])
+
+
+static func _world_relics() -> void:
+	var RD := preload("res://scripts/data/relic_data.gd")
+	var PD := preload("res://scripts/data/poi_data.gd")
+	var S := preload("res://scripts/data/stat_data.gd")
+	var sim := _quiet_sim()
+	var r: Relics = sim.relics
+	var give := func(id: String, n: int) -> void:
+		for c in n:
+			r.grant(sim, Relics.index_of(id))
+	_check(RD.ROWS.size() == 40, "relics: 40 rows (%d)" % RD.ROWS.size())
+	var ids: Dictionary = {}
+	for row: Dictionary in RD.ROWS:
+		ids[row["id"]] = true
+		if not ResourceLoader.exists(row["icon"]):
+			_check(false, "relics: icon of %s exists" % row["id"])
+	_check(ids.size() == 40, "relics: ids are unique")
+	give.call("potters_glove", 2)
+	give.call("font_water", 2)
+	give.call("barrow_dirt", 1)
+	give.call("portal_shard", 2)
+	_check(r.jar_extra() == 2 and is_equal_approx(r.font_rate(), 1.5) and is_equal_approx(r.mound_mult(), 1.5) and is_equal_approx(r.portal_heal_add(), 0.3),
+			"relics: Potter's Glove, Font Water, Barrow Dirt and Portal Shard scale with copies")
+	give.call("altar_ember", 1)
+	var one: float = r.altar_time(PD.ALTAR_CHALLENGE_TIME)
+	give.call("altar_ember", 9)
+	_check(is_equal_approx(one, PD.ALTAR_CHALLENGE_TIME - RD.EMBER_CUT) and is_equal_approx(r.altar_time(PD.ALTAR_CHALLENGE_TIME), RD.EMBER_MIN_TIME), "relics: Altar Ember shortens a challenge, never under its floor")
+	sim.hp = 50.0
+	give.call("coffin_nail", 2)
+	r.on_coffin(sim)
+	_check(is_equal_approx(sim.hp, 50.0 + 2.0 * RD.NAIL_HEAL), "relics: Coffin Nail heals per copy on a coffin")
+	# Damage share: Cursed Tooth with curses, Miser's Skull capped, Martyr's Ember below its HP share.
+	give.call("cursed_tooth", 2)
+	sim.curses = 3
+	var d1: float = r.damage_share(sim)
+	give.call("miser_skull", 1)
+	sim.gold = 100000
+	var d2: float = r.damage_share(sim) - d1
+	sim.gold = 0
+	sim.hp = sim.max_hp * 0.2
+	give.call("martyrs_ember", 1)
+	var d3: float = r.damage_share(sim) - d1
+	sim.hp = sim.max_hp
+	_check(is_equal_approx(d1, 2.0 * 3.0 * RD.TOOTH_DAMAGE) and is_equal_approx(d2, RD.MISER_CAP) and is_equal_approx(d3, RD.MARTYR_DAMAGE),
+			"relics: Cursed Tooth per curse per copy, Miser's Skull capped, Martyr's Ember while low")
+	var dmg0: float = sim.stats.value(S.Stat.DAMAGE)
+	sim.curses = 3
+	r.step(sim, M.TICK)
+	var on: bool = is_equal_approx(float(r.held["damage"]), d1) and sim.stats.value(S.Stat.DAMAGE) > dmg0
+	sim.curses = 0
+	r.step(sim, M.TICK)
+	var off: bool = is_equal_approx(float(r.held["damage"]), 0.0) and is_equal_approx(sim.stats.value(S.Stat.DAMAGE), dmg0)
+	_check(on and off, "relics: the dynamic Damage share goes on %s and comes off %s through RunStats" % [on, off])
+	# Trophy Hook on an elite only; Featherbone only airborne, soft-capped; the Ouroboros chain.
+	give.call("trophy_hook", 2)
+	var ek: int = sim.spawner.kind_index("elite_footman")
+	var pk: int = sim.spawner.kind_index("recruit")
+	var p: Vector3 = sim.motor.pos
+	var e: int = sim.spawner.spawn_at(sim, ek, Vector2(p.x + 20.0, p.z))
+	var f: int = sim.spawner.spawn_at(sim, pk, Vector2(p.x - 20.0, p.z))
+	_check(is_equal_approx(r.hit_mult(sim, e), 1.0 + 2.0 * RD.HOOK_DAMAGE) and is_equal_approx(r.hit_mult(sim, f), 1.0), "relics: Trophy Hook raises hits on elites only")
+	give.call("featherbone", 1)
+	var ground_m: float = r.taken_mult(sim)
+	sim.motor.pos.y += 2.0
+	var air_m: float = r.taken_mult(sim)
+	give.call("featherbone", 20)
+	var floor_m: float = r.taken_mult(sim)
+	sim.motor.pos.y -= 2.0
+	_check(is_equal_approx(ground_m, 1.0) and is_equal_approx(air_m, RD.FEATHER_MULT) and is_equal_approx(floor_m, RD.FEATHER_FLOOR), "relics: Featherbone only in the air, soft-capped")
+	var sim2 := _quiet_sim()
+	sim2.relics.grant(sim2, Relics.index_of("ouroboros"))
+	var a: int = sim2.spawner.spawn_at(sim2, pk, Vector2(p.x + 20.0, p.z))
+	var b: int = sim2.spawner.spawn_at(sim2, pk, Vector2(p.x + 22.0, p.z))
+	var far: int = sim2.spawner.spawn_at(sim2, pk, Vector2(p.x + 40.0, p.z))
+	sim2.swarm.grid.build(sim2.swarm.xs, sim2.swarm.zs, sim2.swarm.alive)  # the swarm's grid, as after its step
+	var hb: float = sim2.swarm.hp[b]
+	var hf: float = sim2.swarm.hp[far]
+	sim2.damage_enemy(a, 10.0, "shadow_bolt")
+	_check(is_equal_approx(hb - sim2.swarm.hp[b], 10.0 * RD.CHAIN_SHARE) and sim2.swarm.hp[far] == hf and sim2.relics.chains == 1,
+			"relics: the Ouroboros chains once to the nearest enemy for its share, not farther, not again")
+	# Movement and count relics in a stepped Sim: Gravel Heel on a hop, Drummer's Femur on ghost attacks, the Tally,
+	# Bloodied Spur after a step, Slide Salve while sliding, Racing Heart at speed, Last Rites in the Reckoning.
+	var sim3 := _quiet_sim()
+	var r3: Relics = sim3.relics
+	for id: String in ["gravel_heel", "drummers_femur", "reapers_tally", "bloodied_spur", "slide_salve", "racing_heart", "last_rites", "alchemists_dregs", "twin_bones"]:
+		r3.grant(sim3, Relics.index_of(id))
+	sim3.motor.hops_total += 1
+	sim3.host.attacks += RD.FEMUR_EVERY
+	sim3.kills = RD.TALLY_EVERY * 3
+	sim3.motor.steps_used += 1
+	sim3.motor.sliding = true
+	sim3.hp = 10.0
+	r3.step(sim3, M.TICK)
+	var spur: bool = sim3.t < r3.spur_until
+	var tally: float = r3.damage_share(sim3)
+	_check(r3.quakes == 1 and r3.femur_novas == 1 and spur and is_equal_approx(tally, 3.0 * RD.TALLY_DAMAGE + RD.SPUR_DAMAGE) and r3.salve_healed > 0.0,
+			"relics: Gravel Heel cracks on a hop, Drummer's Femur on its 15th ghost attack, the Tally per %d kills, the Spur after a step, the Salve while sliding" % RD.TALLY_EVERY)
+	sim3.motor.vel = Vector3(RD.HEART_MIN_SPEED + 1.0, 0.0, 0.0)
+	r3.step(sim3, M.TICK)
+	var heart: bool = is_equal_approx(float(r3.held["haste"]), RD.HEART_HASTE)
+	sim3.motor.vel = Vector3.ZERO
+	sim3.reckoning.active = true
+	var rites: float = r3.damage_share(sim3) - tally
+	_check(heart and is_equal_approx(rites, RD.RITES_DAMAGE), "relics: Racing Heart's haste above its speed, Last Rites in the Reckoning")

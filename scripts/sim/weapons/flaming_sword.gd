@@ -82,7 +82,7 @@ func _cut(sim: Sim, c: Vector3, f: Vector2, reach: float, half: float, back: boo
 			continue
 		var p: Vector3 = sw.centre(i)
 		if in_arc(c, f, reach, half, p) or (back and in_arc(c, -f, reach, half, p)):
-			sim.damage_enemy(i, dmg, id)
+			sim.damage_enemy(i, dmg, id, c)  # origin: the swing's centre (a shield's front blocks it)
 			n += 1
 	if n > 0 and burning:
 		burns += 1

@@ -15,7 +15,7 @@
 ## a card of type "stat" adds its stat gain through RunStats.
 ##
 ## A card is a Dictionary: type ("weapon_new", "weapon_up", "tome_new", "tome_up", "evolve",
-## "gold", "heal", "stat"), id, rarity (0..3), mult (× gain), and for the view
+## "gold", "heal", "stat", and the Ferryman's "buy" / "leave", handed to Ferryman.pick()), id, rarity (0..3), mult (× gain), and for the view
 ## name, tag (a short line such as "New" or "Lv 3"), desc, icon, synergy (a weapon's army synergy line, "" = none) and hint (a small line: the
 ## evolution progress of a weapon or its paired tome; "" = none). A "stat" card
 ## also carries stat (StatData.Stat), flat and pct; an "evolve" card (id = the weapon) carries `by`
@@ -80,6 +80,13 @@ func next(sim: Sim) -> void:
 ## Applies card i of the offer on screen and closes it.
 func pick(sim: Sim, i: int) -> void:
 	var c: Dictionary = cards[clampi(i, 0, cards.size() - 1)]
+	if String(c["type"]) in ["buy", "leave"]:  # the Ferryman's shop: he sells, reopens or departs
+		cards.clear()
+		for o: MapObject in sim.objects:
+			if o is Ferryman and o.alive:
+				(o as Ferryman).pick(sim, c)
+				break
+		return
 	var mult: float = c["mult"]
 	match String(c["type"]):
 		"weapon_new":

@@ -15,7 +15,8 @@
 ## footmen around the necromancer (the M2 spell shots).
 ## `--shot-class=a,b` stages summon classes a, b at Lv 8 (`--shot-class-evo` evolves them), turns the spawn
 ## timeline off and XP off, keeps the necromancer alive and puts a ring of Crimson Footmen around him every
-## CLASS_WAVE_EVERY s (documentation shots of the later classes and their synergies). View only otherwise: the sim is
+## CLASS_WAVE_EVERY s (documentation shots of the later classes and their synergies). `--shot-world=` stages the
+## world content of Dec 7, 2026 (see `world`). View only otherwise: the sim is
 ## stepped as in any run.
 class_name ShotTool
 extends RefCounted
@@ -62,6 +63,12 @@ var classes_evo: bool = false
 var wave_left: float = 0.0
 ## Real seconds between two staged footman rings, s (testing only).
 const CLASS_WAVE_EVERY: float = 3.0  # TUNING (not in GDD), test only
+## `--shot-world=`: the world-content scene to stage ("" = none): an enemy kind id (six of it 9 m ahead, tough and
+## slowed), "cairn" (beside a Challenge Cairn, its pack woken), "bell" (beside a Soul Bell, rung over a field of
+## crystals BELL_LEAD s before the frame), "ferryman" (his shop open), "ferry_view" / "cairn_view" (standing by him / it) or "map" (the full map held open). The necromancer cannot be hurt.
+var world: String = ""
+## `--shot-world=bell`: the bell is rung this long before the frame, so its crystals are caught in flight, s (test only).
+const BELL_LEAD: float = 0.35  # TUNING (not in GDD), test only
 ## Footmen in one staged ring, count (testing only).
 const CLASS_WAVE_SIZE: int = 14  # TUNING (not in GDD), test only
 
@@ -96,6 +103,8 @@ static func from_args(args: PackedStringArray) -> ShotTool:
 			s.evo = a.get_slice("=", 1)
 		elif a.begins_with("--shot-class="):
 			s.classes = a.get_slice("=", 1).split(",")
+		elif a.begins_with("--shot-world="):
+			s.world = a.get_slice("=", 1)
 		elif a == "--shot-class-evo":
 			s.classes_evo = true
 		elif a == "--shot-nofog":
@@ -147,11 +156,55 @@ func start(sim: Sim) -> void:
 		sim.god = true
 		DebugCheats.set_spawns_off(sim, true)
 		sim.stats.add(StatData.Stat.XP_GAIN, 0.0, -1.0)  # no XP while staged: no level-up screen covers the shot
+	if world != "":
+		_stage_world(sim)
 	if not ride:
 		return
 	var m: NecroMotor = sim.motor
 	m.pos = Vector3(ride_row[0], sim.ground.height(ride_row[0], ride_row[1]), ride_row[1])
 	m.vel = Vector3(cos(ride_row[2]), 0.0, sin(ride_row[2])) * ride_row[3]
+
+
+## Stages the --shot-world scene (testing only; through DebugCheats and the objects' own methods).
+func _stage_world(sim: Sim) -> void:
+	sim.god = true
+	DebugCheats.set_spawns_off(sim, true)
+	sim.stats.add(StatData.Stat.XP_GAIN, 0.0, -1.0)  # no level-up screen covers the shot
+	var m: NecroMotor = sim.motor
+	var f := Vector3(m.facing.x, 0.0, m.facing.y)
+	var k: int = sim.spawner.kind_index(world)
+	if k >= 0:
+		for j in 6:
+			var side := Vector3(-f.z, 0.0, f.x) * (float(j) - 2.5) * 1.8
+			var q: Vector3 = m.pos + f * 9.0 + side
+			var i: int = sim.spawner.spawn_at(sim, k, Vector2(q.x, q.z))
+			if i >= 0:
+				sim.swarm.hp[i] *= 50.0
+				sim.swarm.speed[i] *= 0.1
+				var kit := sim.spawner.behaviours[k] as CovenantKit
+				if kit != null:
+					kit.base_speed[i] *= 0.1  # its walk after an attack, slowed too
+		return
+	var want: String = {"cairn": "ChallengeCairn", "bell": "SoulBell", "ferryman": "Ferryman", "ferry_view": "Ferryman", "cairn_view": "ChallengeCairn"}.get(world, "")
+	for o: MapObject in sim.objects:
+		if o.get_script().get_global_name() != want:
+			continue
+		m.pos = o.pos - f * 6.0
+		m.pos.y = sim.ground.height(m.pos.x, m.pos.z)
+		if o is ChallengeCairn and world == "cairn":
+			(o as ChallengeCairn).start(sim)
+			for i in sim.swarm.hp.size():
+				sim.swarm.hp[i] *= 50.0
+		elif o is SoulBell:
+			for n in 200:
+				var a: float = float(n) * 2.39996
+				var r: float = 4.0 + 0.9 * sqrt(float(n)) * 3.0
+				sim.pickups.drop(Pickups.CRYSTAL, Vector3(m.pos.x + cos(a) * r, 0.0, m.pos.z + sin(a) * r), 1.0)
+			sim.gold = 0
+		elif o is Ferryman and world == "ferryman":
+			sim.gold = 160
+			o.interact(sim)
+		return
 
 
 ## The input of a ride tick: slide held, facing the velocity.
@@ -172,6 +225,14 @@ func update(main: Node3D, cam: Camera3D, delta: float) -> void:
 		cam.look_at(cam_at, Vector3.UP)
 		cam.far = 2000.0
 	age += delta
+	if world == "map":
+		main.get("hud").force_map = true
+	if world == "bell" and age > after - BELL_LEAD:
+		var sim0: Sim = main.get("sim")
+		for o: MapObject in sim0.objects:
+			if o is SoulBell and not (o as SoulBell).rung:
+				o.interact(sim0)  # rung late, so the frame catches the crystals streaming in
+				break
 	if not classes.is_empty():
 		wave_left -= delta
 		if wave_left <= 0.0:

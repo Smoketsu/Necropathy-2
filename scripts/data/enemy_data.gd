@@ -24,7 +24,9 @@
 ##                         interval (s between volleys), windup (s of aim line before the volley),
 ##                         aim_slow (share of walking speed kept while aiming, 0..1), speed (m/s),
 ##                         life (s), damage (HP per bolt), radius (bolt hit radius, m),
-##                         count (bolts per volley), spread (rad between bolts of a fan);
+##                         count (bolts per volley), spread (rad between bolts of a fan),
+##                         gap (optional: s between the bolts of a volley, fired one after another and
+##                         each aimed afresh: a burst; without it the volley is one fan);
 ##   charge    Dictionary  a telegraphed straight charge: min / max (m, distances it starts from),
 ##                         telegraph (s the lane shows first, standing still), speed (m/s),
 ##                         length (m), width (lane width, m), damage (HP, once), cooldown (s);
@@ -41,11 +43,26 @@
 ##                         jump_clear (feet this high above the ground are safe, m), cap (zones at once);
 ##   aura      Dictionary  BannerKit (the Banner Bearer): radius (m), haste (extra share of walking
 ##                         speed for every other enemy in it, 0+), pulse (s between its view rings);
+##   fly       Dictionary  FlierKit (the Censer Angel; its "charge" is the swoop): height (lift of its feet
+##                         above the ground while it hovers, m), low (lift at the bottom of a swoop, m),
+##                         dive (lift lost per s while it swoops, m/s), climb (lift regained per s after, m/s),
+##                         shadow (radius of its ground shadow, m, view);
+##   shield    Dictionary  ShieldKit (the Shieldbearer): arc (half-angle of the shield's front, rad), block
+##                         (share of a hit's damage that gets through the front, 0..1), turn (how fast the
+##                         shield turns to face the necromancer, rad/s);
 ##   elite     bool        an elite (GDD §7: a tougher variant, gold outline, always drops gold);
 ##   miniboss  bool        the depth's miniboss (the HUD shows its health bar);
 ##   boss      bool        a depth boss (spawned by the Boss Gate, never by the timeline).
 class_name EnemyData
 extends RefCounted
+
+## A flier (row "fly") whose feet are lifted more than this above the ground is out of reach of the ground
+## attacks in GROUND_ONLY_SOURCES and of contact, m (it is low, and hittable by all, only at a swoop's bottom).
+const AIR_LOW_LIFT: float = 1.2  # TUNING (not in GDD), GDD §7 "Melee strikes reach them only when they dive"
+## Damage sources (weapon and relic ids) that strike along the ground: Sim.damage_enemy() drops their hits on a
+## flier lifted above AIR_LOW_LIFT. Everything else (shots, beams, lightning, blasts, the Gargoyle's dive) reaches it.
+const GROUND_ONLY_SOURCES: Array[String] = ["skeleton_warrior", "bone_hounds", "corpse_abomination", "grave_rogue",
+		"flaming_sword", "plague_cloud", "meteor_call", "frost_wraith", "relic_sled_ribs", "relic_gravel_heel"]  # TUNING (not in GDD)
 
 ## Every enemy kind. A kind's index here is its id inside the simulation.
 const KINDS: Array[Dictionary] = [
@@ -157,5 +174,39 @@ const KINDS: Array[Dictionary] = [
 		"behaviour": "res://scripts/sim/enemies/banner_kit.gd",
 		# Every other enemy within 7 m closes 40% faster until the bearer dies: outrun the pack or cut the bearer down.
 		"aura": {"radius": 7.0, "haste": 0.4, "pulse": 2.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "zealot", "name": "Covenant Zealot",  # GDD §7 fodder: the swarm (N1's Sister of the Scourge sprite)
+		# Faster and frailer than a recruit and spawned in dense packs (SpawnData "pack"): a wall to cut through or outrun.
+		"hp": 12.0, "speed": 5.6, "contact_dps": 6.0, "xp": 0.7, "gold_chance": 0.03, "gold": 1,  # TUNING (not in GDD), dies to any one hit early
+		"radius": 0.4, "centre": 0.85, "sprite": "res://assets/sprites/zealot.png", "behaviour": "",  # TUNING (not in GDD)
+	},
+	{
+		"id": "acolyte", "name": "Covenant Acolyte",  # GDD §7 ranged (N1's Chaplain sprite)
+		"hp": 26.0, "speed": 4.2, "contact_dps": 5.0, "xp": 2.5, "gold_chance": 0.08, "gold": 1,  # TUNING (not in GDD)
+		"radius": 0.45, "centre": 0.9, "sprite": "res://assets/sprites/acolyte.png",  # TUNING (not in GDD)
+		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",
+		# A burst of three slow bolts 0.35 s apart, each aimed afresh at the body centre: chest high, so a slide passes
+		# under them, and slow (9 m/s), so a hop or a step aside clears each one. It keeps walking at 70% while it fires.
+		"shot": {"range": 22.0, "interval": 3.2, "windup": 0.6, "aim_slow": 0.7, "speed": 9.0, "life": 3.0, "damage": 4.0, "radius": 0.3, "count": 3, "spread": 0.0, "gap": 0.35},  # TUNING (not in GDD)
+	},
+	{
+		"id": "censer_angel", "name": "Censer Angel",  # GDD §7 flier (N1's Choir Angel sprite)
+		"hp": 40.0, "speed": 4.6, "contact_dps": 10.0, "xp": 4.0, "gold_chance": 0.12, "gold": 2,  # TUNING (not in GDD)
+		"radius": 0.5, "centre": 0.9, "sprite": "res://assets/sprites/censer_angel.png",  # TUNING (not in GDD)
+		"behaviour": "res://scripts/sim/enemies/flier_kit.gd",
+		# It hovers 4.5 m up (out of the ground strikes' reach), then shows a lane through the necromancer for 1.1 s and
+		# swoops down it, low enough to hit and be hit, and climbs again: step out of the lane or hop it.
+		"charge": {"min": 5.0, "max": 16.0, "telegraph": 1.1, "speed": 15.0, "length": 22.0, "width": 1.6, "damage": 10.0, "cooldown": 6.0},  # TUNING (not in GDD)
+		"fly": {"height": 4.5, "low": 0.3, "dive": 14.0, "climb": 2.5, "shadow": 0.7},  # TUNING (not in GDD)
+	},
+	{
+		"id": "shieldbearer", "name": "Shieldbearer",  # GDD §7 heavy (N1's sprite)
+		"hp": 140.0, "speed": 3.0, "contact_dps": 14.0, "xp": 6.0, "gold_chance": 0.2, "gold": 3,  # TUNING (not in GDD)
+		"radius": 0.6, "centre": 1.0, "sprite": "res://assets/sprites/shieldbearer.png",  # TUNING (not in GDD)
+		"behaviour": "res://scripts/sim/enemies/shield_kit.gd",
+		# Its shield takes 80% off hits from its front 126° (it turns at 1.5 rad/s to face the necromancer): flank it at
+		# speed, hit it from behind with ghosts, or use blasts and other hits that carry no direction.
+		"shield": {"arc": 1.1, "block": 0.2, "turn": 1.5},  # TUNING (not in GDD)
 	},
 ]

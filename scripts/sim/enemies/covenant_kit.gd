@@ -2,8 +2,9 @@
 ## (GDD §7), driven by the optional keys of its EnemyData row:
 ##   "shot"   a ranged kind (Crossbowman, the Reckoning's Inquisitors): within range it
 ##            shows an aim line for `windup` s (still advancing, slower), then fires a
-##            volley of hostile bolts at where the necromancer is now;
-##   "charge" a heavy (Templar, the miniboss, Sir Alaric): it stops, shows its lane for
+##            volley of hostile bolts at where the necromancer is now (with a "gap", a burst:
+##            the bolts one after another, each aimed afresh; the Acolyte);
+##   "charge" a heavy (Templar, the miniboss, Sir Alaric; the Censer Angel's swoop): it stops, shows its lane for
 ##            `telegraph` s, then charges straight down it, hitting the necromancer once;
 ##   "slam"   it stops and winds up, then a shockwave ring runs out along the ground,
 ##            hitting a necromancer whose feet are on the ground as it passes (jump it);
@@ -47,6 +48,8 @@ var dir_x: PackedFloat32Array = PackedFloat32Array()
 var dir_z: PackedFloat32Array = PackedFloat32Array()
 ## Charge distance still to run of each slot, m.
 var left: PackedFloat32Array = PackedFloat32Array()
+## Bolts still to fire in the current burst of each slot (a "shot" row with a "gap"), count.
+var burst_left: PackedInt32Array = PackedInt32Array()
 ## 1 once the current charge of each slot has hit the necromancer.
 var charge_hit: PackedByteArray = PackedByteArray()
 ## Walking speed of each slot outside its attacks, m/s (set_speed() changes it).
@@ -83,6 +86,7 @@ func _init() -> void:
 	dir_z.resize(C.ALIVE_CAP)
 	left.resize(C.ALIVE_CAP)
 	charge_hit.resize(C.ALIVE_CAP)
+	burst_left.resize(C.ALIVE_CAP)
 	base_speed.resize(C.ALIVE_CAP)
 
 
@@ -166,10 +170,19 @@ func _slot(sim: Sim, i: int, dt: float) -> void:
 			elif r.has("shot") and cd_shot[i] <= 0.0 and d <= float(r["shot"]["range"]):
 				mode[i] = AIM
 				timer[i] = float(r["shot"]["windup"])
+				burst_left[i] = int(r["shot"]["count"])
 				sw.speed[i] = base_speed[i] * float(r["shot"]["aim_slow"])
 		AIM:
 			timer[i] -= dt
-			if timer[i] <= 0.0:
+			if timer[i] <= 0.0 and r["shot"].has("gap"):  # a burst: one bolt, aimed afresh, then the next after `gap`
+				_bolt(sim, i, r["shot"], burst_left[i] == int(r["shot"]["count"]))
+				burst_left[i] -= 1
+				if burst_left[i] > 0:
+					timer[i] = float(r["shot"]["gap"])
+				else:
+					cd_shot[i] = float(r["shot"]["interval"]) * cd_mult
+					_walk(sim, i)
+			elif timer[i] <= 0.0:
 				_volley(sim, i, r["shot"])
 				cd_shot[i] = float(r["shot"]["interval"]) * cd_mult
 				_walk(sim, i)
@@ -186,7 +199,7 @@ func _slot(sim: Sim, i: int, dt: float) -> void:
 			var q: Vector2 = sim.ground.clamp_inside(Vector2(sw.xs[i] + dir_x[i] * s, sw.zs[i] + dir_z[i] * s), WorldData.EDGE_MARGIN)
 			sw.xs[i] = q.x
 			sw.zs[i] = q.y
-			sw.ys[i] = sim.ground.height(sw.xs[i], sw.zs[i])
+			sw.ys[i] = sim.ground.height(sw.xs[i], sw.zs[i]) + sw.lift[i]
 			sw.travel[i] += s  # the stuck check counts the dash (it moves outside EnemySwarm.step())
 			left[i] -= s
 			if charge_hit[i] == 0 and HostileShots.touches_body(sim, sw.centre(i), float(ch["width"]) * 0.5):
@@ -243,6 +256,17 @@ func _volley(sim: Sim, i: int, sh: Dictionary) -> void:
 		sim.hostile_shots.fire(from, aim.rotated(Vector3.UP, a) * float(sh["speed"]), float(sh["life"]),
 				float(sh["damage"]) * scale(sim, i), float(sh["radius"]))
 	volleys += 1
+
+
+## One bolt of a burst from slot i's body centre at the necromancer's body centre (no lead); `first` counts the volley.
+func _bolt(sim: Sim, i: int, sh: Dictionary, first: bool) -> void:
+	var from: Vector3 = sim.swarm.centre(i)
+	var aim: Vector3 = sim.motor.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0) - from
+	if aim.length_squared() < 0.0001:
+		return
+	sim.hostile_shots.fire(from, aim.normalized() * float(sh["speed"]), float(sh["life"]), float(sh["damage"]) * scale(sim, i), float(sh["radius"]))
+	if first:
+		volleys += 1
 
 
 ## Grows every shockwave ring; one passing under grounded feet hits once.

@@ -152,6 +152,8 @@ var vuln_radius: float = 0.0
 var vuln_share: float = 0.0
 ## Extra damage that field gave other weapons this run, HP, only HP actually removed (the autotest's spells line).
 var vuln_bonus: float = 0.0
+## Ground strikes that passed under a flier high in the air this run (EnemyData.GROUND_ONLY_SOURCES; the autotest).
+var air_misses: int = 0
 
 # --- Run tallies (the autotest and the results panel read these) ----------------------
 
@@ -319,9 +321,10 @@ func use_charge(kind: int, i: int = 0) -> void:
 
 
 ## Points of interest used this run, by key: "coffins" (opened, free ones too), "fonts" (claimed),
-## "mounds" (taken), "altars_won", "jars" (broken): the stages left (banked) plus this one.
+## "mounds" (taken), "altars_won", "jars" (broken), "cairns" (packs beaten), "bells" (rung), "ferry_buys" (items
+## bought from the Ferryman): the stages left (banked) plus this one.
 func used() -> Dictionary:
-	var out: Dictionary = {"coffins": 0, "fonts": 0, "mounds": 0, "altars_won": 0, "jars": jars.broken}
+	var out: Dictionary = {"coffins": 0, "fonts": 0, "mounds": 0, "altars_won": 0, "jars": jars.broken, "cairns": 0, "bells": 0, "ferry_buys": 0}
 	for o: MapObject in objects:
 		if o is Coffin and not o.alive:
 			out["coffins"] += 1
@@ -331,6 +334,12 @@ func used() -> Dictionary:
 			out["mounds"] += 1
 		elif o is EvoAltar:
 			out["altars_won"] += (o as EvoAltar).wins
+		elif o is ChallengeCairn and (o as ChallengeCairn).won:
+			out["cairns"] += 1
+		elif o is SoulBell and (o as SoulBell).rung:
+			out["bells"] += 1
+		elif o is Ferryman:
+			out["ferry_buys"] += (o as Ferryman).bought
 	for k: String in out:
 		out[k] += int(banked.get(k, 0))
 	return out
@@ -405,7 +414,7 @@ func _next_stage() -> void:
 	spawner.new_stage(self)
 	reckoning = Reckoning.new()
 	boss_requested = false
-	hp = minf(max_hp, hp + max_hp * StageData.PORTAL_HEAL)
+	hp = minf(max_hp, hp + max_hp * (StageData.PORTAL_HEAL + relics.portal_heal_add()))
 	_log_stage()
 
 
@@ -426,12 +435,25 @@ func _map_rng() -> RandomNumberGenerator:
 
 ## The one path for damage to an enemy; a kill drops its crystal (and maybe gold), the
 ## miniboss's free coffin where it fell or an elite's chance at a relic, and is tallied for `source` (the weapon id).
-func damage_enemy(i: int, amount: float, source: String) -> void:
+## `origin`: where the hit came from (optional; INF = no direction, the default): only a directional multiplier
+## reads it (the Shieldbearer's front, EnemyBehavior.hit_from_mult()). A flier high in the air takes nothing from
+## the ground strikes (EnemyData.GROUND_ONLY_SOURCES). Relics' multipliers (Trophy Hook) and the Ouroboros
+## Vertebra's chain act here too, once per hit.
+func damage_enemy(i: int, amount: float, source: String, origin: Vector3 = Vector3.INF) -> void:
 	if swarm.alive[i] == 0:
 		return
+	if swarm.lift[i] > E.AIR_LOW_LIFT and E.GROUND_ONLY_SOURCES.has(source):
+		air_misses += 1
+		return  # out of the ground strike's reach (GDD §7: melee reaches fliers only when they dive)
 	var b: EnemyBehavior = spawner.behaviours[swarm.kind[i]]
 	if b != null:
 		amount *= b.damage_taken_mult(self, i)  # a boss's punish window (1 for everything else)
+		if origin.is_finite():
+			amount *= b.hit_from_mult(self, i, origin)  # a shield's front (1 for everything else)
+	if relics.hits_mult_on:
+		amount *= relics.hit_mult(self, i)
+	if relics.chain_share > 0.0 and source != Relics.CHAIN_SOURCE:
+		relics.chain(self, i, amount)
 	if vuln_radius > 0.0:  # Wither's shred: one multiplier, read once per hit, never stored on the enemy
 		var vm: float = WitherSpell.vulnerable_mult(motor.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0), vuln_radius, vuln_share, source, swarm.centre(i))
 		vuln_bonus += minf(amount * (vm - 1.0), maxf(0.0, swarm.hp[i] - amount))
@@ -476,6 +498,7 @@ func damage_player(amount: float) -> void:
 	if motor.invulnerable() or god:
 		return
 	amount *= float(stage["damage_mult"])  # the stage's difficulty (StageData): the one damage path
+	amount *= relics.taken_mult(self)  # Featherbone while airborne (1 without it)
 	hp -= amount
 	damage_taken += amount
 
@@ -550,7 +573,7 @@ func _contact(dt: float) -> void:
 	var p: Vector3 = motor.pos
 	swarm.grid.query(p.x, p.z, C.CONTACT_RANGE + swarm.max_radius, area_hits)
 	for i: int in area_hits:
-		if swarm.alive[i] == 0 or p.y - swarm.ys[i] > C.CONTACT_HEIGHT:
+		if swarm.alive[i] == 0 or p.y - swarm.ys[i] > C.CONTACT_HEIGHT or swarm.lift[i] > E.AIR_LOW_LIFT:
 			continue
 		var reach: float = C.CONTACT_RANGE + swarm.radius[i] - C.ENEMY_RADIUS
 		var dx: float = swarm.xs[i] - p.x

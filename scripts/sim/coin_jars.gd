@@ -62,8 +62,9 @@ static func touches(a: Vector3, b: Vector3, jar: Vector3) -> bool:
 func smash(sim: Sim, i: int) -> void:
 	alive[i] = 0
 	broken += 1
-	gold_spilled += gold[i]
-	for c in gold[i]:
+	var coins: int = gold[i] + sim.relics.jar_extra()  # Potter's Glove: +1 coin per copy
+	gold_spilled += coins
+	for c in coins:
 		var ang: float = sim.rng.randf() * TAU
 		var r: float = sim.rng.randf() * PD.JAR_SCATTER
 		var x: float = pos[i].x + cos(ang) * r

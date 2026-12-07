@@ -16,8 +16,11 @@ const C := preload("res://scripts/data/combat_data.gd")
 var xs: PackedFloat32Array = PackedFloat32Array()
 ## Ground-plane z of each slot, m.
 var zs: PackedFloat32Array = PackedFloat32Array()
-## Feet height of each slot (the ground height under it), m.
+## Feet height of each slot (the ground height under it, plus its lift), m.
 var ys: PackedFloat32Array = PackedFloat32Array()
+## Height of each slot's feet above the ground, m (0 for every walker; a flier's kit sets it each tick:
+## EnemyData "fly"). step() keeps ys = ground + lift, so every 3D hit test reads a flier where it is.
+var lift: PackedFloat32Array = PackedFloat32Array()
 ## Health of each slot, HP.
 var hp: PackedFloat32Array = PackedFloat32Array()
 ## Health of each slot at spawn, HP (for health bars and "strongest" targeting).
@@ -55,6 +58,7 @@ func _init() -> void:
 	xs.resize(C.ALIVE_CAP)
 	zs.resize(C.ALIVE_CAP)
 	ys.resize(C.ALIVE_CAP)
+	lift.resize(C.ALIVE_CAP)
 	hp.resize(C.ALIVE_CAP)
 	hp_max.resize(C.ALIVE_CAP)
 	kind.resize(C.ALIVE_CAP)
@@ -87,6 +91,7 @@ func spawn(k: int, x: float, z: float, health: float, contact_dps: float, walk_s
 	xs[i] = x
 	zs[i] = z
 	ys[i] = ground.height(x, z)
+	lift[i] = 0.0
 	travel[i] = INF
 	hp[i] = health
 	hp_max[i] = health
@@ -149,7 +154,7 @@ func step(p: Vector3, dt: float, ground: Ground, rng: RandomNumberGenerator) -> 
 			zs[j] += dz * push
 	for i in C.ALIVE_CAP:
 		if alive[i] == 1:
-			ys[i] = ground.height(xs[i], zs[i])
+			ys[i] = ground.height(xs[i], zs[i]) + lift[i]
 			travel[i] += Vector2(xs[i] - before_x[i], zs[i] - before_z[i]).length()
 
 

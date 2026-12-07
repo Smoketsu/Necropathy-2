@@ -33,7 +33,7 @@ func attack(sim: Sim, k: int) -> bool:
 	sw.grid.query(post.x, post.z, r + sw.max_radius, hits)
 	for i: int in hits.duplicate():  # damage_enemy() may reuse the grid's scratch list
 		if sw.alive[i] == 1 and in_cone(post, face, r + sw.radius[i], half, sw.centre(i)):
-			sim.damage_enemy(i, dmg, id)
+			sim.damage_enemy(i, dmg, id, post)  # origin: the warrior's post
 	h.slash_tick[k] = sim.ticks
 	h.slash_yaw[k] = atan2(face.y, face.x)
 	return true

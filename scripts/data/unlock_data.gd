@@ -52,4 +52,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "ach_rogue", "name": "Twice Transfigured", "kind": "weapon", "target": "grave_rogue", "type": "evolutions", "value": 2, "text": "Evolve two weapons in one run"},  # TUNING (not in GDD)
 	{"id": "ach_gargoyle", "name": "Bulwark Toppled", "kind": "weapon", "target": "crypt_gargoyle", "type": "boss_kills", "value": 2, "text": "Defeat two stage bosses in one run"},  # TUNING (not in GDD)
 	{"id": "ach_wraith", "name": "Into the Cold", "kind": "weapon", "target": "frost_wraith", "type": "reckoning_s", "value": 20, "text": "Survive 0:20 of the Reckoning"},  # TUNING (not in GDD)
+	{"id": "ach_act", "name": "The Act Undone", "kind": "relic", "target": "ouroboros", "type": "boss_kills", "value": 3, "text": "Defeat all three stage bosses in one run"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "ach_hoard", "name": "Grave Hoard", "kind": "relic", "target": "miser_skull", "type": "gold", "value": 300, "text": "Pick up 300 gold in one run"},  # TUNING (not in GDD), added Dec 7, 2026
+	{"id": "ach_airborne", "name": "Long Fall", "kind": "relic", "target": "featherbone", "type": "reckoning_s", "value": 90, "text": "Survive 1:30 of the Reckoning"},  # TUNING (not in GDD), added Dec 7, 2026
 ]

@@ -35,6 +35,8 @@ const XP_BAR_HEIGHT: float = 12.0  # TUNING (not in GDD)
 const SLOT_SIZE: float = 52.0  # TUNING (not in GDD)
 ## Size of one level-up card, px.
 const CARD_SIZE: Vector2 = Vector2(300, 360)  # TUNING (not in GDD)
+## Room left at the screen's sides when a row of more than three cards is narrowed to fit (the Ferryman's shop), px.
+const CARD_ROW_INSET: float = 80.0  # TUNING (not in GDD)
 ## Margin from the screen edges, px.
 const MARGIN: float = 16.0  # TUNING (not in GDD)
 
@@ -42,6 +44,8 @@ const MARGIN: float = 16.0  # TUNING (not in GDD)
 
 ## Side of one relic icon in the HUD's relic row, px.
 const RELIC_ICON_SIZE: float = 30.0  # TUNING (not in GDD)
+## Width of the relic row before it wraps onto another row, px (40 relics since Dec 7, 2026; clear of the compass strip).
+const RELIC_ROW_WIDTH: float = 300.0  # TUNING (not in GDD)
 ## Seconds the "new relic" line stays on screen, s (sim time).
 const RELIC_TOAST_TIME: float = 4.0  # TUNING (not in GDD)
 ## Height above the Boss Gate's feet the gate marker points at, m.
@@ -69,7 +73,7 @@ const GATE_MARKER_TOP: float = 140.0  # TUNING (not in GDD)
 ## Size of the boss's health bar, px.
 const BOSS_BAR_SIZE: Vector2 = Vector2(640, 18)  # TUNING (not in GDD)
 ## Distance of the boss bar's name line from the top of the screen, px (under the depth clock).
-const BOSS_BAR_TOP: float = 60.0  # TUNING (not in GDD)
+const BOSS_BAR_TOP: float = 112.0  # TUNING (not in GDD); was 60, moved under the compass strip (Dec 7, 2026)
 
 # --- Title screen and Arsenal (GDD §15.0 "Save, title screen, Arsenal and unlocks") ----------
 
@@ -92,7 +96,7 @@ const LOCKED_ICON: Color = Color(0.08, 0.07, 0.12, 1.0)  # TUNING (not in GDD)
 ## Colour of muted text (locked rows, "Original").
 const MUTED: Color = Color(0.62, 0.6, 0.7)  # TUNING (not in GDD)
 ## Distance of the unlock banner from the top of the screen in a run, px (under the clock and boss bar).
-const UNLOCK_BANNER_TOP: float = 104.0  # TUNING (not in GDD)
+const UNLOCK_BANNER_TOP: float = 210.0  # TUNING (not in GDD); was 104, moved under the compass strip and the boss bar (Dec 7, 2026)
 
 # --- Evolution Altars (GDD §15.0 "Evolutions: Ready and Mastered") ----------------------------------
 
@@ -141,3 +145,39 @@ const CHARACTER_PORTRAIT: float = 150.0  # TUNING (not in GDD)
 const SOUL_ASH_ICON: String = "res://assets/icons/soul_ash.png"  # TUNING (not in GDD)
 ## Codex: entries per row of its grid.
 const CODEX_COLUMNS: int = 2  # TUNING (not in GDD)
+
+# --- Compass strip and full map (GDD §10; §15.0 "World content: compass strip and full map") ---------------------
+
+## Width of the compass strip at the top of the screen, px.
+const COMPASS_WIDTH: float = 560.0  # GDD §10 (a compass strip), size TUNING
+## Height of the compass strip (icons and their distances), px.
+const COMPASS_HEIGHT: float = 44.0  # TUNING (not in GDD)
+## Top of the compass strip from the screen's top edge, px (right under the clock; the boss bar, toasts and banners
+## sit below it).
+const COMPASS_TOP: float = 56.0  # TUNING (not in GDD)
+## Top of the relic / evolution toast line from the screen's top edge, px (was XP bar + 52, under the compass since Dec 7, 2026).
+const TOAST_TOP: float = 150.0  # TUNING (not in GDD)
+## Top of the altar challenge's countdown / result banner from the screen's top edge, px (was XP bar + 84).
+const ALTAR_BANNER_TOP: float = 176.0  # TUNING (not in GDD)
+## Bearing range the strip spans from edge to edge, rad (things beyond it sit pinned at an edge).
+const COMPASS_FOV: float = PI  # TUNING (not in GDD)
+## Height of an icon on the strip, px.
+const COMPASS_ICON: float = 22.0  # TUNING (not in GDD)
+## Least horizontal gap between two distance labels on the strip, px (a farther icon closer than this shows no label).
+const COMPASS_LABEL_GAP: float = 52.0  # TUNING (not in GDD)
+## Background of the strip, RGBA.
+const COMPASS_BACK: Color = Color(0.05, 0.04, 0.08, 0.55)  # TUNING (not in GDD), GDD §10 violet base
+## Points of interest farther than this are left off the strip, m (the full map shows them all).
+const COMPASS_RANGE: float = 320.0  # TUNING (not in GDD)
+## Side of the full map's square on screen, px (fits 1280×720 with room for its legend).
+const MAP_SIZE: float = 560.0  # TUNING (not in GDD)
+## Pixels per side of the terrain image the full map draws (rendered once per stage), px.
+const MAP_RES: int = 160  # TUNING (not in GDD)
+## Height on the full map's shading that shows brightest, m (the rim's top and the tallest features).
+const MAP_SHADE_HEIGHT: float = 30.0  # TUNING (not in GDD)
+## Height of a point of interest's icon on the full map, px.
+const MAP_ICON: float = 18.0  # TUNING (not in GDD)
+## Alpha of a used point of interest on the full map (0..1).
+const MAP_USED_ALPHA: float = 0.3  # TUNING (not in GDD)
+## Size of the necromancer's arrow on the full map, px.
+const MAP_ARROW: float = 12.0  # TUNING (not in GDD)

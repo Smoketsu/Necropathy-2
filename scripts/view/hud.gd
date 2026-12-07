@@ -4,7 +4,7 @@
 ## the speedometer, hop chain and Grave Step, a map-object prompt, a controls
 ## line, a DEBUG tag once the debug menu was used, MapHud (the Boss Gate marker and the
 ## relics), the boss bar, the red edge when the necromancer is hurt (HurtVignette) and the active army
-## synergies (SynergyLine).
+## synergies (SynergyLine), the compass strip (CompassStrip) and the full map on Tab (FullMap).
 ## It only reads the Sim. A new HUD element is its own Control script added
 ## in _ready() with one add_child() line and refreshed in update().
 class_name Hud
@@ -55,6 +55,10 @@ var hurt: HurtVignette
 var debug_tag: Label
 ## The active army synergies, above the weapon slots.
 var synergy_line: SynergyLine
+## The compass strip at the top (GDD §10).
+var compass: CompassStrip
+## The full map while Tab is held (GDD §10).
+var full_map: FullMap
 
 
 func _ready() -> void:
@@ -130,7 +134,15 @@ func _ready() -> void:
 	add_child(hurt)
 	synergy_line = SynergyLine.new()
 	add_child(synergy_line)
-	help_label.text = "WASD move · mouse look (click to capture, Esc frees) · Space hop · C / Ctrl slide · Shift Grave Step · E interact"
+	compass = CompassStrip.new()
+	add_child(compass)
+	full_map = FullMap.new()
+	add_child(full_map)
+	help_label.text = "WASD move · mouse look (click to capture, Esc frees) · Space hop · C / Ctrl slide · Shift Grave Step · E interact · Tab map"
+
+
+## True keeps the full map open without Tab (the screenshot tool's --shot-world=map).
+var force_map: bool = false
 
 
 ## Refreshes every element from the sim.
@@ -173,6 +185,8 @@ func update(sim: Sim) -> void:
 	boss_bar.update(sim)
 	hurt.update(sim)
 	synergy_line.update(sim)
+	compass.update(sim)
+	full_map.update(sim, force_map)
 
 
 func _label(size: int, color: Color, pos: Vector2, parent: Control = self) -> Label:

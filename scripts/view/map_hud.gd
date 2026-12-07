@@ -20,8 +20,8 @@ var gate_label: Label
 var altar_label: Label
 ## The altar challenge's countdown, or its won / failed banner.
 var altar_banner: Label
-## The relic row (rebuilt when the relics change).
-var relic_row: HBoxContainer
+## The relic row (rebuilt when the relics change; wraps onto more rows at RELIC_ROW_WIDTH, clear of the compass strip).
+var relic_row: HFlowContainer
 ## The "new relic" line.
 var toast_label: Label
 ## Relics.total when the row was last built (-1 = never).
@@ -37,20 +37,21 @@ func _ready() -> void:
 	altar_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	altar_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	altar_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	altar_banner.offset_top = U.XP_BAR_HEIGHT + 84
-	relic_row = HBoxContainer.new()
+	altar_banner.offset_top = U.ALTAR_BANNER_TOP
+	relic_row = HFlowContainer.new()
 	relic_row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	relic_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	relic_row.offset_right = -U.MARGIN
-	relic_row.offset_top = U.XP_BAR_HEIGHT + 44
-	relic_row.alignment = BoxContainer.ALIGNMENT_END
+	relic_row.offset_left = -U.MARGIN - U.RELIC_ROW_WIDTH
+	relic_row.offset_top = U.XP_BAR_HEIGHT + 72  # under the curse counter
+	relic_row.alignment = FlowContainer.ALIGNMENT_END
 	relic_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(relic_row)
 	toast_label = _label(U.SIZE_BODY, U.GOLD)
 	toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.offset_top = U.XP_BAR_HEIGHT + 52
+	toast_label.offset_top = U.TOAST_TOP
 
 
 ## Refreshes the marker, the relic row and the toast from the sim.

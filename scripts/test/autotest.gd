@@ -12,7 +12,9 @@
 ## them), the first at AUTOTEST_CURSE_FIRST and then every AUTOTEST_CURSE_GAP s; `--god` makes the necromancer unkillable (Sim.god),
 ## to measure a whole run's level and card pacing (the bot's survival is only a crash check);
 ## `--altar-at=T` starts an Evolution Altar's challenge T s into each stage (the nearest altar; the
-## necromancer is put down at it, standing in for the walk; Ready weapon or not) for the crash check.
+## necromancer is put down at it, standing in for the walk; Ready weapon or not) for the crash check;
+## `--cairn-at=T` / `--bell-at=T` / `--ferry-at=T` use the nearest Challenge Cairn / Soul Bell / Ferryman T s into each
+## stage (no walk; the bot shops the Ferryman's offer), for their crash checks.
 ## Returns the exit code: 0 = completed with no NaN, no stuck unit and a passing
 ## evolution check, 1 = otherwise.
 class_name Autotest
@@ -79,6 +81,12 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--altar-at="):
 			altar_at = float(a.get_slice("=", 1))
+	var poi_at: Dictionary = {"cairn": -1.0, "bell": -1.0, "ferry": -1.0}  # --cairn-at / --bell-at / --ferry-at=T: stage time each is forced, s (< 0 = never)
+	for a: String in OS.get_cmdline_user_args():
+		for key: String in ["cairn", "bell", "ferry"]:
+			if a.begins_with("--%s-at=" % key):
+				poi_at[key] = float(a.get_slice("=", 1))
+	var poi_done: Dictionary = {"cairn": 0, "bell": 0, "ferry": 0}  # the last stage each forced object was used on (0 = none)
 	var altar_done: int = 0  # the last stage whose forced challenge was started (0 = none)
 	var altars := PackedInt32Array([0, 0, 0])  # challenges started, won, failed on the stages already left
 	var altar_seen := PackedInt32Array([0, 0, 0])  # the same on the current stage, as of the tick before
@@ -106,6 +114,10 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 					sim.motor.pos = near.pos  # stands in for walking there and pressing E
 					sim.motor.vel = Vector3.ZERO
 					near.start(sim)
+			for key: String in ["cairn", "bell", "ferry"]:  # fixed order: deterministic
+				if float(poi_at[key]) >= 0.0 and int(poi_done[key]) < sim.depth and sim.stage_t() >= float(poi_at[key]):
+					poi_done[key] = sim.depth
+					_force_poi(sim, key)
 			var depth_before: int = sim.depth
 			altar_seen = _altar_counts(sim)
 			sim.step(bot.think(sim))
@@ -235,6 +247,21 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	return 0 if sim.nan_ticks == 0 and sim.stuck_max == 0 and evo_ok else 1
 
 
+## Uses the nearest unused object of `key` ("cairn", "bell", "ferry") on the current stage, standing in for walking
+## there and pressing E (the cairn's pack still has to be killed; the Ferryman's shop is shopped by the bot).
+static func _force_poi(sim: Sim, key: String) -> void:
+	var best: MapObject = null
+	for o: MapObject in sim.objects:
+		var ok: bool = (key == "cairn" and o is ChallengeCairn and not (o as ChallengeCairn).active and not (o as ChallengeCairn).won) \
+				or (key == "bell" and o is SoulBell and not (o as SoulBell).rung) or (key == "ferry" and o is Ferryman and o.alive)
+		if ok and (best == null or o.distance_to_player(sim) < best.distance_to_player(sim)):
+			best = o
+	if best is ChallengeCairn:
+		(best as ChallengeCairn).start(sim)
+	elif best != null:
+		best.interact(sim)
+
+
 ## Altar challenges [started, won, failed] at the current stage's altars.
 static func _altar_counts(sim: Sim) -> PackedInt32Array:
 	var n := PackedInt32Array([0, 0, 0])
@@ -303,10 +330,29 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 		if sim.relics.counts[i] > 0:
 			rl.append("%s x%d" % [RD.ROWS[i]["id"], sim.relics.counts[i]])
 	var r: Relics = sim.relics
+	var pl := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])  # this stage: cairns placed / woken / pack left, bells placed / rung / crystals pulled, ferry visits / gold spent
+	for ob: MapObject in sim.objects:
+		if ob is ChallengeCairn:
+			pl[0] += 1
+			pl[1] += 1 if (ob as ChallengeCairn).active or (ob as ChallengeCairn).won else 0
+			pl[2] += (ob as ChallengeCairn).left if (ob as ChallengeCairn).active else 0
+		elif ob is SoulBell:
+			pl[3] += 1
+			pl[4] += 1 if (ob as SoulBell).rung else 0
+			pl[5] += (ob as SoulBell).pulled
+		elif ob is Ferryman:
+			pl[6] += 0 if (ob as Ferryman).offer.is_empty() else 1
+			pl[7] += (ob as Ferryman).spent
+	var u: Dictionary = sim.used()
+	print("world_pois: cairns_won=%d bells_rung=%d ferry_buys=%d | this stage: cairns=%d woken=%d pack_left=%d bells=%d rung=%d pulled=%d ferry_visits=%d ferry_spent=%d" % [
+		u["cairns"], u["bells"], u["ferry_buys"], pl[0], pl[1], pl[2], pl[3], pl[4], pl[5], pl[6], pl[7]])
 	print("relics: total=%d banner_novas=%d banner_dmg=%.0f healed=%.1f skull_volleys=%d skull_dmg=%.0f step_bursts=%d step_dmg=%.0f sled_cuts=%d sled_dmg=%.0f held: %s" % [
 		r.total, r.novas, float(sim.damage_by.get("relic_black_banner", 0.0)), r.healed,
 		r.volleys, float(sim.damage_by.get("relic_leapers_skull", 0.0)), r.step_bursts, float(sim.damage_by.get("relic_step_shroud", 0.0)),
 		r.sled_cuts, float(sim.damage_by.get("relic_sled_ribs", 0.0)), ", ".join(rl) if not rl.is_empty() else "none"])
+	print("relics2: quakes=%d quake_dmg=%.0f femur_novas=%d femur_dmg=%.0f chains=%d chain_dmg=%.0f salve_healed=%.1f nail_healed=%.1f damage_held=%.2f haste_held=%.2f" % [
+		r.quakes, float(sim.damage_by.get("relic_gravel_heel", 0.0)), r.femur_novas, float(sim.damage_by.get("relic_drummers_femur", 0.0)),
+		r.chains, float(sim.damage_by.get(Relics.CHAIN_SOURCE, 0.0)), r.salve_healed, r.nail_healed, float(r.held["damage"]), float(r.held["haste"])])
 
 
 ## The boss, elite / miniboss, hostile shot and Reckoning summary lines.
@@ -344,6 +390,15 @@ static func _enemy_lines(sim: Sim) -> void:
 			zl = "zones=%d dmg=%.1f burning_end=%d" % [(b as HolyGroundKit).zones, (b as HolyGroundKit).dealt, (b as HolyGroundKit).zone_x.size()]
 		elif b is BannerKit:
 			bl = "hurried_enemy_s=%.0f peak=%d" % [float((b as BannerKit).hurried_ticks) * MovementData.TICK, (b as BannerKit).hurried_peak]
+	var wk := PackedStringArray()  # the Dec 7, 2026 kinds' own counts (GDD §15.0 "World content: four enemy kinds")
+	for b: EnemyBehavior in sim.spawner.behaviours:
+		if b is FlierKit:
+			wk.append("censer_angel swoops=%d swoop_dmg=%.0f" % [(b as FlierKit).charges, (b as FlierKit).dealt])
+		elif b is ShieldKit:
+			wk.append("shieldbearer blocked=%d flanked=%d" % [(b as ShieldKit).blocked, (b as ShieldKit).flanked])
+		elif b is CovenantKit and E.KINDS[b.kind]["id"] == "acolyte":
+			wk.append("acolyte bursts=%d" % (b as CovenantKit).volleys)
+	print("world_kinds: air_misses=%d %s" % [sim.air_misses, " | ".join(wk)])
 	print("holy_ground: %s" % zl)
 	print("banners: %s" % bl)
 	if sim.reckoning.active:
