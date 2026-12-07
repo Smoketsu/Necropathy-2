@@ -3,7 +3,7 @@
 ## tome; a weapon at EVO_READY_WEAPON with its tome at EVO_READY_TOME (Ready) is eligible and
 ## evolves (stronger, new sprite) exactly once; a maxed weapon without its tome and a
 ## weapon one level short with its tome maxed are not eligible and do not evolve.
-## Then every weapon, maxed and evolved, fights for EVOLVED_FIGHT s on a fresh Sim (the
+## Then every weapon, maxed and evolved, fights for EVOLVED_FIGHT s alone on its own fresh Sim (the
 ## necromancer standing still, cards skipped): each evolved form must deal damage.
 ## Prints one line per part; returns true if every claim held.
 class_name EvolutionCheck
@@ -13,7 +13,7 @@ const R := preload("res://scripts/data/run_data.gd")
 const W := preload("res://scripts/data/weapon_data.gd")
 
 ## Seconds the evolved weapons fight in the second part of the check.
-const EVOLVED_FIGHT: float = 20.0  # TUNING (not in GDD), test only
+const EVOLVED_FIGHT: float = 12.0  # TUNING (not in GDD), test only (was 20 s for all weapons on one Sim)
 ## Ticks between two enemies put down next to the necromancer in the fight.
 const FIGHT_SPAWN_TICKS: int = 15  # TUNING (not in GDD), test only
 ## Distance from the necromancer at which the fight's enemies appear, m.
@@ -51,33 +51,34 @@ static func run() -> bool:
 	return _evolved_fight() and ok
 
 
-## Every weapon at EVO_READY_WEAPON and evolved (the recipe bypassed) on one Sim; true if each dealt damage.
+## Every weapon at EVO_READY_WEAPON and evolved (the recipe bypassed), each alone on its own fresh Sim
+## beside the starting weapon (with all of them on one Sim, the strongest killed everything before the
+## slower ones landed a hit: 19 weapons, Dec 7, 2026); true if each dealt damage.
 static func _evolved_fight() -> bool:
-	var sim := Sim.new(1)
+	var ok: bool = true
+	var parts := PackedStringArray()
 	for row: Dictionary in W.ROWS:
+		var sim := Sim.new(1)
 		var w: Weapon = sim.arsenal.weapon(row["id"])
 		if w == null:
-			w = sim.arsenal.add_weapon(row["id"])  # past WEAPON_SLOTS on purpose: a test Sim
+			w = sim.arsenal.add_weapon(row["id"])
 		for n in R.EVO_READY_WEAPON - 1:
 			w.level_up(1.0)
 		w.evolve(Arsenal.evolution_row(w.id))
-	var inp := PlayerInput.new()
-	var n: int = 0
-	while sim.t < EVOLVED_FIGHT and sim.state != Sim.State.DEAD:
-		if sim.state == Sim.State.CARDS:
-			sim.pick(0)
-			continue
-		if sim.ticks % FIGHT_SPAWN_TICKS == 0:  # a tough enemy close by, on a fixed spiral (no RNG)
-			n += 1
-			var a: float = float(n) * 2.4
-			var q := Vector2(sim.motor.pos.x, sim.motor.pos.z) + Vector2(cos(a), sin(a)) * FIGHT_SPAWN_DISTANCE
-			sim.spawner.spawn_at(sim, FIGHT_KIND, q, FIGHT_HP_MULT)
-		sim.step(inp)
-	var ok: bool = true
-	var parts := PackedStringArray()
-	for w: Weapon in sim.arsenal.weapons:
+		var inp := PlayerInput.new()
+		var n: int = 0
+		while sim.t < EVOLVED_FIGHT and sim.state != Sim.State.DEAD:
+			if sim.state == Sim.State.CARDS:
+				sim.pick(0)
+				continue
+			if sim.ticks % FIGHT_SPAWN_TICKS == 0:  # a tough enemy close by, on a fixed spiral (no RNG)
+				n += 1
+				var a: float = float(n) * 2.4
+				var q := Vector2(sim.motor.pos.x, sim.motor.pos.z) + Vector2(cos(a), sin(a)) * FIGHT_SPAWN_DISTANCE
+				sim.spawner.spawn_at(sim, FIGHT_KIND, q, FIGHT_HP_MULT)
+			sim.step(inp)
 		var d: float = float(sim.damage_by.get(w.id, 0.0))
 		ok = ok and d > 0.0
 		parts.append("%s=%.0f" % [w.row["evolution"], d])
-	print("evolution_fight: %s (%.0f s, damage %s)" % ["PASS" if ok else "FAIL", sim.t, " ".join(parts)])
+	print("evolution_fight: %s (%.0f s each, damage %s)" % ["PASS" if ok else "FAIL", EVOLVED_FIGHT, " ".join(parts)])
 	return ok

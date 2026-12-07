@@ -131,6 +131,17 @@ var cheated: bool = false
 ## from the save before the first tick and never changed after. Empty (everything offered) in the
 ## autotest and the self-check.
 var blocked: Dictionary = {}
+## The playable character's id (CharacterData; from the run's loadout, fixed at run start).
+var character: String = "gravecaller"
+## The character's innate id (CharacterData "innate"; "" = none), stepped by Innates.
+var innate: String = ""
+## The share of a speed-driven innate currently added to its stat through RunStats, pct (Innates).
+var innate_applied: float = 0.0
+## Points of interest used on the stages already left this run, by tally key (see used()): their
+## objects are cleared at a portal, so their counts are kept here.
+var banked: Dictionary = {}
+## Stage bosses killed with no damage taken since they arrived (quests).
+var flawless_bosses: int = 0
 ## Scratch list for area damage (kept apart from the swarm's own scratch list).
 var area_hits: PackedInt32Array = PackedInt32Array()
 ## Wither's field around the necromancer's body centre (GDD §5, §15.0 "Six more spells"): its radius, m
@@ -178,7 +189,9 @@ var carry_2s: float = -1.0
 var carry_age: float = 1e9
 
 
-func _init(seed_value: int, start_stage: int = 1) -> void:
+## `loadout`: the plain data a run starts with (Loadout.build(): character, starting weapons, stat
+## modifiers, innate, level-up charges); {} = the Gravecaller with nothing bought (the baseline).
+func _init(seed_value: int, start_stage: int = 1, loadout: Dictionary = {}) -> void:
 	rng.seed = seed_value
 	run_seed = seed_value
 	depth = start_stage
@@ -187,8 +200,14 @@ func _init(seed_value: int, start_stage: int = 1) -> void:
 	PoiGen.generate(self, hash([run_seed, depth]))  # the later points of interest, from their own seeded stream
 	motor = NecroMotor.new(ground, Vector3(WorldData.START.x, 0.0, WorldData.START.y))
 	_log_stage()
-	for id: String in R.START_WEAPONS:
+	character = String(loadout.get("character", character))
+	innate = String(loadout.get("innate", ""))
+	for id: String in loadout.get("weapons", R.START_WEAPONS):
 		arsenal.add_weapon(id)
+	for m: Array in loadout.get("stats", []):
+		stats.add(int(m[0]), float(m[1]), float(m[2]))
+	level_ups.charges.merge(loadout.get("charges", {}), true)
+	Innates.start(self)
 	_apply_stats()
 	hp = max_hp
 
@@ -227,6 +246,8 @@ func step(inp: PlayerInput) -> void:
 	var carries_before: int = motor.carries
 	var before: Vector3 = motor.pos
 	motor.step(inp, dt)
+	if innate != "":
+		Innates.step(self)
 	player_travel += before.distance_to(motor.pos)
 	if motor.carries != carries_before:
 		carry_age = 0.0
@@ -288,6 +309,33 @@ func pick(i: int) -> void:
 	state = State.PLAYING if level_ups.cards.is_empty() else State.CARDS
 
 
+## Uses `kind` 0 reroll / 1 banish card i / 2 skip on the offer on screen (a level-up offer with a
+## charge left; anything else does nothing); play resumes when no other offer is owed.
+func use_charge(kind: int, i: int = 0) -> void:
+	if state != State.CARDS or not level_ups.use_charge(self, kind, i):
+		return
+	level_ups.next(self)
+	state = State.PLAYING if level_ups.cards.is_empty() else State.CARDS
+
+
+## Points of interest used this run, by key: "coffins" (opened, free ones too), "fonts" (claimed),
+## "mounds" (taken), "altars_won", "jars" (broken): the stages left (banked) plus this one.
+func used() -> Dictionary:
+	var out: Dictionary = {"coffins": 0, "fonts": 0, "mounds": 0, "altars_won": 0, "jars": jars.broken}
+	for o: MapObject in objects:
+		if o is Coffin and not o.alive:
+			out["coffins"] += 1
+		elif o is SoulFont and (o as SoulFont).claimed:
+			out["fonts"] += 1
+		elif o is GraveMound and (o as GraveMound).taken:
+			out["mounds"] += 1
+		elif o is EvoAltar:
+			out["altars_won"] += (o as EvoAltar).wins
+	for k: String in out:
+		out[k] += int(banked.get(k, 0))
+	return out
+
+
 ## The stage's boss is dead (the boss work calls this): the portal opens at the end of this tick.
 func clear_depth() -> void:
 	portal_pending = true
@@ -333,6 +381,7 @@ func _through_portal() -> void:
 ## Reckoning and boss cleared; the whole build (level, XP, weapons, tomes, relics, gold, stats) kept and
 ## PORTAL_HEAL of max HP healed.
 func _next_stage() -> void:
+	banked = used()  # the old stage's objects and jars go below: keep their counts
 	depth += 1
 	stage = StageData.STAGES[depth - 1]
 	stage_start = t

@@ -1,0 +1,21 @@
+## CodexData: what the Codex lists beyond the content tables it reads by itself (GDD §9 "Codex:
+## fills in as runs meet things"; §15.0 "Meta: Soul Ash, quests, the Ossuary, characters, the
+## Codex"). Weapons, evolutions, tomes, relics, enemy kinds and bosses come straight from their data
+## tables (new content appears by itself); the points of interest have no table of their own, so they
+## are listed here, each met when its run counter (Quests.counters()) is above 0. Data only, no logic.
+##
+## Place row keys: id (the Codex key, "poi:<id>"), name, sprite (res:// path), counter (Quests counter
+## type that counts it being used), desc.
+class_name CodexData
+extends RefCounted
+
+## The points of interest, in the Codex's order.
+const PLACES: Array[Dictionary] = [
+	{"id": "font", "name": "Soul Font", "sprite": "res://assets/sprites/objects/soul_font.png", "counter": "fonts", "desc": "Stand in it to wake it; a boost card when it fills."},  # GDD §8
+	{"id": "coffin", "name": "Coffin", "sprite": "res://assets/sprites/objects/coffin.png", "counter": "coffins", "desc": "Gold for an evolution or a relic."},  # GDD §8
+	{"id": "mound", "name": "Grave Mound", "sprite": "res://assets/sprites/objects/grave_mound.png", "counter": "mounds", "desc": "Run over it for a ghost."},  # GDD §8
+	{"id": "altar", "name": "Evolution Altar", "sprite": "res://assets/sprites/objects/evo_altar.png", "counter": "altars_won", "desc": "Win its challenge to evolve a Ready weapon."},  # GDD §15.0
+	{"id": "skull", "name": "Curse Skull", "sprite": "res://assets/sprites/objects/curse_skull.png", "counter": "curses", "desc": "A stacking curse for more reward."},  # GDD §15.0
+	{"id": "jar", "name": "Coin Jar", "sprite": "res://assets/sprites/objects/coin_jar.png", "counter": "jars", "desc": "Run through it for coins."},  # GDD §15.0
+	{"id": "gate", "name": "Boss Gate", "sprite": "res://assets/sprites/objects/boss_gate.png", "counter": "boss_kills", "desc": "Opens on the stage's boss; its portal leads on."},  # GDD §8
+]

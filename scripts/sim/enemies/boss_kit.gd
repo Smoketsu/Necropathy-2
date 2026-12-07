@@ -119,6 +119,8 @@ func _arrive(sim: Sim) -> void:
 
 func on_death(sim: Sim, _i: int) -> void:
 	killed_at = sim.t
+	if sim.damage_taken <= taken_at_spawn:
+		sim.flawless_bosses += 1  # quests: not hit once since it arrived
 	sim.stage_log[-1]["killed_at"] = sim.stage_t()
 	strikes.clear()
 	sim.clear_depth()

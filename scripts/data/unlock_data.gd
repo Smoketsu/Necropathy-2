@@ -20,8 +20,11 @@
 class_name UnlockData
 extends RefCounted
 
-## Save file format version (a file with another version falls back to defaults).
-const SAVE_VERSION: int = 1  # TUNING (not in GDD)
+## Save file format version: 2 since the meta layer (Soul Ash, quests, the Ossuary, characters, the
+## Codex); SaveGame migrates a version-1 file, any other version falls back to defaults.
+const SAVE_VERSION: int = 2  # TUNING (not in GDD)
+## The oldest save version SaveGame still reads (and migrates).
+const SAVE_FIRST_VERSION: int = 1  # TUNING (not in GDD)
 ## The save file (on the Web, the browser's storage). Only SaveGame touches it.
 const SAVE_PATH: String = "user://necropathy2_save.cfg"  # TUNING (not in GDD)
 

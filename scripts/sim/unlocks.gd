@@ -23,11 +23,12 @@ static func is_original(id: String, originals: Array = UD.ORIGINAL_WEAPONS) -> b
 
 ## The ids a run must not offer: every target whose achievement row is not earned, and every
 ## weapon switched off (`weapon_off[id]` true) that is not an original. `rows` are lock rows
-## (UnlockData.ROWS format), `earned` holds earned achievement ids as keys.
+## (UnlockData.ROWS format; quest rows whose reward is not a weapon, tome or relic are skipped),
+## `earned` holds earned achievement ids as keys.
 static func blocked_set(rows: Array, earned: Dictionary, weapon_off: Dictionary, originals: Array = UD.ORIGINAL_WEAPONS) -> Dictionary:
 	var out: Dictionary = {}
 	for row: Dictionary in rows:
-		if not earned.has(row["id"]):
+		if not earned.has(row["id"]) and String(row["kind"]) in ["weapon", "tome", "relic"]:
 			out[row["target"]] = true
 	for id: String in weapon_off:  # only membership is used: order never matters
 		if weapon_off[id] and not originals.has(id):

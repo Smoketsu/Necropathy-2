@@ -54,6 +54,10 @@ func _init() -> void:
 var player_pos: Vector3 = Vector3.ZERO
 
 
+## The necromancer's billboard (the character's sprite, CharacterData "sprite"; set by Main).
+var player_sprite: String = "res://assets/sprites/necromancer.png"
+
+
 ## Draws the sim as it is now. cam_right: the camera's right on the ground plane; player_flip: ±1.
 func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> void:
 	var m: NecroMotor = sim.motor
@@ -64,7 +68,7 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		for e in sim.fx.size():
 			cast = cast or sim.fx.kind[e] == FxEvents.Kind.CAST
 	if models == null or not models.put_player(m, player_pos, sim.damage_taken, cast):
-		_put("p:necromancer", "res://assets/sprites/necromancer.png", sprite_shader, 1, 1.0, player_pos, player_flip)
+		_put("p:necromancer", player_sprite, sprite_shader, 1, 1.0, player_pos, player_flip)
 
 	# Ghosts: posts around a lagged necromancer (drawing only); a striking ghost flies to its target.
 	var k: float = 1.0 - exp(-delta / H.GHOST_FOLLOW_LAG)

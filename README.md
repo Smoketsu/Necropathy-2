@@ -43,11 +43,13 @@ godot                                              # play (opens scenes/main.tsc
 godot -- --bot                                     # watch the autotest bot play in the 3D view
 godot --headless -- --selfcheck                    # movement asserts; exit code 1 on any failure
 godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T]
-godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god] [--stages=3] [--stage=N] [--curses=N]
+godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god] [--stages=3] [--stage=N] [--curses=N] [--character=ID]
 ```
 
-The game opens on a small **title screen** (Play, Arsenal, Settings, the seed of the next run; GDD §15.0 "Save, title
-screen, Arsenal and unlocks"); `-- --bot`, `?bot` on the Web and the autotest go straight into a run.
+The game opens on a small **title screen** (Play, Arsenal, Ossuary, Quests, Codex, Settings, the Soul Ash held, the seed
+of the next run; GDD §15.0 "Save, title screen, Arsenal and unlocks" and "Meta: Soul Ash, quests, the Ossuary,
+characters, the Codex"); Play opens the character choice, then the run. `-- --bot`, `?bot` on the Web and the autotest go
+straight into a run.
 A run is **Act I of the first game, three stages played one after another** (GDD §15.0 "Act I in one run"): the
 Desecrated Graveyard, the Crimson March, the Sanctum of Judgment, each on its own generated map with its own 10:00
 clock. The Boss Gate brings the stage's boss (Sir Alaric, Marshal Vael, Grand Inquisitor Seraphine; GDD §7, §15.0
@@ -56,7 +58,8 @@ clock. The Boss Gate brings the stage's boss (Sir Alaric, Marshal Vael, Grand In
 and coin left lying, heals 25% of max HP and takes the run to the next stage with the whole build kept; the clock
 resets, the enemies are cleared. At a stage's 0:00 the Reckoning floods the map with escalating, near-unbeatable
 enemies; going through the portal escapes it. Stage 3's portal ends the run in victory. Death ends it with a results
-panel (the stage reached, time, level, kills, gold, any new unlocks); Restart (or R) starts a new run on the next
+panel (the stage reached, time, level, kills, gold, any quests completed and unlocks, the Soul Ash earned line by line and
+the quests advanced); Restart (or R) starts a new run on the next
 seed, Title goes back to the title screen. `--boss-at=T` opens each stage's gate T s into it, `--stage=N` starts the
 view's run on stage N and `--portal` opens its portal at once (testing). Stages get harder through one path
 (`stage_data.gd`): enemy and boss HP ×1 / ×2.5 / ×6 (GDD §8), all damage to the necromancer ×1 / ×1.3 / ×1.6, spawn
@@ -152,7 +155,61 @@ autotest and the self-check never read or write it and play with everything unlo
   "Original", unlocked extra weapons have a switch (saved), locked items show a dark silhouette, a dimmed name and the
   condition with progress for counters (e.g. "640 / 1,000").
 
-![The title screen](docs/models/menu_title.png)
+## Meta: Soul Ash, quests, the Ossuary, characters, the Codex (M3)
+
+GDD §9, §15.0 "Meta: Soul Ash, quests, the Ossuary, characters, the Codex". Everything here is meta, view or save:
+a run receives only plain data fixed at its start (`Loadout.build()`: the character, its starting weapon, every stat
+modifier through `RunStats.add()`, the innate's id, the Reroll / Banish / Skip charges; plus `Sim.blocked`), so a seed
+with the same loadout plays the same run. The autotest and the self-check never read the save and play the Gravecaller
+with nothing bought and everything unlocked: today's summaries are unchanged apart from the new `meta:` line.
+
+- **Soul Ash** (`MetaData`, `SoulAsh`): banked when a run ends, kept on death: 0.04 per kill, 60 per stage boss, 15
+  per miniboss, 50 per stage cleared, 150 for the victory, then +5% of that per curse stack. A cheated (DEBUG) run earns
+  none. A good run (Act I cleared, ~13,600 kills in the god-mode autotest) earns ~1,000; a death at 5:00 ~70-80.
+- **Quests** (`QuestData`, `Quests`; 65 in all): the five old achievements are quests unchanged (their reward is their
+  unlock), and every row a later weapon adds to `UnlockData.ROWS` becomes a quest by itself; then 60 named goals ordered
+  from the first hour to the long term, each a counter (in one run, or summed over every run: `"scope": "life"`) and a
+  reward (Soul Ash, a character, or an item into the pool). Counters (`Quests.counters()`) cover kills, level, top speed,
+  hop chains, Grave Steps, coffins, fonts, mounds, jars, altars won, curses, relics, gold, weapon / tome levels, stages
+  cleared (also with no spell held), elites, minibosses, each enemy kind, flawless boss kills, Evolve-card evolutions,
+  victories (also per character and with curses) and runs. A completed quest shows the unlock banner in the run and is
+  listed on the results panel, which also lists the open quests the run advanced. The **Quests** screen lists them all
+  with progress bars, rewards and an All / Open / Done filter. The quests pay ~6,300 Soul Ash in all.
+- **The Ossuary** (`MetaData.UPGRADES`, `Ossuary`): six flat upgrades of five levels (Max HP +8, Damage +4%, Attack
+  Speed +3%, XP Gain +4%, Pickup Radius +0.4 m, Luck +0.04 per level; nothing touches movement) and three charges of
+  three levels (Reroll, Banish, Skip: one per run per level); each next level costs ×1.5 (charges ×1.8). The whole shop
+  costs 23,298 Soul Ash: about 17 good runs plus the quests. Refund all (asks first) returns every Soul Ash spent. On the
+  level-up screen the charges show under the cards (R, B, S): Reroll redraws the offer with the run's RNG, Banish arms a
+  mode where the next new-weapon or new-tome card clicked leaves this run's pool (and the offer redraws), Skip passes.
+  They act only on level-up offers (`Sim.use_charge()` → `LevelUps.use_charge()`); the bot uses none.
+- **Characters** (`CharacterData`, `Loadout`, `Innates`, the one path): the **Gravecaller** (Shadow Bolt, no innate: the
+  baseline), the **Bone Oracle** (Bone Spear; +1% damage per m/s above 10, up to +30%, through RunStats; 10 less Max HP;
+  quest: reach 35 m/s), the **Wither Witch** (Plague Cloud, Soul Chains while that weapon is not in the table; +25%
+  Duration, so rot and slows last longer either way; quest: 3 curses in one run), the **Houndmaster** (Bone Hounds; one
+  extra hound; +10% Strike Range; quest: Bone Hounds Lv 8). The choice is remembered. Every character uses the
+  necromancer model tinted until models are made; the portraits and billboards are the first game's sprites.
+- **Codex** (`Codex`, `CodexData`): weapons, evolutions, tomes, relics, enemy kinds, bosses and points of interest,
+  built from the data tables; recorded at a run's end (not a cheated one); unmet entries are dark silhouettes named
+  "???", an evolution stays "Undiscovered" (no name, no recipe) until obtained; counts per entry (kills per kind).
+- **Save version 2:** adds the lifetime totals, Soul Ash, the Ossuary's levels, the chosen character and the Codex; a
+  version-1 file migrates with its achievements, bests, weapon switches and settings kept. The debug menu's Run tab
+  adds +1000 Soul Ash and Complete all quests (no Soul Ash paid); like Unlock all, neither marks the save.
+
+![The title screen](docs/models/meta_title.png)
+![The character choice](docs/models/meta_characters.png)
+![The Ossuary](docs/models/meta_ossuary.png)
+![The quests](docs/models/meta_quests.png)
+![The Codex](docs/models/meta_codex.png)
+![Reroll / Banish / Skip under a level-up offer, a quest banner](docs/models/meta_cards.png)
+![The results panel with Soul Ash and quests](docs/models/meta_results.png)
+![The Houndmaster (tinted necromancer, three hounds at Lv 1)](docs/models/meta_houndmaster_run.png)
+![The Wither Witch (Soul Chains while Plague Cloud is missing)](docs/models/meta_wither_witch_run.png)
+
+Character portraits copied unchanged from the first game (`Vampire-Survivors-Clone-Lol/assets/sprites/`):
+`player/bone_oracle.png`, `player/wither_witch.png`, `player/moon_huntress.png` (the Houndmaster) to
+`assets/sprites/player/`; `icons/soul_ash.png` to `assets/icons/soul_ash.png`.
+
+![The old title screen](docs/models/menu_title.png)
 ![The Arsenal's relics, three locked](docs/models/menu_arsenal_relics.png)
 ![An unlock banner in a run](docs/models/menu_unlock_banner.png)
 
@@ -293,7 +350,22 @@ scripts/sim/                        the simulation (headless)
 scripts/data/unlock_data.gd         the original weapons, the locks (achievement, target, condition, text), save path and version
 scripts/sim/unlocks.gd              the one "is this offered?" answer, the run's blocked set, the run counters the conditions read
 scripts/meta/save_game.gd           the save file's one owner: achievements, best counters, weapon switches
-scripts/view/title_screen.gd        Play, Arsenal, Settings, seed
+scripts/view/title_screen.gd        Play, Arsenal, Ossuary, Quests, Codex, Settings, Soul Ash, seed
+scripts/data/quest_data.gd          the quests after the unlock rows (name, counter, value, scope, reward)
+scripts/data/meta_data.gd           Soul Ash numbers, the Ossuary's upgrades and charges
+scripts/data/character_data.gd      the four characters (weapon, fallback, innate, stats, tint, sprite)
+scripts/data/codex_data.gd          the Codex's points of interest
+scripts/meta/quests.gd              the quest list (unlock rows + quests), counters, progress, newly met, rewards
+scripts/meta/soul_ash.gd            a run's Soul Ash line by line
+scripts/meta/ossuary.gd             prices, buy, refund all
+scripts/meta/loadout.gd             character + Ossuary levels -> the plain data a run starts with
+scripts/meta/codex.gd               records a run into the Codex; the sections from the data tables
+scripts/sim/innates.gd              the characters' innate hook (Houndmaster's hound, Bone Oracle's speed damage)
+scripts/view/meta_screen.gd         the meta screens' shared frame
+scripts/view/character_select.gd    the character choice after Play
+scripts/view/ossuary_menu.gd        the Ossuary
+scripts/view/quests_menu.gd         the Quests screen
+scripts/view/codex_menu.gd          the Codex screen
 scripts/view/settings_menu.gd       the Settings screen (rows from SettingsData)
 scripts/view/sfx.gd                 the sound: buses, pooled one-shots with caps, events and detected moments, wind / slide loops, music
 scripts/data/sound_data.gd          the sample table, event-to-sound maps, music tracks, loop numbers
@@ -590,6 +662,7 @@ holy_ground: zones=… dmg=… burning_end=…            Radiant Inquisitors' z
 banners: hurried_enemy_s=… peak=…                  enemy-seconds hurried by Banner Bearers, most at once
 reckoning: not reached | started_at=… lasted=… spawned=… mult_end=…
 unlocks: offerable=…/… locked_on_fresh_save=… would_earn=<ids>|none counters={…}   never reads the save
+meta: character=… innate=… ash=… (<breakdown>) quests_done=…/… [<ids>] quests_advanced=… charges_used={…}   against a fresh save
 health: stuck_units=… nan_ticks=…
 summary end
 ```
@@ -705,8 +778,12 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   frame every S s while the stage boss lives (named by stage time and the newest strike), `--shot-boss-hp=F` drops the
   arriving boss to F of its HP (a later phase), `--shot-god` keeps the necromancer alive; the `docs/models/boss_*.png`
   frames came from `-- --stage=2 --boss-at=1 --shot-god --shot-boss-hp=0.45 --shot=v.png --shot-every=0.3 --shot-after=30`.
-- Menus are the title screen, the Arsenal, Settings, the results panel and the debug overlay; no pause menu (Settings in
-  a run is reached through the debug menu). The save holds the unlock state and the settings. Sounds are not panned
+- `--character=ID` plays that character (autotest and view runs; locks ignored). `--shot-menu=title|characters|ossuary|
+  quests|codex|cards|results` (with `--shot=FILE.png`) stages an in-memory save (never written) and shoots that screen.
+  Codex entries and lifetime totals are recorded only when a run ends (quitting mid-run through the debug menu records
+  nothing). The Bone Oracle's portrait is used as is; the Houndmaster's is the first game's Moon Huntress.
+- Menus are the title screen, the Arsenal, the Ossuary, Quests, Codex, the character choice, Settings, the results panel and the debug overlay; no pause menu (Settings in
+  a run is reached through the debug menu). The save holds the unlock and quest state, Soul Ash, the Ossuary, the Codex, the character and the settings. Sounds are not panned
   (only quieter with distance); a sound's choice of sample is a first pick made without listening (every value is a
   row in `sound_data.gd`). The corrupt-settings self-check prints a second expected ConfigFile parse ERROR. The title screen has a plain background (no 3D scene behind it). The corrupt-save
   self-check makes the engine print one expected ConfigFile parse ERROR (labelled in the output).

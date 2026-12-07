@@ -1,6 +1,8 @@
 ## ResultsPanel: the plain end-of-run panel (M1): shown once the necromancer dies or
 ## the depth is cleared, with the time survived, level, kills and gold, the unlocks this
-## run earned (set_unlocks(), from Main), a Restart button (or R) that emits `restart` and a
+## run earned (set_unlocks(), from Main), the Soul Ash it earned line by line and the quests it
+## advanced (set_rewards(), from Main; GDD §15.0 "Meta: Soul Ash, quests, the Ossuary, characters, the
+## Codex"), a Restart button (or R) that emits `restart` and a
 ## Title button that emits `title`. It only reads the Sim.
 class_name ResultsPanel
 extends Control
@@ -18,6 +20,8 @@ var title: Label
 var body: Label
 ## The unlocks this run earned (hidden when none).
 var unlocks: Label
+## The Soul Ash breakdown and the quests advanced (hidden until set_rewards()).
+var meta: Label
 ## The Restart button (focused when the panel shows).
 var restart_button: Button
 
@@ -54,6 +58,12 @@ func _ready() -> void:
 	unlocks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	unlocks.visible = false
 	v.add_child(unlocks)
+	meta = Label.new()
+	meta.add_theme_font_size_override("font_size", U.SIZE_SMALL)
+	meta.add_theme_color_override("font_color", U.SOUL)
+	meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	meta.visible = false
+	v.add_child(meta)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_theme_constant_override("separation", 16)
@@ -73,8 +83,23 @@ func _ready() -> void:
 
 ## Lists the unlocks this run earned ("" lines = none: the line hides).
 func set_unlocks(names: PackedStringArray) -> void:
-	unlocks.text = "New unlocks\n" + "\n".join(names) if not names.is_empty() else ""
+	unlocks.text = "Quests and unlocks\n" + "\n".join(names) if not names.is_empty() else ""
 	unlocks.visible = not names.is_empty()
+
+
+## Shows the run's Soul Ash (`ash_lines`: [label, amount] lines, SoulAsh.breakdown()), the quests
+## it advanced (`quest_lines`) and the Soul Ash now held.
+func set_rewards(ash_lines: Array, quest_lines: PackedStringArray, held: int) -> void:
+	var parts := PackedStringArray()
+	var total: int = 0
+	for p: Array in ash_lines:
+		parts.append("%s %d" % [p[0], int(p[1])])
+		total += int(p[1])
+	var text: String = "Soul Ash  +%d  (%s)   held %s" % [total, ", ".join(parts) if not parts.is_empty() else "none", ArsenalMenu._thousands(held)]
+	if not quest_lines.is_empty():
+		text += "\nQuests advanced\n" + "\n".join(quest_lines)
+	meta.text = text
+	meta.visible = true
 
 
 ## Shows the results once the run is over.

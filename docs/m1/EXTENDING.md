@@ -266,3 +266,19 @@ opens the Boss Gate at T s. `--weapons` / `--tomes`: those are always on
 an offer while a slot is free, no other new weapon / tome is offered, and the bot takes no other.
 `--evolve-at=T` evolves every eligible weapon from T s (testing). Add a summary line
 for every new system (between `summary begin` and `summary end`, deterministic).
+
+## Add a quest, a character, an Ossuary upgrade (the meta layer)
+
+- **A weapon's unlock** is still one row at the end of `UnlockData.ROWS`; it is a quest by itself (the Quests screen,
+  the banner and the results panel read `Quests.all()` = the unlock rows + `QuestData.ROWS`).
+- **A quest**: one row at the end of `QuestData.ROWS` (id, name, kind `ash` / `character` / `weapon` / `tome` / `relic`,
+  target, ash, type, value, optional `"scope": "life"`, text). `type` is any key of `Quests.counters(sim)`; a new kind
+  of goal is one more key there (read the Sim, never write it). Per-kind keys come for free: `kill_<enemy id>`,
+  `lv_<weapon id>`, `won_<character id>`.
+- **A character**: one row at the end of `CharacterData.ROWS` (starting weapon, fallback, innate id, `stats` as
+  `[Stat, flat, pct]`, tint, sprite) and a quest of kind `character` naming it. A plain stat innate is a `stats` entry;
+  anything else is one branch in `Innates.start()` / `step()` acting through `RunStats.add()` or the held weapon's stats.
+- **An Ossuary upgrade**: one row at the end of `MetaData.UPGRADES` (a stat with flat / pct per level, or a charge).
+  Never a movement stat.
+- **The Codex** reads the data tables, so new weapons, evolutions, tomes, relics and enemy kinds appear by themselves;
+  a new kind of point of interest is a row in `CodexData.PLACES` naming its counter.

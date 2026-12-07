@@ -44,6 +44,14 @@ var forced_tomes: PackedStringArray = PackedStringArray()
 var offers: int = 0
 ## Cards shown on rolled level-up offers this run, by type: new weapon, weapon +1, new tome, tome +1, gold / heal, evolve.
 var offered: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0])
+## Reroll / Banish / Skip charges left this run (GDD §5; from the Ossuary through the loadout, 0 by default).
+var charges: Dictionary = {"reroll": 0, "banish": 0, "skip": 0}
+## Charges used this run, by kind.
+var charges_used: Dictionary = {"reroll": 0, "banish": 0, "skip": 0}
+## Item ids banished this run, as keys: never offered as a new weapon or tome again.
+var banished: Dictionary = {}
+## True while the offer on screen is a rolled level-up offer (the only kind a charge acts on).
+var rolled: bool = false
 ## Cards picked per rarity this run (common, rare, epic, legendary; new weapons and fallbacks count as common).
 var picked_rarity: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
 
@@ -57,11 +65,13 @@ func queue(offer: Array[Dictionary]) -> void:
 func next(sim: Sim) -> void:
 	if not cards.is_empty():
 		return
+	rolled = false
 	if not queued.is_empty():
 		cards.assign(queued.pop_front())
 	elif pending > 0:
 		pending -= 1
 		cards = _roll(sim)
+		rolled = true
 	else:
 		return
 	offers += 1
@@ -90,6 +100,35 @@ func pick(sim: Sim, i: int) -> void:
 	cards.clear()
 
 
+## Uses a charge on the offer on screen: `kind` 0 Reroll (a fresh offer, drawn with the run's RNG),
+## 1 Banish card i (a new weapon or tome: never offered again this run, then a fresh offer for free),
+## 2 Skip (the offer closes, nothing taken). Only on a rolled level-up offer with a charge left;
+## returns true if it acted. The bot never calls it, so its runs are unchanged.
+func use_charge(sim: Sim, kind: int, i: int = 0) -> bool:
+	var key: String = ["reroll", "banish", "skip"][clampi(kind, 0, 2)]
+	if not rolled or cards.is_empty() or int(charges.get(key, 0)) <= 0:
+		return false
+	if key == "banish":
+		var c: Dictionary = cards[clampi(i, 0, cards.size() - 1)]
+		if not can_banish(c):
+			return false
+		banished[c["id"]] = true
+	charges[key] = int(charges[key]) - 1
+	charges_used[key] = int(charges_used[key]) + 1
+	if key == "skip":
+		cards.clear()
+		rolled = false
+	else:
+		cards = _roll(sim)
+		offers += 1  # a new offer on screen (the card screen rebuilds)
+	return true
+
+
+## True if card c may be banished (a new weapon or a new tome).
+static func can_banish(c: Dictionary) -> bool:
+	return String(c["type"]) in ["weapon_new", "tome_new"]
+
+
 ## Draws one rarity with the run's RNG: RARITY_ODDS, every non-common weight × (1 + Luck).
 func roll_rarity(sim: Sim) -> int:
 	var luck: float = sim.stats.value(S.Stat.LUCK)
@@ -114,7 +153,7 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 	var weapon_free: bool = ars.weapons.size() < R.WEAPON_SLOTS
 	var tome_free: bool = ars.tomes.size() < R.TOME_SLOTS
 	for row: Dictionary in W.ROWS:
-		if weapon_free and ars.weapon(row["id"]) == null and Unlocks.offerable(sim.blocked, row["id"]):
+		if weapon_free and ars.weapon(row["id"]) == null and Unlocks.offerable(sim.blocked, row["id"]) and not banished.has(row["id"]):
 			if forced_weapons.has(row["id"]):
 				forced.append({"type": "weapon_new", "id": row["id"]})
 			elif forced_weapons.is_empty():
@@ -123,7 +162,7 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 		if w.level < R.WEAPON_MAX_LEVEL:
 			pool.append({"type": "weapon_up", "id": w.id})
 	for row: Dictionary in T.ROWS:
-		if tome_free and ars.tome_level(row["id"]) == 0 and Unlocks.offerable(sim.blocked, row["id"]):
+		if tome_free and ars.tome_level(row["id"]) == 0 and Unlocks.offerable(sim.blocked, row["id"]) and not banished.has(row["id"]):
 			if forced_tomes.has(row["id"]):
 				forced.append({"type": "tome_new", "id": row["id"]})
 			elif forced_tomes.is_empty():

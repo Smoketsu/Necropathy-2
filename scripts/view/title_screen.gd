@@ -1,5 +1,7 @@
 ## TitleScreen: the small title screen (GDD §15.0 "Save, title screen, Arsenal and unlocks"):
-## the game's name, Play, Arsenal, Settings and the seed of the next run, nothing else. Plain Controls in
+## the game's name, Play, Arsenal, Ossuary, Quests, Codex, Settings, the Soul Ash held and the seed
+## of the next run (GDD §15.0 "Meta: Soul Ash, quests, the Ossuary, characters, the Codex"; Play opens
+## the character choice). Plain Controls in
 ## the HUD's look (Jersey 10, violet base, gold title); keyboard, mouse and gamepad focus move
 ## between Play, Arsenal, Settings and the seed field. Main shows it at launch and after "Title" on the
 ## results panel; `?bot` on the Web, `-- --bot`, the autotest and a Restart skip it. View only.
@@ -14,6 +16,8 @@ signal play_pressed(seed_value: int)
 signal arsenal_pressed
 ## Settings was pressed.
 signal settings_pressed
+## Ossuary, Quests or Codex was pressed (`which`: "ossuary", "quests", "codex").
+signal meta_pressed(which: String)
 
 ## The seed field (an integer; anything else plays the default seed).
 var seed_edit: LineEdit
@@ -21,6 +25,8 @@ var seed_edit: LineEdit
 var play_button: Button
 ## Seed shown in the field when the screen opens.
 var default_seed: int = 1
+## Soul Ash shown under the buttons (set before the screen enters the tree), Soul Ash.
+var ash: int = 0
 
 
 func _ready() -> void:
@@ -33,7 +39,7 @@ func _ready() -> void:
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 18)
+	v.add_theme_constant_override("separation", 10)
 	centre.add_child(v)
 	var title := Label.new()
 	title.text = U.TITLE_TEXT
@@ -45,8 +51,20 @@ func _ready() -> void:
 	play_button.pressed.connect(_play)
 	var ars: Button = _button(v, "Arsenal")
 	ars.pressed.connect(func() -> void: arsenal_pressed.emit())
+	for which: String in ["ossuary", "quests", "codex"]:
+		var mb: Button = _button(v, which.capitalize())
+		mb.pressed.connect(func() -> void: meta_pressed.emit(which))
 	var st: Button = _button(v, "Settings")
 	st.pressed.connect(func() -> void: settings_pressed.emit())
+	var ah := HBoxContainer.new()
+	ah.alignment = BoxContainer.ALIGNMENT_CENTER
+	ah.add_theme_constant_override("separation", 8)
+	v.add_child(ah)
+	MetaScreen.icon(ah, U.SOUL_ASH_ICON, 32.0, false)
+	var al := Label.new()
+	al.text = "%s Soul Ash" % ArsenalMenu._thousands(ash)
+	al.add_theme_color_override("font_color", U.SOUL)
+	ah.add_child(al)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_theme_constant_override("separation", 12)
