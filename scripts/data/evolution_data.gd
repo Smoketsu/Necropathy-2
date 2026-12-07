@@ -211,6 +211,7 @@ const ROWS: Array[Dictionary] = [
 		# Added Dec 5, 2026. Lv8 + Soul Rapture = 6 tethers × 27 dmg / 0.5 s = 324 on the strongest, bursts of 40 within
 		# 2.5 m on each kill; heal held to 6 HP/s.
 		"gains": {"tethers": 2, "heal_cap": 2, "burst": 1.5, "burst_radius": 2.5},  # TUNING (not in GDD)
+		"mult": {"damage": 1.5},  # TUNING (not in GDD)
 	},
 	{
 		"id": "lich",  # GDD §5
