@@ -1,0 +1,72 @@
+## CharacterSelect: the pre-run character choice (GDD §9 "Characters"; §15.0 "Meta: Soul Ash,
+## quests, the Ossuary, characters, the Codex"): Play on the title opens it, a card per CharacterData
+## row (portrait, name, starting weapon, innate, line), and picking an open one starts the run with
+## it and remembers it in the save. A locked character shows its quest and progress instead and
+## cannot be picked. The remembered character has focus when the screen opens (keyboard, mouse and
+## gamepad focus move along the cards). View only.
+class_name CharacterSelect
+extends MetaScreen
+
+const CD := preload("res://scripts/data/character_data.gd")
+
+## An open character was picked: start the run with it.
+signal chosen(id: String)
+
+
+func _build() -> void:
+	heading.text = "Choose your necromancer"
+	var centre := CenterContainer.new()
+	centre.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(centre)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	centre.add_child(h)
+	var focus: Button = null
+	for row: Dictionary in CD.ROWS:
+		var b: Button = _card(h, row)
+		if focus == null or (row["id"] == save.character and not b.disabled):
+			focus = b
+	focus.call_deferred("grab_focus")
+
+
+func _card(parent: Control, row: Dictionary) -> Button:
+	var id: String = row["id"]
+	var open: bool = Quests.character_open(id, save.earned)
+	var b := Button.new()
+	b.custom_minimum_size = U.CHARACTER_CARD
+	b.disabled = not open
+	b.pressed.connect(func() -> void:
+		save.character = id
+		save.save()
+		chosen.emit(id))
+	parent.add_child(b)
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 12
+	v.offset_right = -12
+	v.offset_top = 12
+	v.offset_bottom = -12
+	v.add_theme_constant_override("separation", 6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	var p: TextureRect = MetaScreen.icon(v, row["sprite"], U.CHARACTER_PORTRAIT, not open)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	MetaScreen.text(v, row["name"], U.SIZE_BODY, U.GOLD if open else U.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var lines := PackedStringArray()
+	if open:
+		lines.append("Starts with %s" % Quests.item_name("weapon", Loadout.start_weapon(row)))
+		lines.append(row["innate_text"])
+		lines.append(row["desc"])
+	else:
+		var q: Dictionary = Quests.character_quest(id)
+		var got: int = Quests.progress(q, {}, save.best, save.totals)
+		lines.append("Locked")
+		lines.append("Quest: %s" % q["name"])
+		lines.append("%s  %d / %d" % [q["text"], got, int(q["value"])])
+	var d: Label = MetaScreen.text(v, "\n".join(lines), U.SIZE_SMALL, Color(0.9, 0.9, 0.9) if open else U.MUTED)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.custom_minimum_size = Vector2(U.CHARACTER_CARD.x - 24, 0)
+	for c: Control in v.get_children():
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b

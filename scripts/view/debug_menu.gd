@@ -7,7 +7,8 @@
 ## effects and 3D model switches since the settings pass), with
 ## readouts (FPS, frame time, enemies, shots, effects, seed). Lists are built from the data
 ## tables, so new weapons, tomes, relics and kinds appear by themselves. The Run tab also holds
-## the save's Unlock all and Reset save (asks first). While it is open Main
+## the save's Unlock all, +1000 Soul Ash, Complete all quests (none marks the save: Unlock all never
+## did) and Reset save (asks first). While it is open Main
 ## does not step the sim (the run pauses) and the mouse is free; every action is one
 ## DebugCheats call on the sim between ticks. View only otherwise.
 class_name DebugMenu
@@ -246,8 +247,14 @@ func _player_tab(tabs: TabContainer) -> void:
 	_button(h, "Unlock all", "every achievement earned (saved; the next run offers everything)", func() -> void:
 		save.unlock_all()
 		save.save())
+	_button(h, "+%d Soul Ash" % MetaData.DEBUG_ASH, "+%d Soul Ash (saved)" % MetaData.DEBUG_ASH, func() -> void:
+		save.earn_ash(MetaData.DEBUG_ASH)
+		save.save())
+	_button(h, "Complete all quests", "every quest earned, no Soul Ash paid (saved)", func() -> void:
+		save.complete_all()
+		save.save())
 	var confirm := ConfirmationDialog.new()
-	confirm.dialog_text = "Erase every achievement, best and weapon switch?"
+	confirm.dialog_text = "Erase every achievement, quest, best, total, Soul Ash, Ossuary level, Codex entry and weapon switch?"
 	confirm.ok_button_text = "Reset"
 	confirm.confirmed.connect(func() -> void:
 		save.reset()

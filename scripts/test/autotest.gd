@@ -50,7 +50,11 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 			start_stage = clampi(int(a.get_slice("=", 1)), 1, StageData.STAGES.size())
 		elif a.begins_with("--stages="):
 			stages = clampi(int(a.get_slice("=", 1)), 1, StageData.STAGES.size())
-	var sim := Sim.new(seed_value, start_stage)
+	var character: String = CharacterData.DEFAULT  # --character=ID: the run's character (default the Gravecaller, the baseline)
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--character="):
+			character = a.get_slice("=", 1)
+	var sim := Sim.new(seed_value, start_stage, Loadout.build(character, {}))  # nothing bought: the autotest never reads the save
 	sim.last_stage = clampi(start_stage + stages - 1, start_stage, StageData.STAGES.size())
 	if is_equal_approx(seconds, RUN_SECONDS):
 		seconds *= float(sim.last_stage - start_stage + 1)  # the default length covers every stage played
@@ -209,6 +213,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	_map_lines(sim, bot)
 	_enemy_lines(sim)
 	_unlock_line(sim)
+	_meta_line(sim)
 	print("health: stuck_units=%d nan_ticks=%d" % [sim.stuck_max, sim.nan_ticks])
 	print("summary end")
 	print("perf: %.3f ms/tick (wall time, not part of the summary)" % [float(usec) / 1000.0 / float(maxi(1, sim.ticks))])
@@ -350,3 +355,26 @@ static func _unlock_line(sim: Sim) -> void:
 			would.append(row["id"])
 	print("unlocks: offerable=%d/%d locked_on_fresh_save=%d would_earn=%s counters=%s" % [n, all, Unlocks.blocked_set(UD.ROWS, {}, {}).size(),
 			",".join(would) if not would.is_empty() else "none", Unlocks.counters(sim)])
+
+
+## The meta layer's line (GDD §9): the character, the Soul Ash this run would earn (its breakdown),
+## and, against a fresh save, the quests it would complete and how many more it advanced. Never reads
+## or writes the save.
+static func _meta_line(sim: Sim) -> void:
+	var c: Dictionary = Quests.counters(sim)
+	var lines: Array = SoulAsh.breakdown(c, sim.cheated)
+	var parts := PackedStringArray()
+	for p: Array in lines:
+		parts.append("%s %d" % [String(p[0]).to_lower(), int(p[1])])
+	var done := PackedStringArray()
+	var advanced: int = 0
+	if not sim.cheated:
+		for q: Dictionary in Quests.all():
+			var v: int = Quests.progress(q, c, {}, {})
+			if v >= int(q["value"]):
+				done.append(q["id"])
+			elif v > 0:
+				advanced += 1
+	print("meta: character=%s innate=%s ash=%d (%s) quests_done=%d/%d [%s] quests_advanced=%d charges_used=%s" % [sim.character,
+			sim.innate if sim.innate != "" else "none", SoulAsh.total(lines), ", ".join(parts), done.size(), Quests.all().size(),
+			",".join(done), advanced, sim.level_ups.charges_used])

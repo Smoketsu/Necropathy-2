@@ -79,6 +79,17 @@
 ##      a beam (BossKit.in_lane) hits feet on the ground along its line, not beside it nor feet hopping
 ##      over it; a Judgment (BossKit.judged) hits inside the judged ground but not in a safe disc nor
 ##      outside it; the Last Light's ring (BossKit.outside_wall) burns grounded feet outside it only.
+##  26. Meta save (GDD §15.0 "Meta: ..."): the version-2 round trip (Soul Ash, Ossuary levels, totals,
+##      Codex, character); a version-1 file migrates keeping its unlocks, bests, switches and settings.
+##  27. Soul Ash and the Ossuary: the earn formula line by line (none when cheated); buying spends the
+##      price, a too-poor buy and a buy past the top level are refused; Refund all returns every Soul Ash.
+##  28. Quests: run and lifetime conditions, progress, every row well formed and unique, the unlock rows
+##      are quests, Soul Ash and character rewards never enter the blocked set, the counters exist.
+##  29. Characters: the Gravecaller's loadout is the baseline run; every row starts with a real weapon (a
+##      missing one takes its fallback); the Houndmaster's extra hound; the Bone Oracle's speed damage
+##      comes and goes through RunStats; Ossuary levels reach the loadout.
+##  30. Reroll / Banish / Skip: the same seed and the same uses give the same offers, one charge each, a
+##      banished item is never offered again, nothing happens without a charge.
 class_name SelfCheck
 extends RefCounted
 
@@ -120,6 +131,11 @@ static func run() -> int:
 	_boss_strikes()
 	_level_caps()
 	_evolution_routes()
+	_meta_save()
+	_meta_ash_and_shop()
+	_meta_quests()
+	_meta_characters()
+	_meta_charges()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -1152,3 +1168,166 @@ static func _evolution_routes() -> void:
 	var gap: float = Vector2(boss_c.pos.x - mb.portal.pos.x, boss_c.pos.z - mb.portal.pos.z).length() if boss_c != null and mb.portal != null else 0.0
 	_check(drop != null and drop.free and Vector2(drop.pos.x - 20.0, drop.pos.z - 20.0).length() < 0.01 and boss_c != null and boss_c.free
 			and gap > mb.portal.radius + boss_c.radius - 0.01, "the miniboss drops a free coffin where it fell; the boss's stands beside the portal (%.1f m)" % gap)
+
+
+## Meta (GDD §15.0 "Meta: ..."): the version-2 save round trip (Soul Ash, upgrades, totals, codex,
+## character) and the migration of a version-1 file (achievements, bests, switches and settings kept).
+static func _meta_save() -> void:
+	var p: String = OS.get_cache_dir().path_join("necropathy2_selfcheck_meta.cfg")
+	var a := SaveGame.new()
+	a.path = p
+	a.earned = {"q_kills100": true}
+	a.ash = 1234
+	a.ash_earned = 2000
+	a.upgrades = {"might": 2, "reroll": 1}
+	a.totals = {"kills": 5000, "runs": 3}
+	a.codex = {"enemy:recruit": 40, "weapon:shadow_bolt": 2}
+	a.character = "houndmaster"
+	var wrote: bool = a.save()
+	var b: SaveGame = SaveGame.load_from(p)
+	var same: bool = wrote and b.earned == a.earned and b.ash == 1234 and b.ash_earned == 2000 and b.upgrades == a.upgrades \
+			and b.totals == a.totals and b.codex == a.codex and b.character == "houndmaster"
+	var cf := ConfigFile.new()  # a version-1 file as M1 wrote it
+	cf.set_value("meta", "version", 1)
+	cf.set_value("earned", "ach_kills", true)
+	cf.set_value("best", "kills", 640)
+	cf.set_value("weapons_off", "test_weapon", true)
+	cf.set_value("settings", "version", SettingsData.VERSION)
+	cf.set_value("settings", "fov", 80.0)
+	cf.save(p)
+	var m: SaveGame = SaveGame.load_from(p)
+	var migrated: bool = m.earned == {"ach_kills": true} and m.best == {"kills": 640} and m.weapon_off == {"test_weapon": true} \
+			and is_equal_approx(float(m.settings["fov"]), 80.0) and m.ash == 0 and m.upgrades.is_empty() and m.character == "gravecaller"
+	m.save()
+	var again: SaveGame = SaveGame.load_from(p)
+	var vf := ConfigFile.new()
+	vf.load(p)
+	var rewritten: bool = again.earned == m.earned and int(vf.get_value("meta", "version", -1)) == UnlockData.SAVE_VERSION
+	SaveGame.erase(p)
+	_check(same and migrated and rewritten, "meta save: v2 round trip %s, v1 file migrated (unlocks, bests, switches, settings kept) %s, rewritten as v%d %s" % [same, migrated, UnlockData.SAVE_VERSION, rewritten])
+
+
+## Meta: Soul Ash earn maths (MetaData numbers), and the Ossuary's prices, purchase and refund.
+static func _meta_ash_and_shop() -> void:
+	var MD := preload("res://scripts/data/meta_data.gd")
+	var c: Dictionary = {"kills": 1000, "boss_kills": 2, "minibosses": 1, "stages_cleared": 3, "won": 1, "curses": 2}
+	var sub: int = int(floor(1000.0 * MD.ASH_PER_KILL)) + 2 * MD.ASH_PER_BOSS + MD.ASH_PER_MINIBOSS + 3 * MD.ASH_PER_STAGE + MD.ASH_VICTORY
+	var want: int = sub + int(floor(float(sub) * MD.ASH_PER_CURSE * 2.0))
+	var lines: Array = SoulAsh.breakdown(c, false)
+	var ash_ok: bool = SoulAsh.total(lines) == want and SoulAsh.breakdown(c, true).is_empty() and SoulAsh.breakdown({}, false).is_empty()
+	var sg := SaveGame.new()
+	var u: Dictionary = Ossuary.row("might")
+	sg.ash = Ossuary.price(u, 0) + Ossuary.price(u, 1) + 5
+	var b1: bool = Ossuary.buy(sg, "might")
+	var b2: bool = Ossuary.buy(sg, "might")
+	var b3: bool = Ossuary.buy(sg, "might")  # 5 Soul Ash left: too poor
+	var buy_ok: bool = b1 and b2 and not b3 and sg.ash == 5 and int(sg.upgrades["might"]) == 2 \
+			and Ossuary.price(u, 1) == int(round(float(u["base"]) * float(u["growth"])))
+	var back: int = Ossuary.refund_all(sg)
+	var refund_ok: bool = back == Ossuary.price(u, 0) + Ossuary.price(u, 1) and sg.ash == back + 5 and sg.upgrades.is_empty()
+	sg.ash = 1000000
+	for k in 20:
+		Ossuary.buy(sg, "skip")
+	var cap_ok: bool = int(sg.upgrades["skip"]) == int(Ossuary.row("skip")["max"])
+	var full: int = 0
+	for r: Dictionary in MD.UPGRADES:
+		full += Ossuary.spent_on(r, int(r["max"]))
+	_check(ash_ok and buy_ok and refund_ok and cap_ok, "meta ash and shop: Soul Ash %d = %d (none when cheated) %s, buy / too poor %s, refund all %s, top level %s; whole shop %d Soul Ash" % [SoulAsh.total(lines), want, ash_ok, buy_ok, refund_ok, cap_ok, full])
+
+
+## Meta: quest conditions (run and lifetime scope), every quest row well formed and unique, unlock rows
+## included as quests, the blocked set ignoring Soul Ash and character rewards.
+static func _meta_quests() -> void:
+	var run_q: Dictionary = {"id": "t_run", "type": "kills", "value": 100}
+	var life_q: Dictionary = {"id": "t_life", "type": "kills", "value": 100, "scope": "life"}
+	var met_run: bool = Quests.newly_met([run_q], {"kills": 100}, {}, {}).size() == 1 and Quests.newly_met([run_q], {"kills": 99}, {}, {"kills": 500}).is_empty()
+	var met_life: bool = Quests.newly_met([life_q], {"kills": 40}, {}, {"kills": 60}).size() == 1 and Quests.newly_met([life_q], {"kills": 40}, {}, {"kills": 59}).is_empty()
+	var earned_skip: bool = Quests.newly_met([run_q], {"kills": 500}, {"t_run": true}, {}).is_empty()
+	var prog: bool = Quests.progress(run_q, {"kills": 30}, {"kills": 70}, {}) == 70 and Quests.progress(life_q, {"kills": 30}, {}, {"kills": 50}) == 80 \
+			and Quests.progress(run_q, {"kills": 900}, {}, {}) == 100
+	var ids: Dictionary = {}
+	var rows_ok: bool = true
+	for q: Dictionary in Quests.all():
+		rows_ok = rows_ok and not ids.has(q["id"]) and String(q["kind"]) in ["ash", "character", "weapon", "tome", "relic"] and int(q["value"]) > 0 \
+				and String(q["text"]) != "" and (q["kind"] != "ash" or int(q.get("ash", 0)) > 0)
+		ids[q["id"]] = true
+	var unlocks_in: bool = Quests.all().size() == UnlockData.ROWS.size() + QuestData.ROWS.size() and Quests.all()[0]["id"] == UnlockData.ROWS[0]["id"]
+	var blocked: Dictionary = Unlocks.blocked_set(Quests.all(), {}, {})
+	var block_ok: bool = blocked.size() == Unlocks.blocked_set(UnlockData.ROWS, {}, {}).size() and not blocked.has("bone_oracle") and not blocked.has("")
+	var sim := Sim.new(1)
+	var c: Dictionary = Quests.counters(sim)
+	var keys_ok: bool = c.has("kills") and c["won_gravecaller"] == 0 and c["runs"] == 1 and c["lv_shadow_bolt"] == 1 and c["nospell_stages"] == 0 and c["coffins"] == 0
+	_check(met_run and met_life and earned_skip and prog and rows_ok and unlocks_in and block_ok and keys_ok,
+			"meta quests: run %s, lifetime %s, earned skipped %s, progress %s, %d rows well formed %s, unlock rows are quests %s, blocked set ignores ash / character rewards %s, counters %s" % [met_run, met_life, earned_skip, prog, Quests.all().size(), rows_ok, unlocks_in, block_ok, keys_ok])
+
+
+## Meta: character rows and the loadout (the Gravecaller is the baseline; the fallback weapon; the innates).
+static func _meta_characters() -> void:
+	var base := Sim.new(5)
+	var grave := Sim.new(5, 1, Loadout.build("gravecaller", {}))
+	var same: bool = grave.arsenal.weapons[0].id == base.arsenal.weapons[0].id and grave.max_hp == base.max_hp and grave.stats.version == base.stats.version \
+			and grave.rng.randi() == base.rng.randi() and grave.innate == ""
+	var rows_ok: bool = true
+	for row: Dictionary in CharacterData.ROWS:
+		var start: String = Loadout.start_weapon(row)
+		rows_ok = rows_ok and Loadout.weapon_exists(start) and Loadout.character_row(row["id"]) == row
+	var witch: Dictionary = {"weapon": "no_such_weapon", "fallback": "soul_chains"}
+	var fallback_ok: bool = Loadout.start_weapon(witch) == "soul_chains"
+	var hounds := Sim.new(5, 1, Loadout.build("houndmaster", {}))
+	var plain_hounds: int = int(WeaponData.ROWS.filter(func(r: Dictionary) -> bool: return r["id"] == "bone_hounds")[0]["base"]["ghosts"])
+	var hound_ok: bool = hounds.arsenal.weapon("bone_hounds") != null and int(hounds.arsenal.weapon("bone_hounds").stats["ghosts"]) == plain_hounds + CharacterData.HOUNDMASTER_EXTRA_HOUNDS
+	var oracle := Sim.new(5, 1, Loadout.build("bone_oracle", {"might": 1}))
+	var d0: float = oracle.stats.value(StatData.Stat.DAMAGE)
+	oracle.motor.vel = Vector3(25.0, 0.0, 0.0)
+	Innates.step(oracle)
+	var d1: float = oracle.stats.value(StatData.Stat.DAMAGE)
+	oracle.motor.vel = Vector3.ZERO
+	Innates.step(oracle)
+	var oracle_ok: bool = is_equal_approx(d0, 1.04) and is_equal_approx(d1, 1.04 + 0.15) and is_equal_approx(oracle.stats.value(StatData.Stat.DAMAGE), d0) \
+			and is_equal_approx(oracle.max_hp, 90.0)
+	var shop := Loadout.build("gravecaller", {"vigor": 2, "reroll": 3, "skip": 9})
+	var shop_ok: bool = shop["charges"]["reroll"] == 3 and shop["charges"]["skip"] == 3 and is_equal_approx(Sim.new(5, 1, shop).max_hp, 116.0)
+	_check(same and rows_ok and fallback_ok and hound_ok and oracle_ok and shop_ok,
+			"meta characters: Gravecaller = baseline %s, rows start with a real weapon %s, fallback %s, Houndmaster +1 hound %s, Bone Oracle speed damage %s, Ossuary loadout %s" % [same, rows_ok, fallback_ok, hound_ok, oracle_ok, shop_ok])
+
+
+## Meta: Reroll / Banish / Skip are deterministic (the same seed and the same uses give the same offers),
+## spend one charge each, act only with a charge, and a banished item is never offered again.
+static func _meta_charges() -> void:
+	var lo: Dictionary = Loadout.build("gravecaller", {"reroll": 3, "banish": 3, "skip": 3})
+	var offers: Array = []
+	for n in 2:
+		var sim := Sim.new(9, 1, lo)
+		sim.collect(Pickups.CRYSTAL, sim.xp_needed() * 3.0)
+		sim.step(PlayerInput.new())
+		var seen: Array = [sim.level_ups.cards.map(func(c: Dictionary) -> String: return c["id"])]
+		sim.use_charge(0)
+		seen.append(sim.level_ups.cards.map(func(c: Dictionary) -> String: return c["id"]))
+		var bi: int = -1
+		for i in sim.level_ups.cards.size():
+			if LevelUps.can_banish(sim.level_ups.cards[i]) and bi < 0:
+				bi = i
+		var banished_id: String = sim.level_ups.cards[bi]["id"] if bi >= 0 else ""
+		if bi >= 0:
+			sim.use_charge(1, bi)
+		seen.append(sim.level_ups.cards.map(func(c: Dictionary) -> String: return c["id"]))
+		sim.use_charge(2)
+		seen.append([sim.state, sim.level_ups.charges.duplicate(), banished_id])
+		var never: bool = true
+		for k in 200:
+			for c: Dictionary in sim.level_ups._roll(sim):
+				never = never and not (c["id"] == banished_id and String(c["type"]).ends_with("_new"))
+		seen.append(never)
+		offers.append(seen)
+	var same: bool = offers[0] == offers[1]
+	var spent: Dictionary = offers[0][3][1]
+	var spent_ok: bool = spent["reroll"] == 2 and spent["skip"] == 2 and spent["banish"] == (2 if offers[0][3][2] != "" else 3)
+	var never_ok: bool = offers[0][4] == true
+	var none := Sim.new(9)
+	none.collect(Pickups.CRYSTAL, none.xp_needed())
+	none.step(PlayerInput.new())
+	var before: Array = none.level_ups.cards.duplicate()
+	none.use_charge(0)
+	none.use_charge(2)
+	var no_charge_ok: bool = none.level_ups.cards == before and none.state == Sim.State.CARDS
+	_check(same and spent_ok and never_ok and no_charge_ok, "meta charges: same seed same rerolls / banish / skip %s, one charge each %s, banished never offered %s, nothing without a charge %s" % [same, spent_ok, never_ok, no_charge_ok])

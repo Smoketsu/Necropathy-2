@@ -118,3 +118,22 @@ const ALTAR_MARK_COLOR: Color = Color(1.0, 0.8, 0.3, 0.9)  # TUNING (not in GDD)
 const ALTAR_MARKER_HEIGHT: float = 3.0  # TUNING (not in GDD)
 ## Seconds the altar's won / failed banner stays on screen, s (sim time).
 const ALTAR_BANNER_TIME: float = 4.0  # TUNING (not in GDD)
+
+# --- The meta screens (GDD §10, §15.0 "Meta: Soul Ash, quests, the Ossuary, characters, the Codex") ---
+
+## Panel size of the Ossuary, Quests, Codex and character screens, px (fits 1280×720 with margins).
+const META_SIZE: Vector2 = Vector2(1080, 640)  # TUNING (not in GDD)
+## Icon size in the meta screens' rows, px.
+const META_ICON: float = 40.0  # TUNING (not in GDD)
+## Width of a name column in the meta screens' rows, px.
+const META_NAME_WIDTH: float = 300.0  # TUNING (not in GDD)
+## Width of a quest's progress bar, px.
+const QUEST_BAR_WIDTH: float = 180.0  # TUNING (not in GDD)
+## Size of one character card on the character screen, px.
+const CHARACTER_CARD: Vector2 = Vector2(240, 340)  # TUNING (not in GDD)
+## Portrait height on a character card, px (the sprite scaled with nearest filtering).
+const CHARACTER_PORTRAIT: float = 150.0  # TUNING (not in GDD)
+## Icon of Soul Ash (from the first game).
+const SOUL_ASH_ICON: String = "res://assets/icons/soul_ash.png"  # TUNING (not in GDD)
+## Codex: entries per row of its grid.
+const CODEX_COLUMNS: int = 2  # TUNING (not in GDD)

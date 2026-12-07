@@ -1,7 +1,11 @@
 ## CardScreen: the level-up card screen (GDD §5). While the Sim shows an offer it
 ## dims the view and shows the cards (icon, name, "New" or the next level, rarity in
 ## its colour, the gain (an Evolve card in gold), and a small gold line with the evolution progress when the card has one); the player picks with the mouse or keys 1-3 and the
-## screen emits `picked`. Main hands the pick to Sim.pick(). It only reads the Sim.
+## screen emits `picked`. Main hands the pick to Sim.pick(). On a level-up offer with Ossuary charges
+## (GDD §5, §15.0 "Meta: Soul Ash, quests, the Ossuary, characters, the Codex") a row of Reroll /
+## Banish / Skip buttons with the charges left shows under the cards (keys R, B, S); Banish arms a
+## mode in which the next new-weapon or new-tome card clicked is banished. They emit `charge_used`,
+## which Main hands to Sim.use_charge(). It only reads the Sim.
 class_name CardScreen
 extends Control
 
@@ -11,6 +15,15 @@ const R := preload("res://scripts/data/run_data.gd")
 ## The player picked card `index` of the offer on screen.
 signal picked(index: int)
 
+## A charge was used: `kind` 0 reroll / 1 banish card `index` / 2 skip.
+signal charge_used(kind: int, index: int)
+
+## The Reroll / Banish / Skip row (hidden without charges or on an offer they do not act on).
+var charge_row: HBoxContainer
+## True while Banish is armed: the next banishable card clicked is banished, not picked.
+var banishing: bool = false
+## The cards on screen (for Banish mode).
+var shown_cards: Array[Dictionary] = []
 ## LevelUps.offers of the offer the cards were built for (-1 = none).
 var shown_offer: int = -1
 ## The row of card buttons.
@@ -40,6 +53,10 @@ func _ready() -> void:
 	row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	box.add_child(row)
+	charge_row = HBoxContainer.new()
+	charge_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	charge_row.add_theme_constant_override("separation", 16)
+	box.add_child(charge_row)
 	var hint := Label.new()
 	hint.text = "Click a card or press 1-3"
 	hint.add_theme_font_size_override("font_size", U.SIZE_SMALL)
@@ -55,6 +72,9 @@ func update(sim: Sim) -> void:
 	if not on or shown_offer == sim.level_ups.offers:
 		return
 	shown_offer = sim.level_ups.offers
+	banishing = false
+	shown_cards = sim.level_ups.cards.duplicate()
+	_charges(sim.level_ups)
 	title.text = "Level %d" % sim.level
 	for c in row.get_children():
 		row.remove_child(c)
@@ -70,7 +90,52 @@ func _input(event: InputEvent) -> void:
 	var k: int = ke.physical_keycode if ke.physical_keycode != KEY_NONE else ke.keycode
 	if k >= KEY_1 and k < KEY_1 + row.get_child_count():
 		get_viewport().set_input_as_handled()
-		picked.emit(k - KEY_1)
+		_click(k - KEY_1)
+	elif charge_row.visible and k in [KEY_R, KEY_B, KEY_S]:
+		get_viewport().set_input_as_handled()
+		_charge([KEY_R, KEY_B, KEY_S].find(k))
+
+
+## A card was clicked: banished while Banish is armed (and it can be), else picked.
+func _click(i: int) -> void:
+	if banishing:
+		if LevelUps.can_banish(shown_cards[i]):
+			charge_used.emit(1, i)
+		return
+	picked.emit(i)
+
+
+## A charge button (or its key): Reroll and Skip act at once, Banish arms or disarms its mode.
+func _charge(kind: int) -> void:
+	var b: Button = charge_row.get_child(kind) as Button
+	if b.disabled:
+		return
+	if kind == 1:
+		banishing = not banishing
+		b.text = b.text.trim_suffix("  (pick a new card)") + ("  (pick a new card)" if banishing else "")
+		return
+	charge_used.emit(kind, 0)
+
+
+## Rebuilds the charge buttons for `lu`'s offer; hidden when it holds no charge or the offer is not a level-up's.
+func _charges(lu: LevelUps) -> void:
+	for c in charge_row.get_children():
+		charge_row.remove_child(c)
+		c.queue_free()
+	var any: bool = false
+	for kind in 3:
+		var key: String = ["reroll", "banish", "skip"][kind]
+		var n: int = int(lu.charges.get(key, 0))
+		any = any or n > 0
+		var b := Button.new()
+		b.text = "%s %d  [%s]" % [key.capitalize(), n, "RBS"[kind]]
+		b.focus_mode = Control.FOCUS_NONE
+		b.disabled = n <= 0 or (kind == 1 and not lu.cards.any(func(c: Dictionary) -> bool: return LevelUps.can_banish(c)))
+		b.add_theme_font_size_override("font_size", U.SIZE_BODY)
+		var k: int = kind
+		b.pressed.connect(func() -> void: _charge(k))
+		charge_row.add_child(b)
+	charge_row.visible = any and lu.rolled
 
 
 func _card(c: Dictionary, i: int) -> Button:
@@ -92,7 +157,7 @@ func _card(c: Dictionary, i: int) -> Button:
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", hover)
-	b.pressed.connect(func() -> void: picked.emit(i))
+	b.pressed.connect(func() -> void: _click(i))
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.offset_left = 16

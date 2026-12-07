@@ -78,6 +78,8 @@ var player_loco: float = 0.0
 var player_slide: float = 0.0
 ## View time of the necromancer's latest cast animation, s.
 var cast_at: float = -1e9
+## The necromancer model's albedo multiplier (the character's CharacterData "tint"; set by Main).
+var player_tint: Color = Color(1, 1, 1)
 ## The necromancer model's own material copy (its emission is the hurt flash).
 var player_mat: StandardMaterial3D = null
 ## The sim's damage taken when last seen, HP (a rise means the necromancer was hurt).
@@ -230,6 +232,7 @@ func put_player(m: NecroMotor, p: Vector3, taken: float, cast: bool = false) -> 
 		player = _instance(MD.PLAYER_MODEL)
 		player_tree = _tree(player, true)
 		player_mat = _glow_material(player)
+		player_mat.albedo_color *= player_tint
 		player_yaw = _yaw_of(m.facing)
 		last_taken = taken
 	if taken > last_taken and view_t - hurt_at >= FX.HURT_REPEAT:

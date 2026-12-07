@@ -177,7 +177,13 @@ func _ready() -> void:
 	start_gold_arg = start_gold
 	var web_bot: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("bot")
 	var want_bot: bool = args.has("--bot") or web_bot
-	if want_bot or skip_title or shot.path != "":
+	var shot_menu: String = ""  # `--shot-menu=title|characters|ossuary|quests|codex|cards|results` (with --shot=FILE): a meta screen's screenshot
+	for a: String in args:
+		if a.begins_with("--shot-menu="):
+			shot_menu = a.get_slice("=", 1)
+	if shot_menu != "":
+		_shot_menu(shot_menu, seed_value)
+	elif want_bot or skip_title or shot.path != "":
 		skip_title = false
 		_start_run(seed_value, want_bot)
 	else:
@@ -200,7 +206,13 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--stage="):
 			start_stage = clampi(int(a.get_slice("=", 1)), 1, StageData.STAGES.size())
-	sim = Sim.new(seed_value, start_stage)
+	var character: String = save.character  # the remembered choice; `--character=ID` (testing) overrides it
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--character="):
+			character = a.get_slice("=", 1)
+	if not Quests.character_open(character, save.earned) and not a_flag("--character="):
+		character = CharacterData.DEFAULT  # a locked one (e.g. after a reset): the baseline
+	sim = Sim.new(seed_value, start_stage, Loadout.build(character, save.upgrades))  # the loadout: plain data fixed here
 	sim.blocked = save.blocked()
 	if with_bot:
 		bot = Bot.new()
@@ -211,10 +223,13 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	sim.level_ups.forced_tomes = start_tomes
 	cam_pivot = sim.motor.pos
 	_build_world()
+	var crow: Dictionary = Loadout.character_row(sim.character)
 	sprites = WorldSprites.new()
 	sprites.ring_pos = sim.motor.pos
+	sprites.player_sprite = crow["sprite"]
 	add_child(sprites)
 	models_node = WorldModels.new()  # the four figures that are rigged models (ModelData)
+	models_node.player_tint = crow["tint"]  # every character uses the necromancer model, tinted, until models exist
 	sprites.models = models_node
 	add_child(models_node)
 	marks = HazardMarks.new()
@@ -248,7 +263,26 @@ func _show_title(seed_value: int) -> void:
 	sfx.set_music("title")
 	var title := TitleScreen.new()
 	title.default_seed = seed_value
-	title.play_pressed.connect(func(s: int) -> void: _start_run(s, false))
+	title.ash = save.ash
+	title.play_pressed.connect(func(s: int) -> void:
+		title.visible = false
+		var pick := CharacterSelect.new()
+		pick.save = save
+		pick.chosen.connect(func(_id: String) -> void: _start_run(s, false))
+		pick.closed.connect(func() -> void:
+			pick.queue_free()
+			title.visible = true
+			title.play_button.grab_focus())
+		root.add_child(pick))
+	title.meta_pressed.connect(func(which: String) -> void:
+		title.visible = false
+		var screen: MetaScreen = {"ossuary": OssuaryMenu, "quests": QuestsMenu, "codex": CodexMenu}[which].new()
+		screen.save = save
+		screen.closed.connect(func() -> void:  # rebuild the title: its Soul Ash may have changed
+			title_layer.queue_free()
+			title_layer = null
+			_show_title(int(title.seed_edit.text) if title.seed_edit.text.is_valid_int() else seed_value))
+		root.add_child(screen))
 	title.arsenal_pressed.connect(func() -> void:
 		title.visible = false
 		var menu := ArsenalMenu.new()
@@ -264,6 +298,56 @@ func _show_title(seed_value: int) -> void:
 			title.visible = true
 			title.play_button.grab_focus()))
 	root.add_child(title)
+
+
+## Testing (documentation screenshots): shows the title (or, for "cards" / "results", a run) with a staged in-memory save (some Soul Ash,
+## quests, Ossuary levels and Codex entries; never written), opens screen `which` on it, saves the
+## frame to the --shot path after --shot-after s and quits.
+func _shot_menu(which: String, seed_value: int) -> void:
+	save.path = OS.get_cache_dir().path_join("necropathy2_shot_save.cfg")  # never the real save
+	save.earn_ash(2480)
+	save.upgrades = {"vigor": 3, "might": 1, "reroll": 2}
+	for q: Dictionary in Quests.all().slice(0, 22):
+		save.earned[q["id"]] = true
+	save.best = {"kills": 3400, "level": 41, "top_speed": 38, "hop_chain": 22, "coffins": 6, "curses": 2, "lv_bone_hounds": 5}
+	save.totals = {"runs": 7, "kills": 12000, "coffins": 21, "jars": 80}
+	save.character = "bone_oracle"
+	for k: String in ["weapon:shadow_bolt", "weapon:bone_spear", "weapon:skeleton_warrior", "evo:shadow_bolt", "tome:damage", "tome:area",
+			"relic:martyrs_nail", "enemy:recruit", "enemy:footman", "enemy:purifier", "enemy:alaric", "enemy:cathedral_guardian", "poi:coffin", "poi:font"]:
+		save.codex[k] = 12
+	if which == "cards" or which == "results":  # in a run: the charge row on a level-up offer, or the results panel
+		save.upgrades = {"reroll": 2, "banish": 1, "skip": 3}
+		_start_run(seed_value, false)
+		if which == "cards":
+			sim.collect(Pickups.CRYSTAL, sim.xp_needed())  # one level's XP through the one XP path: an offer opens
+		else:
+			sim.kills = 1840  # staged tallies for the panel's Soul Ash lines, then death on the next tick
+			sim.spawner.killed[sim.spawner.kind_index("cathedral_guardian")] = 1
+			sim.hp = 0.0
+	else:
+		_show_title(seed_value)
+	if title_layer == null:
+		get_tree().create_timer(shot.after).timeout.connect(func() -> void:
+			get_viewport().get_texture().get_image().save_png(shot.path)
+			get_tree().quit())
+		return
+	var root: Control = title_layer.get_child(0)
+	var title: TitleScreen = root.get_child(0)
+	if which == "characters":
+		title.play_pressed.emit(seed_value)
+	elif which != "title":
+		title.meta_pressed.emit(which)
+	get_tree().create_timer(shot.after).timeout.connect(func() -> void:
+		get_viewport().get_texture().get_image().save_png(shot.path)
+		get_tree().quit())
+
+
+## True if any command-line user argument begins with `prefix`.
+static func a_flag(prefix: String) -> bool:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with(prefix):
+			return true
+	return false
 
 
 ## Opens the Settings screen on `parent` over `backdrop`; `on_close` runs after it closes and saves.
@@ -300,26 +384,60 @@ func _apply_settings() -> void:
 	sprites.models = models_node if on else null
 
 
-## Earns every achievement this run's counters meet (not in a run that used a debug cheat), saves,
-## and queues its banner; at the end of the run also records the best counters, once.
+## Completes every quest this run's counters meet (Quests; the unlock rows are quests too; not in a
+## run that used a debug cheat): earns it, pays its Soul Ash, saves and queues its banner. At the end
+## of the run, once: the bests and lifetime totals, the Codex, the run's Soul Ash (none if cheated),
+## and the results panel's Soul Ash and quest lines.
 func _check_unlocks() -> void:
 	if sim.cheated or run_recorded:
 		return
-	var c: Dictionary = Unlocks.counters(sim)
-	var got: Array[Dictionary] = Unlocks.newly_met(UD.ROWS, c, save.earned)
-	for row: Dictionary in got:
-		save.earned[row["id"]] = true
-		var line: String = "Unlocked: %s  (%s)" % [_target_name(row), row["name"]]
+	var c: Dictionary = Quests.counters(sim)
+	var got: Array[Dictionary] = Quests.newly_met(Quests.all(), c, save.earned, save.totals)
+	for q: Dictionary in got:
+		save.earned[q["id"]] = true
+		if q["kind"] == "ash":
+			save.earn_ash(int(q.get("ash", 0)))
+		var line: String
+		if q["kind"] in ["weapon", "tome", "relic"]:
+			line = "Unlocked: %s  (%s)" % [_target_name(q), q["name"]]
+		else:
+			line = "Quest complete: %s  (%s)" % [q["name"], Quests.reward_text(q)]
 		earned_lines.append(line)
 		banner.show_unlock(line)
 		sfx.play("unlock")
 	var over: bool = sim.state == Sim.State.DEAD or sim.state == Sim.State.CLEARED
 	if over:
+		var progressed: PackedStringArray = _quest_progress(c)
+		var ash_lines: Array = SoulAsh.breakdown(c, sim.cheated)
+		save.earn_ash(SoulAsh.total(ash_lines))
 		save.record(c)
+		save.add_totals(c)
+		Codex.record(save.codex, sim, c)
 		run_recorded = true
 		results.set_unlocks(earned_lines)
+		results.set_rewards(ash_lines, progressed, save.ash)
 	if over or not got.is_empty():
 		save.save()
+
+
+## The results panel's quest lines: open quests this run advanced past their saved progress (at most
+## QuestData.RESULTS_LINES, then a count of the rest). Read before the save records the run.
+func _quest_progress(c: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	var more: int = 0
+	for q: Dictionary in Quests.all():
+		if save.earned.has(q["id"]):
+			continue
+		var before: int = Quests.progress(q, {}, save.best, save.totals)
+		var now: int = Quests.progress(q, c, save.best, save.totals)
+		if now > before:
+			if out.size() < QuestData.RESULTS_LINES:
+				out.append("%s  %s / %s" % [q["name"], ArsenalMenu._thousands(now), ArsenalMenu._thousands(int(q["value"]))])
+			else:
+				more += 1
+	if more > 0:
+		out.append("and %d more" % more)
+	return out
 
 
 ## The display name of a lock row's target (a weapon, tome or relic).
@@ -604,6 +722,12 @@ func _build_hud() -> void:
 	root.add_child(hud)
 	cards = CardScreen.new()
 	cards.picked.connect(_on_card)
+	cards.charge_used.connect(func(kind: int, i: int) -> void:
+		sfx.play_ui("card_pick")
+		sim.use_charge(kind, i)
+		if sim.state == Sim.State.PLAYING and mouse_was_captured:
+			mouse_was_captured = false
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 	root.add_child(cards)
 	banner = UnlockBanner.new()
 	root.add_child(banner)
