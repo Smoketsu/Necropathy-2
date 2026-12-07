@@ -124,12 +124,13 @@ func step(_sim: Sim, _dt: float) -> void:
 
 
 ## Damage of one hit right now: the weapon's damage × the Damage stat, HP; a weapon with
-## `speed_scale` (Bone Spear, Bone Hounds) also gains that share per m/s of the necromancer's speed.
+## `speed_scale` (Bone Spear, Bone Hounds) also gains that share per m/s of the necromancer's speed; an active
+## army synergy multiplies it (Synergies.mult()).
 func hit_damage(sim: Sim) -> float:
 	var fast: float = 1.0 + float(stats.get("speed_scale", 0.0)) * sim.motor.speed()
-	return float(stats["damage"]) * sim.stats.value(S.Stat.DAMAGE) * fast
+	return float(stats["damage"]) * sim.stats.value(S.Stat.DAMAGE) * fast * Synergies.mult(sim.arsenal, id, "damage")  # GDD §6 army synergies
 
 
-## Time between attacks right now: the weapon's interval ÷ the Attack Speed stat, s.
+## Time between attacks right now: the weapon's interval ÷ the Attack Speed stat × any active synergy's, s.
 func attack_interval(sim: Sim) -> float:
-	return maxf(W.MIN_INTERVAL, float(stats["interval"]) / sim.stats.value(S.Stat.ATTACK_SPEED))
+	return maxf(W.MIN_INTERVAL, float(stats["interval"]) / sim.stats.value(S.Stat.ATTACK_SPEED) * Synergies.mult(sim.arsenal, id, "interval"))

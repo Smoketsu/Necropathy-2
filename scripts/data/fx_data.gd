@@ -37,6 +37,9 @@ const SLASH_HOLD: float = 0.6  # TUNING (not in GDD)
 const SHOT_KICK: float = -0.25  # TUNING (not in GDD)
 ## Height of a pouncing hound's leap above the straight line from its post to the landing, m.
 const POUNCE_HEIGHT: float = 0.9  # TUNING (not in GDD)
+## The same hump for the other classes that leave their posts (GDD §15.0 "Five more summon classes"), m by weapon
+## id; a class missing here uses POUNCE_HEIGHT. The rogue's dash is flat, the gargoyle's dive a shallow climb first.
+const POUNCE_HEIGHTS: Dictionary = {"corpse_abomination": 2.2, "grave_rogue": 0.0, "crypt_gargoyle": 0.6}  # TUNING (not in GDD)
 
 # --- Colours per weapon -----------------------------------------------------------------
 
@@ -64,6 +67,12 @@ const WEAPON_COLORS: Dictionary = {
 	"seraphine_beam": [Color(1.0, 0.9, 0.5, 0.9), Color(1.0, 0.9, 0.5, 0.9)],  # GDD §10 gold: a Lance of Dawn igniting
 	"seraphine_judgment": [Color(1.0, 0.85, 0.4, 1.0), Color(1.0, 0.85, 0.4, 1.0)],  # GDD §10 gold: a Judgment falling
 	"seraphine_blink": [Color(1.0, 0.95, 0.75, 0.9), Color(1.0, 0.95, 0.75, 0.9)],  # TUNING (not in GDD): Seraphine appearing
+	"skeleton_mage": [Color(0.55, 0.85, 1.0, 0.9), Color(0.55, 1.0, 0.45, 1.0)],  # TUNING (not in GDD); the Lich's grave green
+	"corpse_abomination": [Color(0.75, 0.95, 0.6, 0.75), Color(1.0, 0.92, 0.75, 0.95)],  # TUNING (not in GDD); the Bone Colossus bone white
+	"grave_rogue": [Color(0.5, 1.0, 0.85, 0.85), Color(0.7, 0.3, 1.0, 1.0)],  # TUNING (not in GDD); the Shadow Reaper violet
+	"crypt_gargoyle": [Color(0.7, 0.85, 0.95, 0.8), Color(1.0, 0.75, 0.4, 1.0)],  # TUNING (not in GDD); the Cathedral Horror's stained-glass amber
+	"frost_wraith": [Color(0.6, 0.85, 1.0, 0.85), Color(0.85, 0.95, 1.0, 1.0)],  # TUNING (not in GDD); the Winter Revenant whiter
+	"frost_wraith_shatter": [Color(0.85, 0.95, 1.0, 1.0), Color(0.85, 0.95, 1.0, 1.0)],  # TUNING (not in GDD): a frozen enemy shattering
 }
 ## Effect colour of a source not in WEAPON_COLORS (relics, the Banner nova, ...).
 const DEFAULT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.6)  # TUNING (not in GDD)
@@ -222,3 +231,45 @@ const HOSTILE_TRAIL_CAP: int = 200  # TUNING (not in GDD), = HostileData.SHOT_PO
 const BODY_FX_CAP: int = 32  # TUNING (not in GDD), = 2 × ViewData.BODY_CAP
 ## Most events the sim records before the view drains them (newest dropped beyond it).
 const EVENT_CAP: int = 512  # TUNING (not in GDD)
+
+# --- The later summon classes (WorldFx._classes(); GDD §15.0 "Five more summon classes") ----------
+
+## Most instances the later classes' moments draw at once: an orb or chill ring, a mark and a streak per ghost,
+## and the ice on frozen enemies, count.
+const CLASS_FX_CAP: int = 240  # TUNING (not in GDD), 3 × HostData.ARMY_CAP + 120 frozen
+## Height of a Skeleton Mage's orb arc above the straight line to its burst point, m.
+const LOB_HEIGHT: float = 2.5  # TUNING (not in GDD)
+## Where the orb leaves a mage: this far above its drawn feet, m (its raised hands).
+const LOB_FROM_UP: float = 1.4  # TUNING (not in GDD)
+## Radius of the orb's coloured glow, m.
+const LOB_GLOW: float = 0.7  # TUNING (not in GDD)
+## Strength of that glow against the weapon colour's alpha, ×.
+const LOB_GLOW_ALPHA: float = 0.8  # TUNING (not in GDD)
+## Radius of the orb's bright core, m.
+const LOB_CORE: float = 0.28  # TUNING (not in GDD)
+## Colour of the orb's core (additive near-white).
+const LOB_CORE_COLOR: Color = Color(0.9, 1.0, 1.0, 0.9)  # TUNING (not in GDD)
+## Weapon id -> the number key whose radius (× Area) the mark under its leap or dive closes to.
+const SORTIE_MARKS: Dictionary = {"corpse_abomination": "stomp_radius", "crypt_gargoyle": "dive_radius"}  # TUNING (not in GDD)
+## The mark's radius when the leap or dive starts, × the real radius (it closes to 1 at the landing).
+const MARK_START: float = 1.6  # TUNING (not in GDD)
+## Strength of the mark against the weapon colour's alpha, ×.
+const MARK_ALPHA: float = 0.75  # TUNING (not in GDD)
+## Band width of the mark, share of its radius (0..1).
+const MARK_WIDTH: float = 0.1  # TUNING (not in GDD)
+## Half-width of a Grave Rogue's dash streak, m.
+const DASH_WIDTH: float = 0.3  # TUNING (not in GDD)
+## Strength of the dash streak at the dash's start against the weapon colour's alpha, × (it fades over the dash).
+const DASH_ALPHA: float = 0.9  # TUNING (not in GDD)
+## Strength of a Frost Wraith's chill ring against the weapon colour's alpha, × (faint: it is always on).
+const AURA_ALPHA: float = 0.22  # TUNING (not in GDD)
+## Band width of the chill ring, share of its radius (0..1).
+const AURA_WIDTH: float = 0.06  # TUNING (not in GDD)
+## Radius of the ice glint on a frozen enemy, × its body radius.
+const ICE_SIZE: float = 1.3  # TUNING (not in GDD)
+## Colour of the ice glint (pale blue, additive).
+const ICE_COLOR: Color = Color(0.3, 0.6, 1.0, 0.3)  # TUNING (not in GDD)
+## Colour of the ice glint once evolved (Winter Revenant: whiter).
+const ICE_COLOR_EVOLVED: Color = Color(0.5, 0.8, 1.0, 0.4)  # TUNING (not in GDD)
+## Largest SlowList factor still drawn as ice (a boss slowed to 0.65 of its speed is not frozen), 0..1.
+const ICE_MAX_FACTOR: float = 0.2  # TUNING (not in GDD)

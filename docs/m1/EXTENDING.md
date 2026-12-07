@@ -84,6 +84,29 @@ The view draws every ghost with the row's `sprite` in the soul-teal ghost shader
 `target` while `strike_progress()` is ≥ 0; a recorded attack (`slash_tick` / `slash_yaw`) turns it
 that way, and a pounce (`pounce_tick` / `pounce_at`) carries it along `BoneHounds.pounce_pos()`.
 
+The five later classes (Dec 5) show the reusable pieces:
+- **Leaving the post on a fixed path:** extend `BoneHounds`, override `attack()` (set `pounce_tick` /
+  `pounce_at`) and `_bite()` (what happens at the far end): `corpse_abomination.gd` (leap and stomp),
+  `grave_rogue.gd` (a flat lane dash), `crypt_gargoyle.gd` (a dive). The hump of the arc is one
+  `FxData.POUNCE_HEIGHTS` row; a ring on the landing point while it travels is one `FxData.SORTIE_MARKS` row.
+- **A ghost that moves while idle** (the gargoyle's orbit): override `SummonClass.ghost_pos()`; the view draws it
+  there and a sortie starts from there.
+- **Something that leaves a ghost that stays put** (the mage's orb): record `slash_tick` / `slash_yaw` and keep the
+  point in `pounce_at` with `pounce_tick` left at -1; draw it in `WorldFx._classes()`.
+- **Pack aim, boss caps, damage over time:** `GhostAim.densest()` (the densest pack in reach, claimed packs passed
+  over while others are in reach), `GhostAim.slow_share()` (a boss or the miniboss is slowed, never locked),
+  `BleedList` (pulsed damage over time through `Sim.damage_enemy()`), `SlowList` for slows and freezes.
+- **Autotest:** a class with a `report() -> String` method gets its counts on the `classes:` line by itself.
+- **Sounds:** the attack moment is `SoundData.GHOST_SOUNDS` (`slash_tick`) or `GHOST_LEAP_SOUNDS` (`pounce_tick`);
+  the landing's BLAST is a `BLAST_SOUNDS` row.
+
+## Add an army synergy
+
+One row in `SynergyData.ROWS` (`scripts/data/synergy_data.gd`): the classes, the level each needs, and `bonus`
+(`damage` and / or `interval` multipliers on every class in the row). `Synergies.mult()` is the one place a bonus
+applies (from `Weapon.hit_damage()` / `attack_interval()`); the cards' synergy line, the HUD's list and the
+autotest's `synergies:` line pick it up by themselves. A new kind of bonus is one more key read where it acts.
+
 ## Add a tome
 
 One row in `TomeData.ROWS`: id, name, `stat` (a `StatData.Stat`), `flat` and / or `pct` per level,

@@ -25,7 +25,11 @@
 ##   second_delay  Shadow Blast: s between the blast and its second detonation;
 ##   catch_burst   Orb Shield: share of the orb's damage a caught enemy bolt bursts for, 0+;
 ##   catch_radius  Orb Shield: radius of that burst, m (× Area);
-##   (pierce, catch_burst and catch_radius are the keys no weapon row starts with; the others add to the row's own keys.)
+##   shatter       Frost Wraith: share of its freeze hit dealt around a frozen enemy that dies while frozen, 0+;
+##   shatter_radius Frost Wraith: radius of that shatter, m (× Area);
+##   shatter_cap   Frost Wraith: most shatters in one tick (int; a chain carries on over the next ticks);
+##   (pierce, catch_burst, catch_radius and the shatter keys are the keys no weapon row starts with; the others add
+##   to the row's own keys, a missing one starting at 0: the Cathedral Horror's `stagger` / `stagger_time`.)
 class_name EvolutionData
 extends RefCounted
 
@@ -126,5 +130,65 @@ const ROWS: Array[Dictionary] = [
 		# Added Dec 3, 2026. Lv8 + Chains of the Damned = 56 dmg × 10 enemies / 0.88 s ~636 on a pack of 10, slow 40%.
 		"gains": {"chains": 3, "jump": 1.5, "slow": 0.15},  # TUNING (not in GDD), N1 Chains of the Damned
 		"mult": {"damage": 1.4, "interval": 0.8},  # TUNING (not in GDD)
+	},
+	{
+		"id": "lich",  # GDD §5
+		"weapon": "skeleton_mage",
+		"name": "Lich",
+		"desc": "A fourth caster joins; the orbs burst wider and far harder.",
+		"icon": "res://assets/icons/lich.png",
+		"sprite": "res://assets/sprites/lich.png",
+		# Added Dec 5, 2026. Lv8 + Lich = 4 × 99 dmg / 1.8 s, burst 3.3 m: 220 per enemy in the burst, ~1100 on a pack
+		# of 5 (Death Knight ~1200-1800 on 2-3).
+		"gains": {"ghosts": 1, "burst_radius": 0.6},  # TUNING (not in GDD)
+		"mult": {"damage": 1.5},  # TUNING (not in GDD)
+	},
+	{
+		"id": "bone_colossus",  # GDD §5
+		"weapon": "corpse_abomination",
+		"name": "Bone Colossus",
+		"desc": "Colossi stomp a far wider ring that crushes harder and holds the pack longer.",
+		"icon": "res://assets/icons/bone_colossus.png",
+		"sprite": "res://assets/sprites/bone_colossus.png",
+		# Added Dec 5, 2026. Lv8 + Bone Colossus = 2 × 168 dmg / 2.3 s, ring 3.7 m, stagger 80% for 1.5 s: 146 per enemy
+		# in the ring, ~1460 on the ~10 it holds.
+		"gains": {"stomp_radius": 0.8, "stagger": 0.2, "stagger_time": 0.4},  # TUNING (not in GDD)
+		"mult": {"damage": 1.6},  # TUNING (not in GDD)
+	},
+	{
+		"id": "shadow_reaper",  # GDD §5
+		"weapon": "grave_rogue",
+		"name": "Shadow Reaper",
+		"desc": "Reapers dash a longer, wider lane; their cuts bite deeper and bleed far more.",
+		"icon": "res://assets/icons/shadow_reaper.png",
+		"sprite": "res://assets/sprites/shadow_reaper.png",
+		# Added Dec 5, 2026. Lv8 + Shadow Reaper = 3 × 72.8 dmg × 2.2 (bleed) / 1.3 s on a 9 m lane: 370 per enemy, ~1480
+		# on a lane of 4.
+		"gains": {"range": 2.0, "lane_width": 0.3, "bleed": 0.4},  # TUNING (not in GDD)
+		"mult": {"damage": 1.4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "cathedral_horror",  # GDD §5
+		"weapon": "crypt_gargoyle",
+		"name": "Cathedral Horror",
+		"desc": "Stone horrors dive more often onto a wider mark, crushing and staggering all beneath.",
+		"icon": "res://assets/icons/cathedral_horror.png",
+		"sprite": "res://assets/sprites/cathedral_horror.png",
+		# Added Dec 5, 2026. Lv8 + Cathedral Horror = 3 × 137.6 dmg / 1.79 s, dive 3.4 m, stagger 50% for 0.6 s: 231 per
+		# enemy in the dive, ~1600 on 7.
+		"gains": {"dive_radius": 1.0, "stagger": 0.5, "stagger_time": 0.6},  # TUNING (not in GDD)
+		"mult": {"damage": 1.6, "interval": 0.85},  # TUNING (not in GDD)
+	},
+	{
+		"id": "winter_revenant",  # GDD §5
+		"weapon": "frost_wraith",
+		"name": "Winter Revenant",
+		"desc": "Revenants chill and freeze wider, and an enemy that dies frozen shatters into the ones around it.",
+		"icon": "res://assets/icons/winter_revenant.png",
+		"sprite": "res://assets/sprites/winter_revenant.png",
+		# Added Dec 5, 2026. Lv8 + Winter Revenant = 3 × 57 dmg / 2.6 s, freeze 2.5 m: 66 per enemy frozen, and each kill
+		# among them a 57-damage shatter in 2 m (at most 6 a tick): a frozen pack that starts dying keeps dying.
+		"gains": {"aura_radius": 0.6, "freeze_radius": 0.6, "shatter": 1.0, "shatter_radius": 2.0, "shatter_cap": 6},  # TUNING (not in GDD), N1 Winter Revenant's shatter
+		"mult": {"damage": 1.5},  # TUNING (not in GDD)
 	},
 ]

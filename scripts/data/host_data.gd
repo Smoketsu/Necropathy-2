@@ -18,3 +18,5 @@ const POST_HEIGHT: float = 0.3  # TUNING (not in GDD)
 const INNER_RADIUS_SHARE: float = 0.55  # TUNING (not in GDD), GDD §4 "inside"
 ## Height of an inner post above the necromancer's feet, m (GDD §4 "slightly above").
 const INNER_POST_HEIGHT: float = 1.2  # TUNING (not in GDD)
+## Seconds between two pulses of a Grave Rogue's bleed (BleedList): the bleed is paid in pulses, not every tick.
+const BLEED_TICK: float = 0.5  # TUNING (not in GDD)

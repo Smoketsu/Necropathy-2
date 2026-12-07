@@ -4,7 +4,9 @@
 ## flash, death puffs and a flash at the staff on each spell cast, coloured per weapon
 ## (an evolution brighter, bigger and recoloured), and the enemies' bolts: a crimson-gold
 ## trail behind each and a burst where it ends (read from HostileShots), Soul Chains' lightning links
-## (jagged flashes, from ARC events) and a glow and orbit trail on each Orb Shield orb. Everything is one MultiMesh of 2 × 2
+## (jagged flashes, from ARC events), a glow and orbit trail on each Orb Shield orb, and the later classes'
+## moments (_classes(): the Skeleton Mage's orb in flight, the leap and dive marks, the Grave Rogue's dash
+## streak, the Frost Wraith's chill ring and the ice on frozen enemies). Everything is one MultiMesh of 2 × 2
 ## quads with the procedural additive shader (shaders/fx.gdshader): one draw call, no
 ## textures; each frame the instances are written into one float buffer and handed over in
 ## one call. The pooled effects (bursts, puffs, rings, flashes) live in a fixed ring of
@@ -18,6 +20,7 @@ extends MultiMeshInstance3D
 const FX := preload("res://scripts/data/fx_data.gd")
 const C := preload("res://scripts/data/combat_data.gd")
 const HD := preload("res://scripts/data/hostile_data.gd")
+const S := preload("res://scripts/data/stat_data.gd")
 
 ## Shape ids of the shader (INSTANCE_CUSTOM.x).
 enum Shape { DOT, RING, CRESCENT, STREAK, BOLT }
@@ -86,7 +89,7 @@ func _ready() -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = quad
-	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.TRAIL_CAP + FX.HOSTILE_TRAIL_CAP + FX.BODY_FX_CAP
+	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.TRAIL_CAP + FX.HOSTILE_TRAIL_CAP + FX.BODY_FX_CAP + FX.CLASS_FX_CAP
 	mm.visible_instance_count = 0
 	multimesh = mm
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -128,6 +131,7 @@ func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
 	_trails(sim)
 	_hostile(sim)
 	_bodies(sim, sprites)
+	_classes(sim, sprites)
 	_pool()
 	if n > 0:
 		mm.buffer = buf
@@ -365,3 +369,72 @@ func emit(shape: int, at: Vector3, x: Vector3, y: Vector3, z: Vector3, col: Colo
 	buf[o + 18] = p1
 	buf[o + 19] = p2
 	n += 1
+
+
+## The later summon classes' moments (GDD §15.0 "Five more summon classes"), read from the host and the
+## classes each frame: a Skeleton Mage's orb on its arc from where the mage is drawn to its burst point; a
+## shrinking ring on the mark under a Corpse Abomination's leap or a Crypt Gargoyle's dive while it drops;
+## a streak along a Grave Rogue's lane while it dashes; a faint ring of each Frost Wraith's chill; a pale
+## glint on every enemy a Frost Wraith holds frozen. The bursts, stomps, dives and freezes themselves are
+## BLAST events (rings and flashes in the pool).
+func _classes(sim: Sim, sprites: WorldSprites) -> void:
+	var host: GhostHost = sim.host
+	var area: float = sim.stats.value(S.Stat.AREA)
+	for g in mini(host.size(), sprites.ghost_at.size()):
+		var w := sim.arsenal.weapons[host.owner[g]] as SummonClass
+		var look: Array = _look(sim, w.id)
+		var col: Color = look[0]
+		var k: float = look[1]
+		if w is SkeletonMage and host.target[g] >= 0 and host.slash_tick[g] >= 0:
+			var u: float = float(sim.ticks - host.slash_tick[g]) * MovementData.TICK / float(w.stats["travel"])
+			if u < 1.0:
+				var from: Vector3 = sprites.ghost_at[g] + Vector3(0.0, FX.LOB_FROM_UP, 0.0)
+				var at: Vector3 = SkeletonMage.lob_pos(from, host.pounce_at[g], u, FX.LOB_HEIGHT)
+				var gs: float = FX.LOB_GLOW * k
+				var gc: Color = col
+				gc.a *= FX.LOB_GLOW_ALPHA
+				emit(Shape.DOT, at, cam_basis.x * gs, cam_basis.y * gs, cam_basis.z * gs, gc, 0.0, 0.0, 0.0)
+				var cs: float = FX.LOB_CORE * k
+				emit(Shape.DOT, at, cam_basis.x * cs, cam_basis.y * cs, cam_basis.z * cs, FX.LOB_CORE_COLOR, 0.0, 0.0, 0.0)
+		elif w is FrostWraith:
+			var ar: float = float(w.stats["aura_radius"]) * area
+			var ac: Color = col
+			ac.a *= FX.AURA_ALPHA
+			var foot: Vector3 = sprites.ghost_at[g]
+			var gy: float = sim.ground.height(foot.x, foot.z) + FX.RING_LIFT
+			emit(Shape.RING, Vector3(foot.x, gy, foot.z), Vector3(ar, 0.0, 0.0), Vector3(0.0, 0.0, -ar), Vector3(0.0, ar, 0.0), ac, 0.0, FX.AURA_WIDTH, 0.0)
+		if host.pounce_tick[g] < 0:
+			continue
+		var t: float = float(w.stats.get("travel", 0.0))
+		var age: float = float(sim.ticks - host.pounce_tick[g]) * MovementData.TICK
+		if t <= 0.0 or age >= 2.0 * t:
+			continue
+		if FX.SORTIE_MARKS.has(w.id) and age < t:  # the mark under a leap or a dive, closing to the real radius
+			var r: float = float(w.stats[FX.SORTIE_MARKS[w.id]]) * area * lerpf(FX.MARK_START, 1.0, age / t)
+			var m: Vector3 = host.pounce_at[g]
+			var my: float = sim.ground.height(m.x, m.z) + FX.RING_LIFT
+			var mc: Color = col
+			mc.a *= FX.MARK_ALPHA
+			emit(Shape.RING, Vector3(m.x, my, m.z), Vector3(r, 0.0, 0.0), Vector3(0.0, 0.0, -r), Vector3(0.0, r, 0.0), mc, 0.0, FX.MARK_WIDTH, 0.0)
+		if w is GraveRogue and g - w.first < (w as GraveRogue).lane_from.size():  # the dash streak, fading over the dash
+			var a: Vector3 = (w as GraveRogue).lane_from[g - w.first]
+			var b: Vector3 = host.pounce_at[g]
+			var half: Vector3 = (b - a) * 0.5
+			var mid: Vector3 = a + half
+			var side: Vector3 = half.cross(cam_pos - mid)
+			if side.length_squared() > 0.0001 and half.length_squared() > 0.0001:
+				side = side.normalized() * FX.DASH_WIDTH * k
+				var dc: Color = col
+				dc.a *= FX.DASH_ALPHA * (1.0 - age / (2.0 * t))
+				emit(Shape.STREAK, mid, half, side, half.cross(side).normalized() * 0.01, dc, 0.0, 0.0, 0.0)
+	for w2: Weapon in sim.arsenal.weapons:  # the ice on frozen enemies
+		if not w2 is FrostWraith:
+			continue
+		var fl: SlowList = (w2 as FrostWraith).freezes
+		var ic: Color = FX.ICE_COLOR_EVOLVED if w2.evolved else FX.ICE_COLOR
+		for n2 in fl.slot.size():
+			var i: int = fl.slot[n2]
+			if sim.swarm.alive[i] == 0 or sim.swarm.gen[i] != fl.gen[n2] or fl.factor[n2] > FX.ICE_MAX_FACTOR:
+				continue  # dead, reused, or a boss only slowed: no ice
+			var s2: float = sim.swarm.radius[i] * FX.ICE_SIZE
+			emit(Shape.DOT, sim.swarm.centre(i), cam_basis.x * s2, cam_basis.y * s2, cam_basis.z * s2, ic, 0.0, 0.0, 0.0)

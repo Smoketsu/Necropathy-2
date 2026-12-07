@@ -10,7 +10,10 @@
 ## HP when it arrives (to see a later phase) and `--shot-god` keeps the necromancer alive. `--shot-evo=card` stages a Mastered Shadow Bolt (and a Lv 30 Bone Spear,
 ## two-digit levels on the HUD) with a level-up owed, so the gold Evolve card shows; `--shot-evo=altar`
 ## stages a Ready Shadow Bolt and starts the nearest Evolution Altar's challenge with the necromancer at it
-## (the stand-in levels go through DebugCheats, so the HUD shows DEBUG; no XP is gained in the altar scene). View only otherwise: the sim is
+## (the stand-in levels go through DebugCheats, so the HUD shows DEBUG; no XP is gained in the altar scene).
+## `--shot-class=a,b` stages summon classes a, b at Lv 8 (`--shot-class-evo` evolves them), turns the spawn
+## timeline off and XP off, keeps the necromancer alive and puts a ring of Crimson Footmen around him every
+## CLASS_WAVE_EVERY s (documentation shots of the later classes and their synergies). View only otherwise: the sim is
 ## stepped as in any run.
 class_name ShotTool
 extends RefCounted
@@ -45,6 +48,16 @@ var boss_hp: float = -1.0
 var boss_hp_done: bool = false
 ## `--shot-god`: the necromancer takes no damage (Sim.god) during the shot.
 var god: bool = false
+## `--shot-class=`: summon class ids staged at Lv 8 (empty = none).
+var classes: PackedStringArray = PackedStringArray()
+## `--shot-class-evo`: the staged classes are evolved.
+var classes_evo: bool = false
+## Real seconds until the next staged footman ring, s.
+var wave_left: float = 0.0
+## Real seconds between two staged footman rings, s (testing only).
+const CLASS_WAVE_EVERY: float = 3.0  # TUNING (not in GDD), test only
+## Footmen in one staged ring, count (testing only).
+const CLASS_WAVE_SIZE: int = 14  # TUNING (not in GDD), test only
 
 
 ## Reads the --shot options from the command line (path stays "" without --shot).
@@ -71,6 +84,10 @@ static func from_args(args: PackedStringArray) -> ShotTool:
 			s.god = true
 		elif a.begins_with("--shot-evo="):
 			s.evo = a.get_slice("=", 1)
+		elif a.begins_with("--shot-class="):
+			s.classes = a.get_slice("=", 1).split(",")
+		elif a == "--shot-class-evo":
+			s.classes_evo = true
 		elif a == "--shot-nofog":
 			s.no_fog = true
 	return s
@@ -96,6 +113,15 @@ func start(sim: Sim) -> void:
 					sim.motor.pos.y = sim.ground.height(sim.motor.pos.x, sim.motor.pos.z)
 					(o as EvoAltar).start(sim)
 					break
+	for id: String in classes:
+		DebugCheats.weapon_up(sim, id)
+		DebugCheats.weapon_up(sim, id, R.EVO_READY_WEAPON - 1)
+		if classes_evo:
+			DebugCheats.force_evolve(sim, id)
+	if not classes.is_empty():
+		sim.god = true
+		DebugCheats.set_spawns_off(sim, true)
+		sim.stats.add(StatData.Stat.XP_GAIN, 0.0, -1.0)  # no XP while staged: no level-up screen covers the shot
 	if not ride:
 		return
 	var m: NecroMotor = sim.motor
@@ -121,6 +147,11 @@ func update(main: Node3D, cam: Camera3D, delta: float) -> void:
 		cam.look_at(cam_at, Vector3.UP)
 		cam.far = 2000.0
 	age += delta
+	if not classes.is_empty():
+		wave_left -= delta
+		if wave_left <= 0.0:
+			wave_left = CLASS_WAVE_EVERY
+			DebugCheats.spawn(main.get("sim"), "footman", CLASS_WAVE_SIZE)
 	if every > 0.0 and age < after:
 		every_left -= delta
 		var sim: Sim = main.get("sim")

@@ -5,7 +5,8 @@ A 3D third-person horde survivor in Godot 4.3 (GDScript, GL Compatibility). The 
 This repository now holds **M1** (GDD §14): one 10:00 depth with the run loop (clock, death,
 results, restart), soul crystals and gold, levels and the level-up card screen with rarities, eight
 weapons (Shadow Bolt, Bone Spear, Shadow Blast, Orb Shield, Soul Chains and the Skeleton Warrior, Archer
-and Bone Hounds) with their evolutions, twelve tomes through one run-stat path, a seeded Graveyard layout
+and Bone Hounds) with their evolutions, five more summon classes (Skeleton Mage, Corpse Abomination, Grave Rogue,
+Crypt Gargoyle, Frost Wraith; unlockable) with their evolutions, three army synergies, twelve tomes through one run-stat path, a seeded Graveyard layout
 on a ~500 m disc with a bowl rim (half-pipes, quarter-pipes, bowls, rollers, gaps, ramps, slide lines and a
 landmark hill; walls are not ground), Soul Fonts, coffins, grave mounds, Curse Skulls, Coin Jars, the Boss Gate and 19 relics,
 the Covenant's enemy kinds on a spawn timeline (ranged, heavy, the Radiant Inquisitor's holy ground, the
@@ -23,6 +24,13 @@ Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as describ
 ![Sir Alaric with his bar and a Hammerfall ring, in the Web build](docs/m1/alaric_bar.png)
 ![Soul Chains leaping enemy to enemy](docs/models/content_soul_chains.png)
 ![A Radiant Inquisitor's telegraph and burning holy ground](docs/models/content_radiant_inquisitor.png)
+![Skeleton Mages lobbing orbs, one burst ring](docs/models/class_skeleton_mage.png)
+![A level-up card with its synergy line](docs/models/class_synergy_card.png)
+![A Corpse Abomination's stomp ring](docs/models/class_corpse_abomination.png)
+![Grave Rogues dashing their lanes; the Shadow Reaper's violet streak](docs/models/class_shadow_reaper.png)
+![Crypt Gargoyles diving on a marked pack](docs/models/class_crypt_gargoyle.png)
+![Frost Wraiths' chill rings and a frozen pack](docs/models/class_frost_wraith.png)
+![Winter Revenants: shatter rings where frozen enemies died](docs/models/class_winter_revenant.png)
 
 ## Running
 
@@ -237,6 +245,10 @@ scripts/sim/                        the simulation (headless)
   weapons/orb_shield.gd, soul_chains.gd   the orbit (orbs that hit on contact, catch bolts) and the lightning chain
   weapons/slow_list.gd              the slows one weapon puts on enemies (Shadow Blast, Soul Chains)
   weapons/skeleton_warrior.gd, skeleton_archer.gd, bone_hounds.gd   the summon classes (slash from the post, aimed arrows, pounce)
+  weapons/skeleton_mage.gd, corpse_abomination.gd, grave_rogue.gd, crypt_gargoyle.gd, frost_wraith.gd   the later classes (lobbed orb,
+                                    leap and stomp, lane dash, orbit and dive, chill and freeze)
+  weapons/ghost_aim.gd, bleed_list.gd   the densest pack in reach and the boss cap on slows; the Grave Rogue's bleeds
+  synergies.gd                      the army synergies: which are active, mult() (the one place a bonus applies), card hints
   debug_cheats.gd                   the debug menu's actions, each through the sim's own single paths; god / stop-spawning flags
   fx_events.gd                      append-only fight events (hit, death, blast, cast) for the view's effects; filled only when a view attaches it
   ghost_host.gd                     the Bone Ring for every class: posts, per-ghost state, ARMY_CAP
@@ -322,7 +334,10 @@ assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Co
                                     icons orb_shield, eclipse_ward, soul_chains, chains_of_the_damned (icons/, same names) and the
                                     relic icons relic_leapers_skull (N1 pack_leap), relic_step_shroud (grave_step), relic_sled_ribs
                                     (sharpened_bones), relic_lodestone (powerup_magnet); the Dec 4 bosses, unchanged from N1's
-                                    `assets/sprites/bosses/`: vael.png (120 px, 4.3 m) and seraphine.png (130 px, 4.7 m)
+                                    `assets/sprites/bosses/`: vael.png (120 px, 4.3 m) and seraphine.png (130 px, 4.7 m); the Dec 5
+                                    summon classes, unchanged from N1's `assets/sprites/summons/` (ghost billboards) and
+                                    `assets/sprites/icons/` (same names): mage, lich, abomination, bone_colossus, rogue,
+                                    shadow_reaper, gargoyle, cathedral_horror, frost_wraith, winter_revenant
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
 assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and three of its songs (see Sound)
 ```
@@ -365,6 +380,22 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and thre
   arrow each at the nearest enemy within 18 m of the necromancer. The Bone Hounds are 2-5 hounds that
   pounce from their posts on an enemy within 5 m (× Strike Range): out on an arc in 0.25 s, one bite on
   everything within 1.0 m (× Area) of the landing point, back in 0.25 s.
+  **The five later classes** (GDD §15.0 "Five more summon classes"; each unlockable, on / off in the Arsenal):
+  the **Skeleton Mage** (1-3 on the inner ring, paired with the Tome of Insight; Lich) lobs a slow glowing orb at
+  the densest pack within 16 m, led toward you by that pack's walk; 0.6 s later it bursts for 36 on everything in
+  2.0 m (× Area). The **Corpse Abomination** (1-2 big ghosts, Tome of Flesh; Bone Colossus) leaps from its post
+  onto the densest pack within 6 m (0.3 s out, 0.3 s back, a high arc) and stomps: 60 on everything in 2.2 m,
+  staggered 60% for 0.8 s (bosses at most 30%). The **Grave Rogue** (1-3, Tome of Fate; Shadow Reaper) dashes a
+  straight 6 m lane from its post through the nearest enemy and back (0.15 s each way), cutting everything within
+  0.7 m of the lane for 30 and leaving a bleed of 60% of the cut over 3 s. The **Crypt Gargoyle** (1-3, Tome of
+  Hunger; Cathedral Horror) circles 3.5 m above you on a 3 m orbit and dives on the densest pack within 14 m (a
+  ring marks it while it drops, 0.45 s each way): 50 on everything in 1.8 m. The **Frost Wraith** (1-3, Tome of
+  Lingering; Winter Revenant) chills everything within 2.4 m of its post 30% and every 3 s locks the densest pack
+  within 5 m in ice (24 damage, a 95% slow for 1.2 s × Duration; bosses only 35%); as the Winter Revenant an enemy
+  that dies frozen shatters into the ones around it.
+  **Army synergies** (GDD §6, §15.0 "Army synergies"; both classes at Lv 2, named on their cards, listed on the HUD
+  above the weapon slots): **Steel and Sorcery** (Warriors + Mages: +15% damage to both), **Hunting Party**
+  (Archers + Hounds: both attack 12% sooner), **Earth and Sky** (Abomination + Gargoyle: +20% damage to both).
 - **Tomes:** 4 slots, 5 levels, all twelve GDD §6 lines. Every modifier goes through `RunStats`:
   `(base + flat) × (1 + pct) × mult`. Move Speed multiplies `RUN_SPEED` only.
 - **Map:** a disc (owner, Dec 4, 2026): a 436 m floor inside a rim that curves up like a bowl's edge to 40 m
@@ -503,6 +534,10 @@ host: ghosts=… attacks=… ring_radius=…
 shots: fired=…
 orb_shield: not held | caught_bolts=…              enemy bolts the orbs caught
 soul_chains: not held | casts=… links=… avg_chain=…
+classes: none held | <id> <counts> | …            the later classes: mage bursts / hits, abomination stomps / hits / staggered_now,
+                                                  rogue dashes / cuts / bleed_dmg, gargoyle dives / hits, wraith freezes / frozen /
+                                                  chilled_now / shatters
+synergies: active=<ids>|none
 pickups: crystals=… xp=… gold=… gold_held=… lying=…
 enemies: spawned=… killed=… peak_alive=… alive_end=… killed/spawned: <kind> k/s, …
 player: hp_end=…/max damage_taken=… deaths=… pos=(…)
@@ -639,3 +674,8 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 - The clutter is built once for the whole disc at startup (none on faces steeper than grade 0.55, no props on
   features). Terrain: 119k triangles at 2 m quads over the disc and a 24 m skirt (45k on the old square);
   terrain + clutter build in ~0.5-0.8 s under xvfb (0.88 s before, normals now come from the samples).
+- The five later summon classes (Dec 5) are billboards only (no models yet: the model batch comes later). A leap,
+  dive, orb or freeze lands where the pack was when it started (the mage leads its aim; the others do not), so a
+  pack killed meanwhile wastes it. The Crypt Gargoyle's dive tests 3D distance, so it would reach fliers at height,
+  but no flier exists yet. The Frost Wraith's ice is the SlowList's 95% slow (never a full stop, so the speed can be
+  given back), and frozen enemies still hurt on contact. Synergy bonuses are damage and interval multipliers only.

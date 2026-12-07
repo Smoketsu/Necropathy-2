@@ -62,6 +62,29 @@
 ##   chains      Soul Chains: enemies one bolt strikes in a row (int);
 ##   jump        Soul Chains: farthest leap from one struck enemy to the next, m (× the Area stat)
 ##               (slow, slow_time as Shadow Blast's; range: the first leap from the necromancer).
+## The five later summon classes (Dec 5, 2026, GDD §15.0 "Five more summon classes"; range and travel as above):
+##   burst_radius  Skeleton Mage: m around the orb's landing point within which its burst hits (× Area);
+##   stomp_radius  Corpse Abomination: m around the landing point within which the stomp hits (× Area);
+##   stagger       Corpse Abomination (and the Cathedral Horror's dive): share of walk speed taken from
+##                 every enemy hit, 0..1 (bosses and the miniboss at most `boss_slow`);
+##   stagger_time  s the stagger lasts (× the Duration stat);
+##   lane_width    Grave Rogue: m either side of the dash lane within which an enemy body is cut;
+##   bleed         Grave Rogue: share of each cut's damage dealt again as a bleed over `bleed_time`, 0+;
+##   bleed_time    Grave Rogue: s the bleed takes (× the Duration stat);
+##   dive_radius   Crypt Gargoyle: m around the dive point within which the dive hits (× Area);
+##   orbit_radius  Crypt Gargoyle: radius of its circle above the necromancer, m;
+##   orbit_height  Crypt Gargoyle: height of that circle above his feet, m;
+##   spin          Crypt Gargoyle: how fast the circle turns, rad/s (as Orb Shield's);
+##   aura_radius   Frost Wraith: m around its post within which enemies are chilled (× Area);
+##   aura_tick     Frost Wraith: s between two chill passes;
+##   chill         Frost Wraith: share of walk speed the chill takes, 0..1;
+##   freeze_radius Frost Wraith: m around the freeze point within which enemies are locked in ice (× Area);
+##   freeze_time   Frost Wraith: s the freeze lasts (× the Duration stat);
+##   freeze_cap    Frost Wraith: the most s one freeze holds, after the Duration stat (a pack is never held for good);
+##   thaw_grace    Frost Wraith: s after a freeze ends before that enemy can be frozen again;
+##   freeze        Frost Wraith: share of walk speed a freeze takes, 0..1 (below 1, so it can be given back);
+##   boss_slow     Frost Wraith, Corpse Abomination, Crypt Gargoyle: the most a freeze or stagger slows a
+##                 boss or the miniboss, 0..1 (they are slowed, never locked).
 ## Evolutions add more keys (EvolutionData).
 class_name WeaponData
 extends RefCounted
@@ -94,6 +117,18 @@ const LABELS: Dictionary = {
 	"spin": ["orbit speed", " rad/s"],
 	"chains": ["chain", ""],
 	"jump": ["leap", " m"],
+	"burst_radius": ["burst radius", " m"],
+	"stomp_radius": ["stomp radius", " m"],
+	"stagger": ["stagger", ""],
+	"stagger_time": ["stagger time", " s"],
+	"lane_width": ["lane width", " m"],
+	"bleed": ["bleed", ""],
+	"bleed_time": ["bleed time", " s"],
+	"dive_radius": ["dive radius", " m"],
+	"aura_radius": ["chill radius", " m"],
+	"chill": ["chill", ""],
+	"freeze_radius": ["freeze radius", " m"],
+	"freeze_time": ["freeze time", " s"],
 }
 
 ## Every weapon, in card order.
@@ -332,5 +367,145 @@ const ROWS: Array[Dictionary] = [
 		# Past Lv 8 (owner Dec 4, 2026: "items ... keep leveling up to 50"; GDD §15.0 "Levels to 50 and 99"): with the chain full: 255 / 418 / 683 / 933 DPS (×3.7); 9 links at most.
 		"beyond": [{"damage": 2.2}, {"damage": 2.2}, {"jump": 0.1}, {"damage": 2.2}, {"interval": -0.02}, {"damage": 2.2}, {"chains": 1}],  # TUNING (not in GDD)
 		"beyond_limit": {"jump": 6.0, "interval": 0.9, "chains": 9},  # TUNING (not in GDD)
+	},
+	{
+		"id": "skeleton_mage",
+		"name": "Skeleton Mage",
+		"desc": "Ghost mages on the inner ring lob a slow glowing orb that bursts over the thickest pack.",
+		"kind": "summon",
+		"role": "ranged",
+		"script": "res://scripts/sim/weapons/skeleton_mage.gd",
+		"icon": "res://assets/icons/mage.png",
+		"sprite": "res://assets/sprites/mage.png",
+		"tome": "xp_gain",  # TUNING (not in GDD): N1's Lich paired with Forbidden Knowledge (XP), here the Tome of Insight
+		"evolution": "lich",  # GDD §5
+		# Added Dec 5, 2026 (GDD §15.0 "Five more summon classes"): the burst caster. Fewer, bigger hits than the
+		# Archer, on every enemy in the burst. Per enemy in the burst: Lv1 36 / 2.0 s = 18 DPS (~72 on a pack of 4;
+		# Archer 31 on one, Warrior 100 on two), Lv8 3 × 66 / 1.8 s = 110 (~440 on 4; Warrior 640 on two).
+		"base": {"ghosts": 1, "damage": 36.0, "interval": 2.0, "range": 16.0, "travel": 0.6, "burst_radius": 2.0},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 8.0},  # Lv 2  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 3  # TUNING (not in GDD)
+			{"burst_radius": 0.4},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 10.0},  # Lv 5  # TUNING (not in GDD)
+			{"interval": -0.2},  # Lv 6  # TUNING (not in GDD)
+			{"burst_radius": 0.3},  # Lv 7  # TUNING (not in GDD)
+			{"ghosts": 1, "damage": 12.0},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy in the burst: 110 / 200 / 286 / 378 DPS at Lv 8 / 20 / 35 / 50 (×3.4, and the burst 2.7 -> 3.0 m); 4 mages at most.
+		"beyond": [{"damage": 3.0}, {"damage": 3.0}, {"burst_radius": 0.05}, {"damage": 3.0}, {"interval": -0.03}, {"damage": 3.0}, {"ghosts": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"burst_radius": 3.5, "interval": 1.5, "ghosts": 4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "corpse_abomination",
+		"name": "Corpse Abomination",
+		"desc": "A hulking ghost leaps from your side into a pack and stomps: a ring that crushes and staggers.",
+		"kind": "summon",
+		"role": "melee",
+		"script": "res://scripts/sim/weapons/corpse_abomination.gd",
+		"icon": "res://assets/icons/abomination.png",
+		"sprite": "res://assets/sprites/abomination.png",
+		"tome": "max_hp",  # TUNING (not in GDD): the heavy flesh class pairs with the Tome of Flesh
+		"evolution": "bone_colossus",  # GDD §5
+		# Added Dec 5, 2026 (GDD §15.0 "Five more summon classes"): the ground stomp, heavier, slower and wider than
+		# the hounds' bite. Per enemy in the ring: Lv1 60 / 2.6 s = 23 DPS (~92 on 4), Lv8 2 × 105 / 2.3 s = 91
+		# (~550 on the 6 a 2.9 m ring holds; Hounds Lv8 200 on one per bite), plus the stagger.
+		"base": {"ghosts": 1, "damage": 60.0, "interval": 2.6, "range": 6.0, "travel": 0.3, "stomp_radius": 2.2, "stagger": 0.6, "stagger_time": 0.8, "boss_slow": 0.3},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 12.0},  # Lv 2  # TUNING (not in GDD)
+			{"stomp_radius": 0.4},  # Lv 3  # TUNING (not in GDD)
+			{"interval": -0.3},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 15.0},  # Lv 5  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 6  # TUNING (not in GDD)
+			{"stagger_time": 0.3},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 18.0, "stomp_radius": 0.3},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy in the ring: 91 / 139 / 203 / 265 DPS at Lv 8 / 20 / 35 / 50 (×2.9, and the ring 2.9 -> 3.2 m: ~×3.5 on a pack); two abominations, never more.
+		"beyond": [{"damage": 7.0}, {"damage": 7.0}, {"stomp_radius": 0.05}, {"damage": 7.0}, {"interval": -0.04}, {"damage": 7.0}, {"stagger_time": 0.05}],  # TUNING (not in GDD)
+		"beyond_limit": {"stomp_radius": 3.6, "interval": 1.8, "stagger_time": 1.5},  # TUNING (not in GDD)
+	},
+	{
+		"id": "grave_rogue",
+		"name": "Grave Rogue",
+		"desc": "Ghost rogues dash out along a straight line through the enemies and back, cutting all and leaving them bleeding.",
+		"kind": "summon",
+		"role": "melee",
+		"script": "res://scripts/sim/weapons/grave_rogue.gd",
+		"icon": "res://assets/icons/rogue.png",
+		"sprite": "res://assets/sprites/rogue.png",
+		"tome": "luck",  # TUNING (not in GDD): the rogue pairs with the Tome of Fate
+		"evolution": "shadow_reaper",  # GDD §5
+		# Added Dec 5, 2026 (GDD §15.0 "Five more summon classes"): the dash-through. Per enemy on the lane, the cut
+		# and its whole bleed: Lv1 30 × 1.6 / 1.5 s = 32 DPS (~96 on a lane of 3), Lv8 3 × 52 × 1.8 / 1.3 s = 216
+		# (~650 on 3; Warrior Lv8 320 per enemy in the arc).
+		"base": {"ghosts": 1, "damage": 30.0, "interval": 1.5, "range": 6.0, "travel": 0.15, "lane_width": 0.7, "bleed": 0.6, "bleed_time": 3.0},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 6.0},  # Lv 2  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 3  # TUNING (not in GDD)
+			{"bleed": 0.2},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 8.0},  # Lv 5  # TUNING (not in GDD)
+			{"interval": -0.2},  # Lv 6  # TUNING (not in GDD)
+			{"range": 1.0},  # Lv 7  # TUNING (not in GDD)
+			{"ghosts": 1, "damage": 8.0},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy on the lane: 216 / 403 / 592 / 800 DPS at Lv 8 / 20 / 35 / 50 (×3.7); 4 rogues at most.
+		"beyond": [{"damage": 2.5}, {"damage": 2.5}, {"lane_width": 0.03}, {"damage": 2.5}, {"interval": -0.03}, {"damage": 2.5}, {"ghosts": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"lane_width": 1.0, "interval": 1.0, "ghosts": 4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "crypt_gargoyle",
+		"name": "Crypt Gargoyle",
+		"desc": "Gargoyles circle high above you and dive on a marked pack, then climb back.",
+		"kind": "summon",
+		"role": "support",
+		"script": "res://scripts/sim/weapons/crypt_gargoyle.gd",
+		"icon": "res://assets/icons/gargoyle.png",
+		"sprite": "res://assets/sprites/gargoyle.png",
+		"tome": "pickup_radius",  # TUNING (not in GDD): the hunter from above pairs with the Tome of Hunger
+		"evolution": "cathedral_horror",  # GDD §5
+		# Added Dec 5, 2026 (GDD §15.0 "Five more summon classes"): the aerial dive (the only class whose hit reaches
+		# fliers at height, once any exist: its dive tests 3D distance from the dive point). Per enemy in the dive:
+		# Lv1 50 / 2.4 s = 21 DPS (~63 on 3), Lv8 3 × 86 / 2.1 s = 123 (~490 on 4).
+		"base": {"ghosts": 1, "damage": 50.0, "interval": 2.4, "range": 14.0, "travel": 0.45, "dive_radius": 1.8, "orbit_radius": 3.0, "orbit_height": 3.5, "spin": 0.9, "boss_slow": 0.3},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 10.0},  # Lv 2  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 3  # TUNING (not in GDD)
+			{"dive_radius": 0.3},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 12.0},  # Lv 5  # TUNING (not in GDD)
+			{"interval": -0.3},  # Lv 6  # TUNING (not in GDD)
+			{"dive_radius": 0.3},  # Lv 7  # TUNING (not in GDD)
+			{"ghosts": 1, "damage": 14.0},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy in the dive: 123 / 221 / 326 / 434 DPS at Lv 8 / 20 / 35 / 50 (×3.5); 4 gargoyles at most.
+		"beyond": [{"damage": 4.0}, {"damage": 4.0}, {"dive_radius": 0.05}, {"damage": 4.0}, {"interval": -0.04}, {"damage": 4.0}, {"ghosts": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"dive_radius": 3.2, "interval": 1.7, "ghosts": 4},  # TUNING (not in GDD)
+	},
+	{
+		"id": "frost_wraith",
+		"name": "Frost Wraith",
+		"desc": "Wraiths on the ring chill every enemy near them, then lock a whole pack in ice for a moment.",
+		"kind": "summon",
+		"role": "melee",
+		"script": "res://scripts/sim/weapons/frost_wraith.gd",
+		"icon": "res://assets/icons/frost_wraith.png",
+		"sprite": "res://assets/sprites/frost_wraith.png",
+		"tome": "duration",  # TUNING (not in GDD): the Tome of Lingering holds the ice longer
+		"evolution": "winter_revenant",  # GDD §5
+		# Added Dec 5, 2026 (GDD §15.0 "Five more summon classes"): the control class, low damage. Per enemy frozen:
+		# Lv1 24 / 3.0 s = 8 DPS, Lv8 3 × 38 / 2.6 s = 44 (Shadow Blast Lv8 33 per enemy), with a pack held 1.5 s
+		# of every 2.6 s per wraith and everything near a wraith chilled 30-40%.
+		"base": {"ghosts": 1, "damage": 24.0, "interval": 3.0, "range": 5.0, "freeze_radius": 2.2, "freeze_time": 1.2, "freeze_cap": 2.0, "thaw_grace": 1.0, "freeze": 0.95, "boss_slow": 0.35, "aura_radius": 2.4, "aura_tick": 0.25, "chill": 0.3},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 6.0},  # Lv 2  # TUNING (not in GDD)
+			{"aura_radius": 0.4},  # Lv 3  # TUNING (not in GDD)
+			{"freeze_time": 0.3},  # Lv 4  # TUNING (not in GDD)
+			{"ghosts": 1},  # Lv 5  # TUNING (not in GDD)
+			{"interval": -0.4},  # Lv 6  # TUNING (not in GDD)
+			{"chill": 0.1},  # Lv 7  # TUNING (not in GDD)
+			{"ghosts": 1, "damage": 8.0, "freeze_radius": 0.3},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy frozen: 44 / 81 / 119 / 163 DPS at Lv 8 / 20 / 35 / 50 (×3.7); a freeze holds 2.0 s at most (Duration included), then 1.0 s before that enemy can freeze again; 4 wraiths at most.
+		"beyond": [{"damage": 2.0}, {"damage": 2.0}, {"freeze_time": 0.03}, {"damage": 2.0}, {"interval": -0.04}, {"damage": 2.0}, {"ghosts": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"freeze_time": 2.0, "interval": 2.0, "ghosts": 4},  # TUNING (not in GDD)
 	},
 ]

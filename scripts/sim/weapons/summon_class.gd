@@ -35,6 +35,13 @@ func reach(sim: Sim) -> float:
 	return float(stats["range"]) * sim.stats.value(S.Stat.STRIKE_RANGE)
 
 
+## Where ghost k stands right now for a necromancer at feet p facing f (unit, x z), m: its post. A class
+## whose idle ghosts move on a fixed path (the Crypt Gargoyle's orbit) overrides it; the view draws idle
+## ghosts here and a sortie starts from here.
+func ghost_pos(sim: Sim, k: int, p: Vector3, f: Vector2) -> Vector3:
+	return sim.host.post_pos(k, p, f)
+
+
 ## Steps every ghost of this class one tick.
 func step(sim: Sim, dt: float) -> void:
 	var h: GhostHost = sim.host

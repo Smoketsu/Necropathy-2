@@ -122,6 +122,10 @@ func _card(c: Dictionary, i: int) -> Button:
 	var desc := _text(c["desc"], U.SIZE_BODY, Color(0.9, 0.9, 0.9))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(desc)
+	if String(c.get("synergy", "")) != "":  # the weapon's army synergy (GDD §6: hinted on cards), soul-teal
+		var syn := _text(c["synergy"], U.SIZE_SMALL, U.SOUL)
+		syn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(syn)
 	if String(c.get("hint", "")) != "":  # the evolution progress of the weapon (or of the weapon this tome evolves)
 		var hint := _text(c["hint"], U.SIZE_SMALL, U.GOLD.darkened(0.1))
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
