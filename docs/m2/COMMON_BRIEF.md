@@ -11,9 +11,14 @@ on its own local branch; the lead merges. Read this file, then `CLAUDE.md`, `REA
   there once (Godot: `/home/user/tools/godot/Godot_v4.3-stable_linux.x86_64`), and work only there.
 - **At most ONE Godot process at a time** (three agents share four cores). Autotests take 1-2 minutes each:
   run the few that matter, not batches.
-- Commit on your local branch only. **Do not push, do not merge, do not touch the main checkout or another
-  worktree.** Never `git add -A` (add by path). Never run `rm` on a path built from a shell variable. Send
-  nothing to outside services. Commit messages: no model identifiers; end with the session's attribution trailer.
+- **Do not run `git commit`** (wave 2 rule: in wave 1 the permission system refused agents' commits). Leave
+  your finished work uncommitted in your worktree; the lead reviews, commits and merges it. **Do not push, do
+  not merge, do not touch the main checkout or another worktree.** Never run `rm` on a path built from a shell
+  variable. Send nothing to outside services.
+- Wave 1 is merged: 19 weapons now (the six M2 spells and five M2 classes are in `weapon_data.gd`), three army
+  synergies (`synergy_data.gd`), and the meta layer (Soul Ash, 65+ quests in `quest_data.gd`, the Ossuary,
+  four characters, the Codex, save version 2). Read their §15.0 rows and reuse their helpers (`PackFinder`,
+  `GhostAim`, `BleedList`, `SlowList`, `Weapon.marks()`, `SummonClass.ghost_pos()`, `Quests.counters()`).
 
 ## Conventions (non-negotiable, from CLAUDE.md)
 Header comment per script; EVERY variable and constant commented with units and ranges; all numbers in
@@ -65,9 +70,9 @@ deterministic sim on the seeded RNG (no wall clock, no unseeded RNG, no dictiona
 4. A screenshot per new thing under `xvfb-run` (staged with the debug cheats / `shot_tool.gd`), saved in
    `docs/models/` with a prefix your brief names; LOOK at each and fix what is plainly wrong (invisible, wrong
    height or scale, unreadable).
-5. README, GDD and EXTENDING updated as above; commits on your branch.
+5. README, GDD and EXTENDING updated as above; the work left uncommitted for the lead.
 
 ## Report back
 What you added (names, shapes, numbers, pairs, unlock conditions), the on-paper damage next to the existing
 weapons', where each sprite came from, how each looks in its screenshot (honestly), the checks, the shared files
-touched, what you left out, the commit shas.
+touched, what you left out.
