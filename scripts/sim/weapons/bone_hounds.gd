@@ -66,7 +66,7 @@ func _bite(sim: Sim, k: int) -> void:
 	var dmg: float = hit_damage(sim)
 	bite_targets(sim.swarm, at, r, hits)
 	for i: int in hits:
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, at)  # origin: the landing hound
 
 
 ## Fills `out` with every living enemy whose body (its radius included) is within r of the

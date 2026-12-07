@@ -130,7 +130,7 @@ func _roll(sim: Sim, dt: float) -> void:
 				continue
 			if w_hit[n].size() < SP.WAVE_MEMORY:
 				w_hit[n].append(key)
-			sim.damage_enemy(i, w_dmg[n], id)
+			sim.damage_enemy(i, w_dmg[n], id, w_from[n])  # origin: the wave's source
 			if sw.alive[i] == 1:
 				if sw.knock(i, d * (push / SP.WAVE_SHOVE_TIME), SP.WAVE_SHOVE_TIME):
 					shoved += 1
@@ -198,7 +198,7 @@ func _swirl(sim: Sim, dt: float) -> void:
 			if sw.knock(i, v, 2.0 * MovementData.TICK):
 				sw.travel[i] = INF  # held on purpose (as Vael's and Seraphine's stands): not judged by the stuck check
 			if tick:
-				sim.damage_enemy(i, dmg, id)
+				sim.damage_enemy(i, dmg, id, c)  # origin: the whirlpool
 				swirled += 1
 		n -= 1
 

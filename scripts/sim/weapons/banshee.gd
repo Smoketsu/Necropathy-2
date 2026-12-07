@@ -51,7 +51,7 @@ func attack(sim: Sim, k: int) -> bool:
 	var time: float = float(stats["weak_time"]) * sim.stats.value(S.Stat.DURATION)
 	var near: int = hits[0]
 	for i: int in hits:
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, post)  # origin: the banshee
 		if sim.swarm.alive[i] == 1:
 			wails.slow(sim, i, GhostAim.slow_share(sim.swarm, i, float(stats["slow"]), float(stats["boss_slow"])), time)
 	wail_count += 1

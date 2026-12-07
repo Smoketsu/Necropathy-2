@@ -90,7 +90,7 @@ func attack(sim: Sim, k: int) -> bool:
 	var time: float = minf(float(stats["freeze_time"]) * sim.stats.value(S.Stat.DURATION), float(stats["freeze_cap"]))
 	BoneHounds.bite_targets(sw, at, r, hits)
 	for i: int in hits:
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, post)  # origin: the wraith
 		if sw.alive[i] == 1 and (immune_gen[i] != sw.gen[i] or sim.t >= immune_until[i]) and sim.holds.can_hold(sim, i):  # never re-frozen (or held by any class) before it thawed and walked a moment
 			immune_until[i] = sim.t + time + float(stats["thaw_grace"])
 			immune_gen[i] = sw.gen[i]
@@ -132,7 +132,7 @@ func _shatter(sim: Sim) -> void:
 			sim.fx.add(FxEvents.Kind.BLAST, at, r, "frost_wraith_shatter")
 		BoneHounds.bite_targets(sim.swarm, at, r, hits)
 		for j: int in hits:
-			sim.damage_enemy(j, dmg, id)
+			sim.damage_enemy(j, dmg, id)  # no origin: the shatter bursts out of the frozen body
 		shatters += 1
 
 

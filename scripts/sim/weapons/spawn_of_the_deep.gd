@@ -90,7 +90,7 @@ func squeeze(sim: Sim) -> void:
 	var gens: PackedInt32Array = holds.gen.duplicate()
 	for n in list.size():
 		if sim.swarm.alive[list[n]] == 1 and sim.swarm.gen[list[n]] == gens[n]:
-			sim.damage_enemy(list[n], dmg, id)
+			sim.damage_enemy(list[n], dmg, id)  # no origin: it squeezes from below
 			squeezes += 1
 
 

@@ -174,6 +174,7 @@ static func run() -> int:
 	_last_six_spells()
 	_sword_turns()
 	_knockback()
+	_shield_origins()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -2428,3 +2429,29 @@ static func _knockback() -> void:
 	var moved: float = Vector2(sim.swarm.xs[e], sim.swarm.zs[e]).length() - (rim - 1.0)
 	var ok: bool = knocked and resisted and inside and moved > 0.5 and Vector2(sim.swarm.xs[big], sim.swarm.zs[big]).distance_to(b0) < 0.01 and sim.swarm.knocked == 0
 	_check(ok, "knockback: carries an enemy (%.2f m out) but never past the floor's edge (%s); a miniboss resists (%s); all knocks run out (%d left)" % [moved, inside, resisted, sim.swarm.knocked])
+
+
+## Wired weapons tell a Shieldbearer where they hit from: the Abomination's stomp (static, at its landing) and an
+## area hit with an origin take the blocked share from its front and full damage from behind; the Gargoyle's dive
+## (no origin) always takes full.
+static func _shield_origins() -> void:
+	var E := preload("res://scripts/data/enemy_data.gd")
+	var sim := _quiet_sim()
+	var sk: int = sim.spawner.kind_index("shieldbearer")
+	var block: float = float(E.KINDS[sk]["shield"]["block"])
+	var q: Vector3 = sim.motor.pos + Vector3(10.0, 0.0, 0.0)
+	var s: int = sim.spawner.spawn_at(sim, sk, Vector2(q.x, q.z))  # faces the necromancer: -x
+	var w := Weapon.new()
+	w.id = "corpse_abomination"
+	var out := PackedInt32Array()
+	var c: Vector3 = sim.swarm.centre(s)
+	var ok: Array[bool] = []
+	for case: Array in [[q + Vector3(-2.0, 0.0, 0.0), block], [q + Vector3(2.0, 0.0, 0.0), 1.0], [Vector3.INF, 1.0]]:
+		var hp0: float = sim.swarm.hp[s]
+		_grid(sim)
+		CorpseAbomination.stomp(sim, w, SlowList.new(), c, 3.0, 10.0, out, case[0])
+		ok.append(is_equal_approx(hp0 - sim.swarm.hp[s], 10.0 * float(case[1])))
+		var hp1: float = sim.swarm.hp[s]
+		sim.damage_area(c, 3.0, 10.0, "shadow_blast", case[0])
+		ok.append(is_equal_approx(hp1 - sim.swarm.hp[s], 10.0 * float(case[1])))
+	_check(not ok.has(false), "shield origins: a stomp and an area hit from the front take x%.1f, from behind or with no origin full %s" % [block, str(ok)])

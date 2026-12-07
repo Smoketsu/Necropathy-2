@@ -127,7 +127,7 @@ func _walls(sim: Sim, dt: float) -> void:
 				holds.slow(sim, i, GhostAim.slow_share(sw, i, SP.WALL_HOLD, SP.WALL_BOSS_SLOW), hold)
 				held_n += 1
 			if tick:
-				sim.damage_enemy(i, dmg, id)
+				sim.damage_enemy(i, dmg, id, c)  # origin: the wall
 				tears += 1
 		n -= 1
 
@@ -148,7 +148,7 @@ func _fall(sim: Sim, n: int) -> void:
 		var dmg: float = hit_damage(sim) * b
 		for i: int in hits.duplicate():
 			if sw.alive[i] == 1 and touches(c, along[n], half[n], sw.centre(i), sw.radius[i], br):
-				sim.damage_enemy(i, dmg, id)
+				sim.damage_enemy(i, dmg, id, c)  # origin: the falling wall
 	at.remove_at(n)
 	along.remove_at(n)
 	half.remove_at(n)

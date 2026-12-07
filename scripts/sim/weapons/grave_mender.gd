@@ -52,7 +52,7 @@ func attack(sim: Sim, k: int) -> bool:
 		sim.fx.add(FxEvents.Kind.BLAST, c, r, id)
 	var dmg: float = hit_damage(sim)
 	for i: int in hits:
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, c)  # origin: the necromancer
 	pulses += 1
 	pulse_hits += hits.size()
 	var post: Vector3 = ghost_pos(sim, k, sim.motor.pos, sim.motor.facing)

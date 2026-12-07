@@ -124,7 +124,7 @@ func _roll(sim: Sim, dt: float) -> void:
 			else:
 				hit_key[n][0] = key  # memory full: forget the oldest
 				hit_t[n][0] = sim.t
-			sim.damage_enemy(i, dmg[n], id)
+			sim.damage_enemy(i, dmg[n], id, hub)  # origin: the wheel
 			hit_n += 1
 		n -= 1
 

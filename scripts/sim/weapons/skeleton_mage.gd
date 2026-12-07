@@ -75,7 +75,7 @@ func _burst(sim: Sim, k: int) -> void:
 	bursts += 1
 	burst_hits += hits.size()
 	for i: int in hits:
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, at)  # origin: the burst
 
 
 ## Where an enemy at `at` walking at `speed` m/s straight toward the necromancer's body centre `c` will be

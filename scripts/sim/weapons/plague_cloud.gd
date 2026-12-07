@@ -98,7 +98,7 @@ func _clouds(sim: Sim, dt: float) -> void:
 			for i: int in scratch.duplicate():  # damage_enemy() may reuse the grid's scratch list
 				if sw.alive[i] == 0 or not in_cloud(c, rad[n], sw.centre(i)):
 					continue
-				sim.damage_enemy(i, dmg, id)
+				sim.damage_enemy(i, dmg, id)  # no origin: a cloud tick has no direction
 				ticks_hit += 1
 				if rots and sw.alive[i] == 1:
 					_infect(sim, i)
@@ -149,7 +149,7 @@ func _rot(sim: Sim, dt: float) -> void:
 		elif tick:
 			var from: Vector3 = sw.centre(i)
 			var next: int = sw.nearest(from, reach, _rotting(sim))
-			sim.damage_enemy(i, dmg, id)
+			sim.damage_enemy(i, dmg, id)  # no origin: rot is damage over time
 			if next >= 0 and _infect(sim, next):
 				spread_n += 1
 		n -= 1

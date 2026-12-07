@@ -74,13 +74,13 @@ func cast(sim: Sim) -> bool:
 		var d: float = hit_damage(sim)
 		var feet := Vector3(sw.xs[e], sw.ys[e], sw.zs[e])
 		if GhostAim.big(sw, e):  # a boss or the miniboss: a heavy hit, never thrown
-			sim.damage_enemy(e, d * SP.FIST_BOSS_HIT, id)
+			sim.damage_enemy(e, d * SP.FIST_BOSS_HIT, id, c)  # origin: the fist's centre
 			heavy += 1
 			if sim.fx != null:
 				sim.fx.add(FxEvents.Kind.BLAST, feet + Vector3(0.0, 1.0, 0.0), 1.2, id)
 			continue
 		if thrown.size() >= SP.FIST_CAP:  # too many in the air: the blow lands where it stands
-			sim.damage_enemy(e, d * float(stats["land"]), id)
+			sim.damage_enemy(e, d * float(stats["land"]), id, c)  # origin: the fist's centre
 			continue
 		var a := Vector2(feet.x, feet.z)
 		var away := Vector2(feet.x - sim.motor.pos.x, feet.z - sim.motor.pos.z)
@@ -159,7 +159,7 @@ func _fly(sim: Sim, dt: float) -> void:
 				continue
 			if struck_keys[n].size() < SP.FIST_MEMORY:
 				struck_keys[n].append(key)
-			sim.damage_enemy(j, dmg[n], id)
+			sim.damage_enemy(j, dmg[n], id, Vector3(p0.x, sw.ys[i], p0.y))  # origin: the thrown body
 			struck += 1
 		if u >= 1.0:
 			_land(sim, n)
@@ -176,7 +176,7 @@ func _land(sim: Sim, n: int) -> void:
 	trail_at.append(feet)
 	trail_from.append(Vector3(from[n].x, sim.ground.height(from[n].x, from[n].y), from[n].y))
 	trail_tick.append(sim.ticks)
-	sim.damage_enemy(i, dmg[n] * float(stats["land"]), id)
+	sim.damage_enemy(i, dmg[n] * float(stats["land"]), id, trail_from[trail_from.size() - 1])  # origin: where it was thrown from
 	var b: float = float(stats.get("burst", 0.0))
 	var r: float = float(stats.get("burst_radius", 0.0)) * sim.stats.value(S.Stat.AREA)
 	if sim.fx != null:
@@ -187,7 +187,7 @@ func _land(sim: Sim, n: int) -> void:
 	sw.grid.query(feet.x, feet.z, r + sw.max_radius, hits)
 	for j: int in hits.duplicate():
 		if sw.alive[j] == 1 and MeteorCallSpell.in_strike(feet, r, sw.centre(j)):
-			sim.damage_enemy(j, dmg[n] * b, id)
+			sim.damage_enemy(j, dmg[n] * b, id, feet)  # origin: the burst
 
 
 ## Forgets throw n.

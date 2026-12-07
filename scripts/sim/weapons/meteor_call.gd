@@ -113,7 +113,7 @@ func _impact(sim: Sim, n: int) -> void:
 	var any: bool = false
 	for i: int in hits.duplicate():  # damage_enemy() may reuse the grid's scratch list
 		if sw.alive[i] == 1 and in_strike(c, r, sw.centre(i)):
-			sim.damage_enemy(i, dmg[n], id)
+			sim.damage_enemy(i, dmg[n], id)  # no origin: it falls from above
 			struck += 1
 			any = true
 	if any:

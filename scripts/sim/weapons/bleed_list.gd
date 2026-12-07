@@ -53,7 +53,7 @@ func step(sim: Sim, dt: float, source: String) -> void:
 			left[n] -= H.BLEED_TICK
 			pulse[n] += H.BLEED_TICK
 			dealt += minf(d, sim.swarm.hp[i])
-			sim.damage_enemy(i, d, source)
+			sim.damage_enemy(i, d, source)  # no origin: a bleed has no direction
 		n += 1
 
 

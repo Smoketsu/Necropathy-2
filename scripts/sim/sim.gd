@@ -511,13 +511,14 @@ func damage_enemy(i: int, amount: float, source: String, origin: Vector3 = Vecto
 	swarm.kill(i)
 
 
-## Damages every enemy whose body centre is within r of point c (through damage_enemy()).
-func damage_area(c: Vector3, r: float, amount: float, source: String) -> void:
+## Damages every enemy whose body centre is within r of point c (through damage_enemy(); `origin` is passed on to it,
+## INF = no direction).
+func damage_area(c: Vector3, r: float, amount: float, source: String, origin: Vector3 = Vector3.INF) -> void:
 	swarm.grid.query(c.x, c.z, r, area_hits)
 	var r2: float = r * r
 	for i: int in area_hits.duplicate():
 		if swarm.alive[i] == 1 and swarm.centre(i).distance_squared_to(c) <= r2:
-			damage_enemy(i, amount, source)
+			damage_enemy(i, amount, source, origin)
 
 
 ## The one path for damage to the necromancer (nothing while Grave Step's i-frames last, or in god mode).

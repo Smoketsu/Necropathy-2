@@ -143,7 +143,7 @@ func _charmed_step(sim: Sim, dt: float) -> void:
 			bite_t[n] -= dt
 			if v >= 0 and bite_t[n] <= 0.0 and Vector2(sw.xs[v] - sw.xs[i], sw.zs[v] - sw.zs[i]).length() <= sw.radius[i] + sw.radius[v] + float(stats["bite_reach"]):
 				bite_t[n] = float(stats["bite_every"])
-				sim.damage_enemy(v, hit_damage(sim), id)
+				sim.damage_enemy(v, hit_damage(sim), id, sw.centre(i))  # origin: the charmed biter
 				bites += 1
 			if v < 0 or left[n] <= 0.0:
 				release(sim, n)

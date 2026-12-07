@@ -59,7 +59,7 @@ func _bite(sim: Sim, k: int) -> void:
 	h.pounce_at[k] = at
 	if sim.fx != null:
 		sim.fx.add(FxEvents.Kind.BLAST, at, r, id)
-	CorpseAbomination.stomp(sim, self, slows, at, r, hit_damage(sim), hits)
+	CorpseAbomination.stomp(sim, self, slows, at, r, hit_damage(sim), hits)  # no origin: the dive falls from above
 	dives += 1
 	dive_hits += hits.size()
 

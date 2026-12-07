@@ -52,7 +52,7 @@ func step(sim: Sim, dt: float) -> void:
 				continue
 			hit_gen[i] = sw.gen[i]
 			next_hit[i] = sim.t + gap
-			sim.damage_enemy(i, dmg, id)
+			sim.damage_enemy(i, dmg, id, o)  # origin: the orb
 		_catch(sim, o, hr, dmg)
 
 
@@ -74,7 +74,7 @@ func _catch(sim: Sim, o: Vector3, hr: float, dmg: float) -> void:
 			var br: float = float(stats["catch_radius"]) * sim.stats.value(S.Stat.AREA)
 			if sim.fx != null:
 				sim.fx.add(FxEvents.Kind.BLAST, hs.pos[b], br, id)
-			sim.damage_area(hs.pos[b], br, dmg * burst, id)
+			sim.damage_area(hs.pos[b], br, dmg * burst, id, hs.pos[b])  # origin: the caught shot
 
 
 func bodies(sim: Sim, out: PackedVector3Array) -> void:

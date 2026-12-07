@@ -110,7 +110,7 @@ func _burst(sim: Sim, c: Vector3) -> void:
 	var dmg: float = hit_damage(sim)
 	for i: int in hits.duplicate():  # damage_enemy() may reuse the grid's scratch list
 		if sw.alive[i] == 1 and MeteorCallSpell.in_strike(c, r, sw.centre(i)):
-			sim.damage_enemy(i, dmg, id)
+			sim.damage_enemy(i, dmg, id, c)  # origin: the mine
 			struck += 1
 	var link: float = float(stats.get("link", 0.0))
 	if link <= 0.0:

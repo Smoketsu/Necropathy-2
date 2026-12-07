@@ -60,7 +60,7 @@ func _detonate(sim: Sim, c: Vector3, dmg: float, first_blast: bool) -> void:
 	for i: int in hits.duplicate():  # damage_enemy() may reuse the grid's scratch list
 		if sw.alive[i] == 0 or sw.centre(i).distance_squared_to(c) > r * r:
 			continue
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, c)  # origin: the blast
 		if sw.alive[i] == 0 or not first_blast:
 			continue
 		if pull > 0.0:

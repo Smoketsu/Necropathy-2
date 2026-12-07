@@ -99,7 +99,7 @@ func land(sim: Sim, k: int) -> void:
 	var h: GhostHost = sim.host
 	var e: int = h.target[k]
 	if e >= 0 and sim.swarm.alive[e] == 1 and sim.swarm.gen[e] == h.target_gen[k]:
-		sim.damage_enemy(e, hit_damage(sim), id)
+		sim.damage_enemy(e, hit_damage(sim), id, ghost_pos(sim, k, sim.motor.pos, sim.motor.facing))  # origin: the ghost
 
 
 ## How far ghost k is through its strike flight, 0..1, or -1 while on its post (the view reads it).

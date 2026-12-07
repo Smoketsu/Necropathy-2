@@ -61,7 +61,7 @@ func _bite(sim: Sim, k: int) -> void:
 	dashes += 1
 	cuts += hits.size()
 	for i: int in hits:
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, lane_from[k - first])  # origin: where the dash began
 		if bleed > 0.0 and sim.swarm.alive[i] == 1:
 			bleeds.add(sim, i, bleed, time)
 

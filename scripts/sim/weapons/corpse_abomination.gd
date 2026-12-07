@@ -51,20 +51,20 @@ func _bite(sim: Sim, k: int) -> void:
 	h.pounce_at[k] = at
 	if sim.fx != null:
 		sim.fx.add(FxEvents.Kind.BLAST, at, r, id)
-	stomp(sim, self, slows, at, r, hit_damage(sim), hits)
+	stomp(sim, self, slows, at, r, hit_damage(sim), hits, at)  # origin: the stomp
 	stomps += 1
 	stomp_hits += hits.size()
 
 
 ## One stomp or dive of weapon w at `at`: every enemy body within r is hit for `dmg` through
 ## Sim.damage_enemy() and, if w has a `stagger`, staggered through `slows` (GhostAim.slow_share() caps a
-## boss or the miniboss). `out` ends holding the slots hit, in slot order. Shared with the Crypt Gargoyle.
-static func stomp(sim: Sim, w: Weapon, slows: SlowList, at: Vector3, r: float, dmg: float, out: PackedInt32Array) -> void:
+## boss or the miniboss). `origin` goes to the hits (INF = none: the Gargoyle's dive falls from above). `out` ends holding the slots hit, in slot order. Shared with the Crypt Gargoyle.
+static func stomp(sim: Sim, w: Weapon, slows: SlowList, at: Vector3, r: float, dmg: float, out: PackedInt32Array, origin: Vector3 = Vector3.INF) -> void:
 	bite_targets(sim.swarm, at, r, out)
 	var share: float = float(w.stats.get("stagger", 0.0))
 	var time: float = float(w.stats.get("stagger_time", 0.0)) * sim.stats.value(S.Stat.DURATION)
 	for i: int in out:
-		sim.damage_enemy(i, dmg, w.id)
+		sim.damage_enemy(i, dmg, w.id, origin)
 		if share > 0.0 and sim.swarm.alive[i] == 1:
 			slows.slow(sim, i, GhostAim.slow_share(sim.swarm, i, share, float(w.stats.get("boss_slow", 1.0))), time)
 

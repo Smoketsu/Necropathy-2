@@ -75,7 +75,7 @@ func _burst(sim: Sim, k: int) -> void:
 	var dmg: float = hit_damage(sim)
 	BoneHounds.bite_targets(sim.swarm, at, r, hits)
 	for i: int in hits:
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id)  # no origin: the burst comes from above
 	bursts += 1
 	burst_hits += hits.size()
 

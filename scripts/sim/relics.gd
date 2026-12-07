@@ -191,7 +191,7 @@ func step(sim: Sim, dt: float) -> void:
 			novas += 1
 			var c: Vector3 = sim.motor.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0)
 			sim.damage_area(c, RD.BANNER_RADIUS * sim.stats.value(S.Stat.AREA),
-				RD.BANNER_DAMAGE * float(banner) * sim.stats.value(S.Stat.DAMAGE), "relic_black_banner")
+				RD.BANNER_DAMAGE * float(banner) * sim.stats.value(S.Stat.DAMAGE), "relic_black_banner", c)
 	var m: NecroMotor = sim.motor
 	var centre: Vector3 = m.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0)
 	var skull: int = count("leapers_skull")
@@ -206,7 +206,7 @@ func step(sim: Sim, dt: float) -> void:
 		var br: float = RD.STEP_BURST_RADIUS * sim.stats.value(S.Stat.AREA)
 		if sim.fx != null:
 			sim.fx.add(FxEvents.Kind.BLAST, last_centre, br, "relic_step_shroud")
-		sim.damage_area(last_centre, br, RD.STEP_BURST_DAMAGE * float(shroud) * sim.stats.value(S.Stat.DAMAGE), "relic_step_shroud")
+		sim.damage_area(last_centre, br, RD.STEP_BURST_DAMAGE * float(shroud) * sim.stats.value(S.Stat.DAMAGE), "relic_step_shroud", last_centre)
 	steps_seen = m.steps_used
 	last_centre = centre
 	var sled: int = count("sled_ribs")
@@ -251,7 +251,7 @@ func _sled(sim: Sim, c: Vector3, dmg: float) -> void:
 		sled_gen[i] = sw.gen[i]
 		sled_next[i] = sim.t + RD.SLED_REHIT
 		sled_cuts += 1
-		sim.damage_enemy(i, dmg, "relic_sled_ribs")
+		sim.damage_enemy(i, dmg, "relic_sled_ribs", c)  # origin: the necromancer
 
 
 # --- The relics of Dec 7, 2026 ----------------------------------------------------------------------------------
@@ -266,7 +266,7 @@ func _step_late(sim: Sim, dt: float) -> void:
 		var r: float = RD.QUAKE_RADIUS * sim.stats.value(S.Stat.AREA)
 		if sim.fx != null:
 			sim.fx.add(FxEvents.Kind.BLAST, feet, r, "relic_gravel_heel")
-		sim.damage_area(feet, r, RD.QUAKE_DAMAGE * float(heel) * sim.stats.value(S.Stat.DAMAGE), "relic_gravel_heel")
+		sim.damage_area(feet, r, RD.QUAKE_DAMAGE * float(heel) * sim.stats.value(S.Stat.DAMAGE), "relic_gravel_heel")  # no origin: a quake under the ground
 	if m.steps_used > steps_seen:
 		spur_until = sim.t + RD.SPUR_TIME
 	var femur: int = count("drummers_femur")
@@ -278,7 +278,7 @@ func _step_late(sim: Sim, dt: float) -> void:
 				var fr: float = RD.FEMUR_RADIUS * sim.stats.value(S.Stat.AREA)
 				if sim.fx != null:
 					sim.fx.add(FxEvents.Kind.BLAST, c, fr, "relic_drummers_femur")
-				sim.damage_area(c, fr, RD.FEMUR_DAMAGE * float(femur) * sim.stats.value(S.Stat.DAMAGE), "relic_drummers_femur")
+				sim.damage_area(c, fr, RD.FEMUR_DAMAGE * float(femur) * sim.stats.value(S.Stat.DAMAGE), "relic_drummers_femur", c)
 	femur_seen = sim.host.attacks
 	var salve: int = count("slide_salve")
 	if salve > 0 and m.sliding and sim.hp < sim.max_hp:

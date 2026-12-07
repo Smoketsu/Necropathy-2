@@ -41,7 +41,7 @@ func cast(sim: Sim) -> bool:
 		if sim.fx != null:
 			sim.fx.add(FxEvents.Kind.ARC, prev, 0.0, id, at)
 		prev = at
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, prev)  # origin: the previous link
 		if sim.swarm.alive[i] == 1:
 			slows.slow(sim, i, float(stats["slow"]), slow_t)
 	return true

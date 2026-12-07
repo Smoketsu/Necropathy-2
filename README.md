@@ -806,9 +806,9 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
 
 - Of the GDD §8 points of interest the Pact Altar and the Rib Vault do not exist yet (the Soul Font, coffin, grave mound,
   Curse Skull, Coin Jar, Evolution Altar, Challenge Cairn, Soul Bell, the Ferryman and the Boss Gate do). The full map
-  opens on Tab, not rebindable yet. The bot ignores the cairns, bells and the Ferryman. Hits carry a direction (for the
-  Shieldbearer) only from the necromancer's shots, the Flaming Sword, the Death Ray and the Skeleton Warrior; every
-  other weapon's hits count as directionless (unblocked).
+  opens on Tab, not rebindable yet. The bot ignores the cairns, bells and the Ferryman. Every directional hit carries its origin (for the
+  Shieldbearer's front): shots, ghosts' bites, bursts and blasts, waves, walls, mines, chains, the Death Ray, the Flaming
+  Sword and the relics' pulses; only hits from above or below and damage over time are directionless (unblocked).
   Relics are granted at once (no relic pickup). Marshal Vael and Seraphine are billboards with one pose each (N1's walk,
   windup and cast poses are not used yet); their numbers are a first pass (a `--stages=3 --god` bot run on seed 1 kills
   Sir Alaric in 72 s, Vael in 80 s, Seraphine in 91 s).

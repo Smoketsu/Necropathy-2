@@ -88,13 +88,13 @@ func cast(sim: Sim) -> bool:
 			continue
 		var before: float = sw.hp[i]
 		var at: Vector3 = sw.centre(i)
-		sim.damage_enemy(i, dmg, id)
+		sim.damage_enemy(i, dmg, id, sim.motor.pos + Vector3(0.0, MovementData.BODY_CENTRE, 0.0))  # origin: the necromancer (the tether)
 		got += before - maxf(0.0, sw.hp[i]) if sw.alive[i] == 1 else before
 		if sw.alive[i] == 0 and float(stats.get("burst", 0.0)) > 0.0:
 			bursts += 1
 			if sim.fx != null:
 				sim.fx.add(FxEvents.Kind.BLAST, at, float(stats["burst_radius"]), id)
-			sim.damage_area(at, float(stats["burst_radius"]), dmg * float(stats["burst"]), id)
+			sim.damage_area(at, float(stats["burst_radius"]), dmg * float(stats["burst"]), id)  # no origin: the burst rises under the corpse
 	drains += 1
 	drained += got
 	var heal: float = minf(got * float(stats["leech"]), budget)
