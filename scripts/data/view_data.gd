@@ -136,6 +136,18 @@ const OBJECT_CAP: int = 256  # TUNING (not in GDD)
 
 ## Most weapon bodies (Orb Shield's orbs, Weapon.bodies()) drawn per sprite, count.
 const BODY_CAP: int = 16  # TUNING (not in GDD), 7 orbs at most today
+## Most props of one sprite drawn at once (Weapon.props(): mines, wheels, wall spikes), count.
+const PROP_CAP: int = 64  # TUNING (not in GDD): 16 mines, 6 wheels or 3 walls of ~11 spikes at most today
+## Drawn size of a weapon prop by its sprite, × the sprite's pixel size (missing: 1). N1's mine is a 10 px
+## pickup-sized sprite and its corpse a 12 px decal (both enlarged), its Ophan a 52 px enemy (the wheel here is
+## waist high).
+const PROP_SCALES: Dictionary = {  # TUNING (not in GDD)
+	"res://assets/sprites/spells/bone_mine.png": 2.2,
+	"res://assets/sprites/spells/corpse_charge.png": 1.8,
+	"res://assets/sprites/spells/ophan.png": 0.7,
+	"res://assets/sprites/spells/undertow_crest.png": 2.0,
+	"res://assets/sprites/spells/guardian_fist.png": 1.8,
+}
 ## Height a weapon body's sprite is lowered by so its middle sits on the body, m (half an 18 px orb).
 const BODY_SPRITE_DROP: float = 0.32  # TUNING (not in GDD)
 ## Drawn size of a ghost billboard by weapon id, × its sprite's pixel size (a class missing here: 1). N1's 88-100 px

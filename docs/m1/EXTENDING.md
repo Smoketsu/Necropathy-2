@@ -58,6 +58,20 @@ and gold, **`Spawner.spawn_ring()` / `spawn_at()`** to put an enemy down.
    `spells:` line has a `report() -> String` and its id in that line's list. Examples: the six M2 spells
    (`flaming_sword.gd` … `soul_siphon.gd`). A "take more damage" effect is never stored on the enemy: it is
    one multiplier read once per hit in `Sim.damage_enemy()` (Wither's `vulnerable_mult()`).
+   The last six spells (Dec 7, `corpse_explosion.gd` … `heros_fist.gd`) add three shared pieces:
+   - **The kill feed**: `Sim.kill_at` / `kill_src`, a ring of the latest `SpellData.KILL_FEED_CAP` kills (feet, source)
+     written by `damage_enemy()`; entry `n % cap` is the n-th kill. A weapon that reacts to deaths keeps the `sim.kills`
+     it last read and reads the entries since (Corpse Explosion's `_read_feed()`).
+   - **The one knockback path**: `EnemySwarm.knock(i, velocity, time)` carries an enemy instead of letting it walk,
+     clamped onto the floor (`Ground.clamp_floor()`); a boss or the miniboss resists (returns false). Use it for any
+     shove or pull (Undertow, Maelstrom); never write a displacement into the swarm arrays yourself, except a fixed-path
+     throw that sets the position each tick and adds the distance to `travel` (Hero's Fist).
+   - **Props**: `Weapon.props(sim, out)` lists world-fixed feet positions where the view stands the row's sprite (mines,
+     wheels, wall spikes); its drawn size is one `ViewData.PROP_SCALES` row by sprite path.
+   A spell that holds enemies still (a wall, a vortex) caps the hold under the stuck check's 3 s window, gives a grace
+   before the same enemy is held again (enemies always advance) and sets `travel[i] = INF` while it holds (standing on
+   purpose, as the bosses' stands). A spell that cannot deal damage alone standing still gets a `FIGHT_NEEDS` row in
+   `scripts/test/evolution_check.gd` ("kills" or "moving").
 
 3. Its evolution: one row in `EvolutionData.ROWS` (`scripts/data/evolution_data.gd`) naming the
    weapon, the evolved name / desc / icon / sprite, and `gains` (added once) and `mult` (multiplied

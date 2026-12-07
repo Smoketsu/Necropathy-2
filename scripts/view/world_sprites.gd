@@ -42,6 +42,8 @@ var body_at: PackedVector3Array = PackedVector3Array()
 var body_src: PackedStringArray = PackedStringArray()
 ## Scratch list of one weapon's body offsets.
 var body_off: PackedVector3Array = PackedVector3Array()
+## Scratch list of one weapon's prop feet positions (Weapon.props()), m.
+var prop_at: PackedVector3Array = PackedVector3Array()
 
 
 func _init() -> void:
@@ -128,6 +130,13 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 			body_at.append(bp)
 			body_src.append(w.id)
 			_put("b:" + String(w.row["sprite"]), w.row["sprite"], sprite_shader, V.BODY_CAP, 1.0, bp - Vector3(0.0, V.BODY_SPRITE_DROP, 0.0), 1.0)
+
+	# Weapon props (Weapon.props(): mines, wheels, wall spikes): world-fixed feet positions.
+	for w: Weapon in sim.arsenal.weapons:
+		prop_at.clear()
+		w.props(sim, prop_at)
+		for q: Vector3 in prop_at:
+			_put("p:" + String(w.row["sprite"]), w.row["sprite"], sprite_shader, V.PROP_CAP, float(V.PROP_SCALES.get(String(w.row["sprite"]), 1.0)), q, 1.0)
 
 	# Enemies by kind.
 	var sw: EnemySwarm = sim.swarm

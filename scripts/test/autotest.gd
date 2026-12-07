@@ -212,7 +212,7 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	var chains := sim.arsenal.weapon("soul_chains") as SoulChainsSpell
 	print("soul_chains: %s" % ("not held" if chains == null else "casts=%d links=%d avg_chain=%.2f" % [chains.casts, chains.links, float(chains.links) / float(maxi(1, chains.casts))]))
 	var spl := PackedStringArray()  # the six M2 spells (GDD §15.0 "Six more spells"): each one's own counts
-	for sid: String in ["flaming_sword", "death_ray", "meteor_call", "plague_cloud", "wither", "soul_siphon"]:
+	for sid: String in ["flaming_sword", "death_ray", "meteor_call", "plague_cloud", "wither", "soul_siphon", "corpse_explosion", "undertow", "bone_mines", "wheel_of_eyes", "bone_wall", "heros_fist"]:
 		var sp: Weapon = sim.arsenal.weapon(sid)
 		if sp != null:
 			spl.append("%s %s" % [sid, sp.call("report")])

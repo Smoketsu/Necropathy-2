@@ -171,6 +171,9 @@ static func run() -> int:
 	_mender_heal()
 	_release_point()
 	_synergies2()
+	_last_six_spells()
+	_sword_turns()
+	_knockback()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -2168,3 +2171,260 @@ static func _synergies2() -> void:
 	var dm: float = Synergies.mult(sim.arsenal, "powder_wraith", "damage")
 	_check(ok and is_equal_approx(iv, 0.85) and is_equal_approx(dm, 1.2), "the three new synergies switch on at Lv 2 of both classes (%s); Dirge of Winter x%.2f interval, Depth Charge x%.2f damage" % [ok, iv, dm])
 
+# --- The last six spells (GDD §15.0 "The last six spells") ---------------------------------
+
+## A test Sim holding weapon `id`, with no spawns; the swarm grid rebuilt by _grid().
+static func _spell_sim(seed_value: int, id: String) -> Sim:
+	var sim := Sim.new(seed_value)
+	sim.arsenal.add_weapon(id)
+	return sim
+
+
+## Spawns a still enemy of kind k at offset (dx, dz) from the necromancer with `hp` HP; returns its slot.
+static func _put_enemy(sim: Sim, k: int, dx: float, dz: float, hp: float) -> int:
+	var p: Vector3 = sim.motor.pos
+	return sim.swarm.spawn(k, p.x + dx, p.z + dz, hp, 0.0, 0.0, 0.5, 0.9, sim.ground)
+
+
+## Rebuilds the swarm's grid (as EnemySwarm.step() does each tick).
+static func _grid(sim: Sim) -> void:
+	sim.swarm.grid.build(sim.swarm.xs, sim.swarm.zs, sim.swarm.alive)
+
+
+## The kind index of the miniboss (a big enemy: never thrown, held or knocked).
+static func _big_kind() -> int:
+	const EK := preload("res://scripts/data/enemy_data.gd")
+	for k in EK.KINDS.size():
+		if EK.KINDS[k].get("miniboss", false):
+			return k
+	return 0
+
+
+static func _last_six_spells() -> void:
+	const SPD := preload("res://scripts/data/spell_data.gd")
+	var dt: float = MovementData.TICK
+	# Corpse Explosion: the feed, the burst test, and the chain bounds (per tick, per second, depth).
+	var cs := _spell_sim(11, "corpse_explosion")
+	var ce := cs.arsenal.weapon("corpse_explosion") as CorpseExplosionSpell
+	ce.step(cs, dt)  # starts reading the feed from now
+	var near_e: int = _put_enemy(cs, 0, 3.0, 0.0, 1.0)
+	var far_e: int = _put_enemy(cs, 0, 40.0, 0.0, 1.0)
+	_grid(cs)
+	cs.damage_enemy(near_e, 10.0, "shadow_bolt")
+	cs.damage_enemy(far_e, 10.0, "shadow_bolt")
+	ce._read_feed(cs)
+	var feed_ok: bool = ce.fresh_at.size() == 1 and absf(ce.fresh_at[0].x - (cs.motor.pos.x + 3.0)) < 0.01
+	var g := Vector3(0.0, 0.0, 0.0)
+	var burst_ok: bool = CorpseExplosionSpell.in_burst(g, 2.2, Vector3(1.5, 0.9, 1.5)) and not CorpseExplosionSpell.in_burst(g, 2.2, Vector3(2.5, 0.9, 0.0))
+	ce.fresh_at.clear()
+	ce.fresh_t.clear()
+	ce.stats["chain"] = 3
+	ce.stats["damage"] = 1000.0
+	ce.stats["radius"] = 1.6
+	for x in 12:  # a packed field of weak enemies: every burst kills, so the chain would run away unbounded
+		for z in 12:
+			_put_enemy(cs, 0, 2.0 + float(x) * 0.9, -5.0 + float(z) * 0.9, 1.0)
+	_grid(cs)
+	ce._charge(cs.motor.pos + Vector3(2.0, 0.0, 0.0), 0.1, 0)
+	var ticks_seen: int = 0
+	for i in 300:
+		_grid(cs)
+		cs.ticks += 1
+		cs.t += dt
+		ce.step(cs, dt)
+		ticks_seen += 1
+	var chain_ok: bool = ce.chained > 0 and ce.deepest <= 3 and ce.peak_tick <= SPD.CORPSE_PER_TICK and ce.peak_second <= SPD.CORPSE_PER_SECOND and ce.at.size() <= SPD.CORPSE_CAP
+	_check(feed_ok and burst_ok and chain_ok, "corpse explosion: a kill near him leaves a corpse, a far one none (%s); burst test (%s); a chain runs (%d links, %d deep of 3) but at most %d bursts a tick (%d) and %d a second (%d)"
+			% [feed_ok, burst_ok, ce.chained, ce.deepest, SPD.CORPSE_PER_TICK, ce.peak_tick, SPD.CORPSE_PER_SECOND, ce.peak_second])
+
+	# Undertow: the lane test; a wave hits and shoves what is ahead; a big enemy resists.
+	var o2 := Vector2.ZERO
+	var d2 := Vector2(1.0, 0.0)
+	var lane_ok: bool = UndertowSpell.in_lane(o2, d2, 2.0, 4.0, 1.5, Vector2(3.0, 1.0), 0.5) and not UndertowSpell.in_lane(o2, d2, 2.0, 4.0, 1.5, Vector2(6.0, 0.0), 0.5) \
+			and not UndertowSpell.in_lane(o2, d2, 2.0, 4.0, 1.5, Vector2(3.0, 2.5), 0.5) and not UndertowSpell.in_lane(o2, d2, 2.0, 4.0, 1.5, Vector2(-3.0, 0.0), 0.5)
+	var us := _spell_sim(12, "undertow")
+	var ut := us.arsenal.weapon("undertow") as UndertowSpell
+	us.motor.facing = Vector2(1.0, 0.0)
+	var ahead: int = _put_enemy(us, 0, 5.0, 0.0, 1000.0)
+	var big: int = _put_enemy(us, _big_kind(), 6.0, 0.5, 5000.0)
+	var x0: float = us.swarm.xs[ahead]
+	var bx0: float = us.swarm.xs[big]
+	for i in 90:
+		_grid(us)
+		us.swarm.step(us.motor.pos, dt, us.ground, us.rng)
+		ut.step(us, dt)
+	var wave_ok: bool = ut.rolled >= 1 and ut.shoved >= 1 and ut.resisted >= 1 and us.swarm.hp[ahead] < 1000.0 and us.swarm.xs[ahead] > x0 + 1.5 \
+			and us.swarm.hp[big] < 5000.0 and absf(us.swarm.xs[big] - bx0) < 0.3
+	_check(lane_ok and wave_ok, "undertow: lane test (%s); a wave hits and shoves the enemy ahead %.1f m back, a miniboss is hit but not moved (%.2f m) (%s)" % [lane_ok, us.swarm.xs[ahead] - x0, us.swarm.xs[big] - bx0, wave_ok])
+
+	# Bone Mines: laid per distance (standing lays none), capped, armed only after MINE_ARM_TIME.
+	var ms := _spell_sim(13, "bone_mines")
+	var bm := ms.arsenal.weapon("bone_mines") as BoneMinesSpell
+	for i in 120:  # standing still
+		bm.step(ms, dt)
+	var still_ok: bool = bm.dropped == 0
+	for i in 100:  # 0.2 m a tick = 20 m: one mine every 4.5 m
+		ms.motor.pos.x += 0.2
+		bm.step(ms, dt)
+	var paced: int = bm.dropped
+	var pace_ok: bool = paced == int(20.0 / float(bm.stats["spacing"]))
+	for i in 2000:
+		ms.motor.pos.x += 0.2
+		bm.step(ms, dt)
+	var cap_ok: bool = bm.at.size() <= int(bm.stats["mines"]) and bm.at.size() > 0
+	var newest: Vector3 = bm.at[bm.at.size() - 1]
+	var age0: float = bm.age[bm.age.size() - 1]
+	var sitter: int = ms.swarm.spawn(0, newest.x, newest.z, 1000.0, 0.0, 0.0, 0.5, 0.9, ms.ground)
+	_grid(ms)
+	var early: bool = false
+	var t_left: float = SPD.MINE_ARM_TIME - age0 - 2.0 * dt
+	while t_left > 0.0:
+		bm.step(ms, dt)  # standing on it (he no longer moves): too soon
+		t_left -= dt
+		early = early or ms.swarm.hp[sitter] < 1000.0
+	for i in 10:
+		bm.step(ms, dt)
+	var arm_ok: bool = not early and ms.swarm.hp[sitter] < 1000.0 and bm.burst_n == 1
+	var touch_ok: bool = BoneMinesSpell.touches(g, Vector3(0.9, 0.9, 0.0), 0.5) and not BoneMinesSpell.touches(g, Vector3(1.5, 0.9, 0.0), 0.5) and not BoneMinesSpell.touches(g, Vector3(0.2, 5.0, 0.0), 0.5)
+	_check(still_ok and pace_ok and cap_ok and arm_ok and touch_ok, "bone mines: none standing (%s), one per %.1f m travelled (%d in 20 m, %s), at most %d down (%s), set off only once armed (%s), touch test (%s)"
+			% [still_ok, float(bm.stats["spacing"]), paced, pace_ok, int(bm.stats["mines"]), cap_ok, arm_ok, touch_ok])
+
+	# Wheel of Eyes: rebounds off a wall-steep grade and the rim, not off rideable ground; rolls on the ground.
+	var steep := Vector2(MovementData.WALL_GRADE_LO + 0.3, 0.0)
+	var r1: Vector2 = WheelOfEyesSpell.bounce(Vector2(1.0, 0.0), steep, Vector2.ZERO, 0.0)
+	var r2: Vector2 = WheelOfEyesSpell.bounce(Vector2(1.0, 0.0), Vector2(0.5, 0.0), Vector2.ZERO, 0.0)
+	var r3: Vector2 = WheelOfEyesSpell.bounce(Vector2(-1.0, 0.0), steep, Vector2.ZERO, 0.0)
+	var r4: Vector2 = WheelOfEyesSpell.bounce(Vector2(0.6, 0.8), Vector2.ZERO, Vector2(100.0, 0.0), 90.0)
+	var r5: Vector2 = WheelOfEyesSpell.bounce(Vector2(-1.0, 0.0), Vector2.ZERO, Vector2(100.0, 0.0), 90.0)
+	var oblique: Vector2 = WheelOfEyesSpell.bounce(Vector2(0.6, 0.8), Vector2(2.0, 0.0), Vector2.ZERO, 0.0)
+	var reflect_ok: bool = r1.is_equal_approx(Vector2(-1.0, 0.0)) and r2 == Vector2(1.0, 0.0) and r3 == Vector2(-1.0, 0.0) \
+			and r4.is_equal_approx(Vector2(-0.6, 0.8)) and r5 == Vector2(-1.0, 0.0) and oblique.is_equal_approx(Vector2(-0.6, 0.8))
+	var ws := _spell_sim(14, "wheel_of_eyes")
+	var we := ws.arsenal.weapon("wheel_of_eyes") as WheelOfEyesSpell
+	var target: int = _put_enemy(ws, 0, 8.0, 0.0, 5000.0)
+	var on_ground: bool = true
+	for i in 60:
+		_grid(ws)
+		we.step(ws, dt)
+		for c: Vector3 in we.at:
+			on_ground = on_ground and absf(c.y - ws.ground.height(c.x, c.z)) < 0.001
+	var roll_ok: bool = we.rolled >= 1 and ws.swarm.hp[target] < 5000.0 and on_ground
+	_check(reflect_ok and roll_ok, "wheel of eyes: reflects off a wall-steep slope and the rim, not off rideable ground or heading away (%s); rolls on the ground and hits (%s)" % [reflect_ok, roll_ok])
+
+	# Bone Wall: the touch test; an enemy that reaches it is held, then let go and not held again for the grace; a
+	# big enemy is only slowed.
+	var wall_touch: bool = BoneWallSpell.touches(g, Vector2(0.0, 1.0), 2.0, Vector3(0.8, 0.9, 1.5), 0.5) and not BoneWallSpell.touches(g, Vector2(0.0, 1.0), 2.0, Vector3(1.5, 0.9, 0.0), 0.5) \
+			and not BoneWallSpell.touches(g, Vector2(0.0, 1.0), 2.0, Vector3(0.0, 0.9, 3.5), 0.5)
+	var bs := _spell_sim(15, "bone_wall")
+	var bw := bs.arsenal.weapon("bone_wall") as BoneWallSpell
+	bw.cooldown = 1e9  # no cast of its own: the test raises one wall by hand
+	var wp: Vector3 = bs.motor.pos + Vector3(4.0, 0.0, 0.0)
+	bw.at.append(wp)
+	bw.along.append(Vector2(0.0, 1.0))
+	bw.half.append(2.0)
+	bw.left.append(30.0)
+	bw.life.append(30.0)
+	var walker: int = bs.swarm.spawn(0, wp.x + 0.3, wp.z, 1e6, 0.0, 3.0, 0.5, 0.9, bs.ground)
+	var brute: int = bs.swarm.spawn(_big_kind(), wp.x + 0.3, wp.z + 1.0, 1e6, 0.0, 3.0, 0.5, 0.9, bs.ground)
+	var hold: float = minf(float(bw.stats["hold_time"]), SPD.WALL_HOLD_CAP)
+	var held_ok: bool = true
+	var big_ok: bool = true
+	var released: bool = false
+	var reheld: bool = false
+	var t2: float = 0.0
+	for i in roundi((hold + SPD.WALL_GRACE - 0.1) / dt):
+		_grid(bs)
+		bs.t += dt
+		bw.step(bs, dt)
+		t2 += dt
+		if t2 < hold - dt:
+			held_ok = held_ok and bs.swarm.speed[walker] <= 3.0 * (1.0 - SPD.WALL_HOLD) + 1e-4
+		elif t2 > hold + 3.0 * dt:
+			released = released or is_equal_approx(bs.swarm.speed[walker], 3.0)
+			reheld = reheld or bs.swarm.speed[walker] < 3.0 - 1e-4
+		big_ok = big_ok and bs.swarm.speed[brute] >= 3.0 * (1.0 - SPD.WALL_BOSS_SLOW) - 1e-4
+	var torn: bool = bs.swarm.hp[walker] < 1e6 and bw.tears > 0
+	_check(wall_touch and held_ok and released and not reheld and big_ok and torn, "bone wall: touch test (%s); held %.1f s (%s), then let go (%s) and not held again in the grace (%s); a miniboss only slowed (%s); torn (%s)"
+			% [wall_touch, hold, held_ok, released, not reheld, big_ok, torn])
+
+	# Hero's Fist: the line test; the strongest is thrown along a straight line onto its landing, striking the bodies
+	# on the line and not beside it; a big enemy is struck hard, not thrown.
+	var line_ok: bool = HerosFistSpell.on_line(Vector2.ZERO, Vector2(8.0, 0.0), 1.0, Vector2(4.0, 1.2), 0.5) and not HerosFistSpell.on_line(Vector2.ZERO, Vector2(8.0, 0.0), 1.0, Vector2(4.0, 2.0), 0.5) \
+			and not HerosFistSpell.on_line(Vector2.ZERO, Vector2(8.0, 0.0), 1.0, Vector2(10.0, 0.0), 0.5)
+	var fs := _spell_sim(16, "heros_fist")
+	var hf := fs.arsenal.weapon("heros_fist") as HerosFistSpell
+	var champ: int = _put_enemy(fs, 0, 3.0, 0.0, 5000.0)
+	var in_line: int = _put_enemy(fs, 0, 7.0, 0.2, 1000.0)
+	var aside: int = _put_enemy(fs, 0, 7.0, 4.0, 1000.0)
+	var start := Vector2(fs.swarm.xs[champ], fs.swarm.zs[champ])
+	var want_land: Vector2 = fs.ground.clamp_floor(start + Vector2(1.0, 0.0) * float(hf.stats["throw"]), WorldData.SPAWN_FLOOR_MARGIN)
+	var straight: bool = true
+	for i in 60:
+		_grid(fs)
+		fs.ticks += 1
+		hf.step(fs, dt)
+		straight = straight and absf(fs.swarm.zs[champ] - start.y) < 0.001
+		if i == 0:
+			hf.cooldown = 1e9  # one punch only
+	var landed: bool = Vector2(fs.swarm.xs[champ], fs.swarm.zs[champ]).distance_to(want_land) < 0.01 and absf(fs.swarm.ys[champ] - fs.ground.height(want_land.x, want_land.y)) < 0.01
+	var d0: float = float(hf.stats["damage"])
+	var champ_ok: bool = is_equal_approx(5000.0 - fs.swarm.hp[champ], d0 * float(hf.stats["land"]))
+	var throw_ok: bool = hf.throws == 1 and straight and landed and champ_ok and fs.swarm.hp[in_line] < 1000.0 and fs.swarm.hp[aside] == 1000.0
+	var fb := _spell_sim(17, "heros_fist")
+	var hb := fb.arsenal.weapon("heros_fist") as HerosFistSpell
+	var boss: int = _put_enemy(fb, _big_kind(), 3.0, 0.0, 1e6)
+	var bpos := Vector2(fb.swarm.xs[boss], fb.swarm.zs[boss])
+	for i in 30:
+		_grid(fb)
+		hb.step(fb, dt)
+		if i == 0:
+			hb.cooldown = 1e9
+	var boss_ok: bool = hb.throws == 0 and hb.heavy == 1 and Vector2(fb.swarm.xs[boss], fb.swarm.zs[boss]) == bpos \
+			and is_equal_approx(1e6 - fb.swarm.hp[boss], float(hb.stats["damage"]) * SPD.FIST_BOSS_HIT)
+	_check(line_ok and throw_ok and boss_ok, "hero's fist: line test (%s); the strongest flies a straight line onto its landing, its blow landing with it, the body on the line struck, the one beside not (%s); a miniboss struck x%.0f, never thrown (%s)"
+			% [line_ok, throw_ok, SPD.FIST_BOSS_HIT, boss_ok])
+
+
+## Flaming Sword at speed: with nothing in the forward arc it swings at the densest group in reach behind him.
+static func _sword_turns() -> void:
+	var sim := _spell_sim(18, "flaming_sword")
+	var sword := sim.arsenal.weapon("flaming_sword") as FlamingSwordSpell
+	sim.motor.facing = Vector2(1.0, 0.0)
+	var behind: int = _put_enemy(sim, 0, -3.0, 0.0, 1000.0)
+	var behind2: int = _put_enemy(sim, 0, -3.2, 0.6, 1000.0)
+	var lone: int = _put_enemy(sim, 0, 0.0, 3.0, 1000.0)
+	_grid(sim)
+	var fired: bool = sword.cast(sim)
+	var ok: bool = fired and sword.turned == 1 and sim.swarm.hp[behind] < 1000.0 and sim.swarm.hp[behind2] < 1000.0 and sim.swarm.hp[lone] == 1000.0
+	var sim2 := _spell_sim(19, "flaming_sword")
+	var s2 := sim2.arsenal.weapon("flaming_sword") as FlamingSwordSpell
+	sim2.motor.facing = Vector2(1.0, 0.0)
+	_put_enemy(sim2, 0, 3.0, 0.0, 1000.0)
+	_put_enemy(sim2, 0, -3.0, 0.0, 1000.0)
+	_put_enemy(sim2, 0, -3.2, 0.5, 1000.0)
+	_grid(sim2)
+	var ahead_ok: bool = s2.cast(sim2) and s2.turned == 0 and is_equal_approx(s2.swing_yaw, 0.0)
+	_check(ok and ahead_ok, "flaming sword: nothing ahead -> it swings at the pack behind, not the lone one beside (%s); something ahead -> it cuts ahead as before (%s)" % [ok, ahead_ok])
+
+
+## The one knockback path (EnemySwarm.knock()): carries an enemy, never past the floor's edge, and a big enemy resists.
+static func _knockback() -> void:
+	var sim := Sim.new(20)
+	var dt: float = MovementData.TICK
+	var rim: float = sim.ground.rim_start - WorldData.SPAWN_FLOOR_MARGIN
+	var dir := Vector2(1.0, 0.0)
+	var edge: Vector2 = dir * (rim - 1.0)
+	sim.motor.pos = Vector3(edge.x - 8.0, sim.ground.height(edge.x - 8.0, 0.0), 0.0)  # near him, so it is not recycled
+	var p: Vector3 = sim.motor.pos
+	var e: int = sim.swarm.spawn(0, edge.x, edge.y, 100.0, 0.0, 0.0, 0.5, 0.9, sim.ground)
+	var big: int = sim.swarm.spawn(_big_kind(), p.x + 6.0, p.z, 1000.0, 0.0, 0.0, 0.5, 0.9, sim.ground)
+	var knocked: bool = sim.swarm.knock(e, dir * 40.0, 1.0)
+	var resisted: bool = not sim.swarm.knock(big, Vector2(40.0, 0.0), 1.0)
+	var b0 := Vector2(sim.swarm.xs[big], sim.swarm.zs[big])
+	var inside: bool = true
+	for i in 90:
+		sim.swarm.step(sim.motor.pos, dt, sim.ground, sim.rng)
+		inside = inside and Vector2(sim.swarm.xs[e], sim.swarm.zs[e]).length() <= rim + 1e-3
+	var moved: float = Vector2(sim.swarm.xs[e], sim.swarm.zs[e]).length() - (rim - 1.0)
+	var ok: bool = knocked and resisted and inside and moved > 0.5 and Vector2(sim.swarm.xs[big], sim.swarm.zs[big]).distance_to(b0) < 0.01 and sim.swarm.knocked == 0
+	_check(ok, "knockback: carries an enemy (%.2f m out) but never past the floor's edge (%s); a miniboss resists (%s); all knocks run out (%d left)" % [moved, inside, resisted, sim.swarm.knocked])

@@ -84,6 +84,12 @@ const WEAPON_COLORS: Dictionary = {
 	"relic_gravel_heel": [Color(0.85, 0.75, 0.6, 0.8), Color(0.85, 0.75, 0.6, 0.8)],  # TUNING (not in GDD), dust (added Dec 7, 2026)
 	"relic_drummers_femur": [Color(0.5, 1.0, 0.85, 0.75), Color(0.5, 1.0, 0.85, 0.75)],  # TUNING (not in GDD), soul-teal (added Dec 7, 2026)
 	"relic_ouroboros": [Color(0.95, 0.85, 0.55, 0.9), Color(0.95, 0.85, 0.55, 0.9)],  # TUNING (not in GDD), old bone gold (added Dec 7, 2026)
+	"corpse_explosion": [Color(0.75, 0.9, 0.35, 0.9), Color(1.0, 0.4, 0.2, 1.0)],  # TUNING (not in GDD): bile green; Grave Eruption ember red
+	"undertow": [Color(0.3, 0.6, 1.0, 0.85), Color(0.35, 1.0, 0.9, 1.0)],  # TUNING (not in GDD): deep blue; Maelstrom sea-teal
+	"bone_mines": [Color(1.0, 0.9, 0.7, 0.85), Color(1.0, 0.55, 0.25, 1.0)],  # TUNING (not in GDD): bone; Killing Ground powder orange
+	"wheel_of_eyes": [Color(0.45, 0.7, 1.0, 0.9), Color(1.0, 0.9, 0.5, 1.0)],  # TUNING (not in GDD): the Ophan's blue fire; Ophanim gold
+	"bone_wall": [Color(0.95, 0.9, 0.8, 0.7), Color(0.85, 0.3, 0.3, 0.9)],  # TUNING (not in GDD): bone; Charnel Bastion blood red
+	"heros_fist": [Color(1.0, 0.8, 0.3, 0.9), Color(1.0, 0.3, 0.6, 1.0)],  # TUNING (not in GDD): heroic gold; Doomsday star magenta
 	"frost_wraith_shatter": [Color(0.85, 0.95, 1.0, 1.0), Color(0.85, 0.95, 1.0, 1.0)],  # TUNING (not in GDD): a frozen enemy shattering
 	"banshee": [Color(0.75, 0.9, 1.0, 0.7), Color(0.85, 0.55, 1.0, 0.9)],  # TUNING (not in GDD); the Keening Lady's mourning violet
 	"spawn_of_the_deep": [Color(0.2, 0.85, 0.7, 0.85), Color(0.25, 0.5, 1.0, 1.0)],  # TUNING (not in GDD), abyssal teal; the Leviathan deep blue

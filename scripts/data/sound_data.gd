@@ -60,6 +60,17 @@ const SOUNDS: Dictionary = {  # TUNING (not in GDD), all rows
 	"wither_pulse": {"file": "death_nova", "takes": 1, "db": -26.0, "pitch": 0.55, "var": 0.03, "gap": 900, "voices": 1, "prio": 0},
 	"siphon_drain": {"file": "siphon_hit", "takes": 2, "db": -20.0, "pitch": 0.8, "var": 0.06, "gap": 450, "voices": 1, "prio": 0},
 	"rapture_burst": {"file": "death_nova", "takes": 1, "db": -12.0, "pitch": 1.5, "var": 0.06, "gap": 150, "voices": 2, "prio": 1},
+	# The last six spells (GDD §15.0 "The last six spells"), from the existing samples.
+	"corpse_burst": {"file": "corpse_burst", "takes": 2, "db": -10.0, "pitch": 0.9, "var": 0.1, "gap": 70, "voices": 3, "prio": 1},
+	"wave_roll": {"file": "rogue_dash", "takes": 2, "db": -9.0, "pitch": 0.5, "var": 0.05, "gap": 250, "voices": 1, "prio": 1},
+	"mine_drop": {"file": "ui_hover", "takes": 1, "db": -22.0, "pitch": 0.7, "var": 0.08, "gap": 150, "voices": 1, "prio": 0},
+	"mine_burst": {"file": "abom_stomp", "takes": 2, "db": -10.0, "pitch": 1.2, "var": 0.1, "gap": 60, "voices": 3, "prio": 1},
+	"wheel_roll": {"file": "boss_telegraph", "takes": 1, "db": -15.0, "pitch": 1.8, "var": 0.05, "gap": 250, "voices": 1, "prio": 1},
+	"wheel_out": {"file": "orb_block", "takes": 1, "db": -13.0, "pitch": 0.7, "var": 0.06, "gap": 120, "voices": 2, "prio": 1},
+	"wall_rise": {"file": "warrior_bash", "takes": 2, "db": -9.0, "pitch": 0.5, "var": 0.05, "gap": 300, "voices": 1, "prio": 2},
+	"wall_fall": {"file": "corpse_burst", "takes": 2, "db": -10.0, "pitch": 0.6, "var": 0.06, "gap": 120, "voices": 2, "prio": 1},
+	"fist_punch": {"file": "abom_stomp", "takes": 2, "db": -7.0, "pitch": 1.0, "var": 0.05, "gap": 200, "voices": 1, "prio": 2},
+	"fist_land": {"file": "boss_impact", "takes": 1, "db": -10.0, "pitch": 1.3, "var": 0.08, "gap": 120, "voices": 2, "prio": 1},
 	# The later summon classes (GDD §15.0 "Five more summon classes"), from the existing samples.
 	"mage_lob": {"file": "bolt_cast", "takes": 3, "db": -15.0, "pitch": 0.7, "var": 0.06, "gap": 90, "voices": 2, "prio": 0},
 	"mage_burst": {"file": "corpse_burst", "takes": 2, "db": -11.0, "pitch": 0.85, "var": 0.08, "gap": 90, "voices": 2, "prio": 1},
@@ -115,7 +126,7 @@ const SOUNDS: Dictionary = {  # TUNING (not in GDD), all rows
 }
 
 ## A spell's cast (FxEvents CAST) by weapon id -> sound id; others play CAST_DEFAULT.
-const CAST_SOUNDS: Dictionary = {"bone_spear": "spear_cast", "flaming_sword": "sword_swing", "death_ray": "ray_cast", "meteor_call": "meteor_mark", "plague_cloud": "plague_cast", "wither": "wither_pulse", "soul_siphon": "siphon_drain"}  # TUNING (not in GDD)
+const CAST_SOUNDS: Dictionary = {"bone_spear": "spear_cast", "flaming_sword": "sword_swing", "death_ray": "ray_cast", "meteor_call": "meteor_mark", "plague_cloud": "plague_cast", "wither": "wither_pulse", "soul_siphon": "siphon_drain", "corpse_explosion": "", "undertow": "wave_roll", "bone_mines": "mine_drop", "wheel_of_eyes": "wheel_roll", "bone_wall": "wall_rise", "heros_fist": "fist_punch"}  # TUNING (not in GDD)
 ## See CAST_SOUNDS.
 const CAST_DEFAULT: String = "bolt_cast"  # TUNING (not in GDD)
 ## A hit (FxEvents HIT) by weapon id -> sound id; others play HIT_DEFAULT.
@@ -134,6 +145,7 @@ const BLAST_SOUNDS: Dictionary = {  # TUNING (not in GDD)
 	"frost_wraith": "freeze", "frost_wraith_shatter": "shatter",
 	"soul_bell": "soul_bell", "challenge_cairn": "cairn", "ferryman": "ferry", "relic_gravel_heel": "stomp", "relic_drummers_femur": "shroud",
 	"banshee": "wail", "spawn_of_the_deep": "grab", "powder_wraith": "powder_burst", "bound_succubus": "charm", "grave_mender": "mend",
+	"corpse_explosion": "corpse_burst", "bone_mines": "mine_burst", "wheel_of_eyes": "wheel_out", "bone_wall": "wall_fall", "heros_fist": "fist_land",
 }
 ## See BLAST_SOUNDS.
 const BLAST_DEFAULT: String = "blast_misc"  # TUNING (not in GDD)

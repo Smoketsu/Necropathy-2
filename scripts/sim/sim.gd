@@ -155,6 +155,11 @@ var vuln_share: float = 0.0
 var vuln_bonus: float = 0.0
 ## Ground strikes that passed under a flier high in the air this run (EnemyData.GROUND_ONLY_SOURCES; the autotest).
 var air_misses: int = 0
+## The kill feed (GDD §5 Corpse Explosion "kill burst"): where the latest kills fell (feet, m), a ring of
+## SpellData.KILL_FEED_CAP entries written by damage_enemy(); entry n % cap is the n-th kill this run.
+var kill_at: PackedVector3Array = PackedVector3Array()
+## The source id of each kill-feed entry (the weapon that dealt the killing hit).
+var kill_src: PackedStringArray = PackedStringArray()
 
 # --- Run tallies (the autotest and the results panel read these) ----------------------
 
@@ -491,6 +496,11 @@ func damage_enemy(i: int, amount: float, source: String, origin: Vector3 = Vecto
 		spawner.behaviours[k].on_death(self, i)
 	var row: Dictionary = E.KINDS[k]
 	var feet := Vector3(swarm.xs[i], swarm.ys[i], swarm.zs[i])
+	if kill_at.is_empty():
+		kill_at.resize(SpellData.KILL_FEED_CAP)
+		kill_src.resize(SpellData.KILL_FEED_CAP)
+	kill_at[(kills - 1) % SpellData.KILL_FEED_CAP] = feet  # the kill feed: `kills` already counts this one
+	kill_src[(kills - 1) % SpellData.KILL_FEED_CAP] = source
 	pickups.drop(Pickups.CRYSTAL, feet, float(row["xp"]))
 	if rng.randf() < float(row["gold_chance"]) * (1.0 + stats.value(S.Stat.CURSE)):
 		pickups.drop(Pickups.GOLD, feet + Vector3(0.3, 0.0, 0.0), float(row["gold"]))

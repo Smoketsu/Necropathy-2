@@ -12,7 +12,8 @@
 ## stages a Ready Shadow Bolt and starts the nearest Evolution Altar's challenge with the necromancer at it
 ## (the stand-in levels go through DebugCheats, so the HUD shows DEBUG; no XP is gained in the altar scene).
 ## `--shot-spell=ID` (or `ID:evo`) stages weapon ID at Lv 8 (evolved with `:evo`), no XP, and a ring of tough
-## footmen around the necromancer (the M2 spell shots).
+## footmen around the necromancer (the M2 spell shots; Bone Mines gets a trail of armed mines, Corpse Explosion a few
+## ordinary footmen to kill).
 ## `--shot-class=a,b` stages summon classes a, b at Lv 8 (`--shot-class-evo` evolves them), turns the spawn
 ## timeline off and XP off, keeps the necromancer alive and puts a ring of Crimson Footmen around him every
 ## CLASS_WAVE_EVERY s (documentation shots of the later classes and their synergies). `--shot-world=` stages the
@@ -143,10 +144,11 @@ func start(sim: Sim) -> void:
 			if sim.swarm.alive[i] == 1:
 				sim.swarm.hp[i] *= 30.0  # tough, so they live to be seen
 				sim.swarm.speed[i] *= 0.05  # and nearly still, so they stay spread around him
-				if spell == "flaming_sword":  # a short reach: pull the ring in to 3-5 m
+				if spell in ["flaming_sword", "heros_fist"]:  # a short reach: pull the ring in to 3-5 m
 					var m0: Vector3 = sim.motor.pos
 					sim.swarm.xs[i] = m0.x + (sim.swarm.xs[i] - m0.x) * 0.5
 					sim.swarm.zs[i] = m0.z + (sim.swarm.zs[i] - m0.z) * 0.5
+		_stage_last_six(sim)
 	for id: String in classes:
 		DebugCheats.weapon_up(sim, id)
 		DebugCheats.weapon_up(sim, id, R.EVO_READY_WEAPON - 1)
@@ -261,3 +263,24 @@ func update(main: Node3D, cam: Camera3D, delta: float) -> void:
 			print("shot: saved %s" % path)
 		path = ""
 		main.get_tree().quit()
+
+
+## The last six spells' staging (testing only), after the tough ring: a trail of armed mines behind him for Bone
+## Mines (he stands still in the shot, and a mine is laid per metre travelled), and a few ordinary footmen among the
+## tough ring for Corpse Explosion (it needs kills near him).
+func _stage_last_six(sim: Sim) -> void:
+	if spell == "bone_mines":
+		var bm := sim.arsenal.weapon("bone_mines") as BoneMinesSpell
+		var m0: Vector3 = sim.motor.pos
+		var n: int = int(bm.stats["mines"])
+		for j in n:  # a winding trail behind him, inside the ring of footmen
+			var a: float = PI * 0.6 + PI * 0.8 * float(j) / float(maxi(1, n - 1))
+			var r: float = 2.5 + 1.5 * float(j % 2)
+			bm._drop(sim, m0 + Vector3(cos(a) * r, 0.0, sin(a) * r))
+			bm.age[bm.age.size() - 1] = 1.0  # armed
+	elif spell == "corpse_explosion":
+		sim.god = true  # the ordinary footmen walk in and hit him
+		DebugCheats.spawn(sim, "footman", 24)
+		for i in sim.swarm.hp.size():  # the new ones (the tough ring holds 30× its spawn HP): one bolt kills each
+			if sim.swarm.alive[i] == 1 and sim.swarm.hp[i] <= sim.swarm.hp_max[i]:
+				sim.swarm.hp[i] = 1.0

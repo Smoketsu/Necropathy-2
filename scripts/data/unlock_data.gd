@@ -14,7 +14,9 @@
 ##   type    String  the condition, a run counter (Unlocks.counters()): "boss_kills" (depth bosses
 ##                   killed in the run), "evolutions" (weapons evolved in the run), "level" (level
 ##                   reached in the run), "kills" (enemies killed in the run), "reckoning_s" (s
-##                   survived past 0:00 in the run), "gold" (gold picked up in the run);
+##                   survived past 0:00 in the run), "gold" (gold picked up in the run); and any key of
+##                   Quests.counters() (the game checks unlock rows with it: "elites", "coffins", "top_speed",
+##                   "hop_chain", "mounds", "minibosses", ...);
 ##   value   int     the counter must reach this in one run;
 ##   text    String  the condition as the Arsenal writes it.
 class_name UnlockData
@@ -45,7 +47,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "ach_plague", "name": "Spreading Rot", "kind": "weapon", "target": "plague_cloud", "type": "level", "value": 15, "text": "Reach level 15 in one run"},  # TUNING (not in GDD)
 	{"id": "ach_wither", "name": "Into the Dark", "kind": "weapon", "target": "wither", "type": "reckoning_s", "value": 30, "text": "Survive 0:30 of the Reckoning"},  # TUNING (not in GDD)
 	{"id": "ach_ray", "name": "Twice Remade", "kind": "weapon", "target": "death_ray", "type": "evolutions", "value": 2, "text": "Evolve two weapons in one run"},  # TUNING (not in GDD)
-	{"id": "ach_meteor", "name": "Hoard of the Dead", "kind": "weapon", "target": "meteor_call", "type": "gold", "value": 200, "text": "Pick up 200 gold in one run"},  # TUNING (not in GDD)
+	{"id": "ach_meteor", "name": "Hoard of the Dead", "kind": "weapon", "target": "meteor_call", "type": "gold", "value": 150, "text": "Pick up 150 gold in one run"},  # TUNING (not in GDD): was 200; measured Dec 7, 2026 (seed 1): a full stage-1 clear (--god) picks up 444, all three stages 1798, a run dying at 5:53 only 60
 	{"id": "ach_sword", "name": "Marshal Felled", "kind": "weapon", "target": "flaming_sword", "type": "boss_kills", "value": 2, "text": "Defeat two stage bosses in one run"},  # TUNING (not in GDD)
 	{"id": "ach_mage", "name": "Apprentice of Bone", "kind": "weapon", "target": "skeleton_mage", "type": "level", "value": 12, "text": "Reach level 12 in one run"},  # TUNING (not in GDD)
 	{"id": "ach_abomination", "name": "Charnel Heap", "kind": "weapon", "target": "corpse_abomination", "type": "kills", "value": 600, "text": "Kill 600 enemies in one run"},  # TUNING (not in GDD)
@@ -60,4 +62,10 @@ const ROWS: Array[Dictionary] = [
 	{"id": "ach_powder", "name": "Thrice Transfigured", "kind": "weapon", "target": "powder_wraith", "type": "evolutions", "value": 3, "text": "Evolve three weapons in one run"},  # TUNING (not in GDD)
 	{"id": "ach_succubus", "name": "Lingering Dark", "kind": "weapon", "target": "bound_succubus", "type": "reckoning_s", "value": 45, "text": "Survive 0:45 of the Reckoning"},  # TUNING (not in GDD)
 	{"id": "ach_mender", "name": "Seasoned Necromancer", "kind": "weapon", "target": "grave_mender", "type": "level", "value": 20, "text": "Reach level 20 in one run"},  # TUNING (not in GDD)
+	{"id": "ach_corpse", "name": "Grave Harvest", "kind": "weapon", "target": "corpse_explosion", "type": "elites", "value": 3, "text": "Kill 3 elites in one run"},  # TUNING (not in GDD)
+	{"id": "ach_undertow", "name": "Coffin Diver", "kind": "weapon", "target": "undertow", "type": "coffins", "value": 2, "text": "Open 2 coffins in one run"},  # TUNING (not in GDD)
+	{"id": "ach_mines", "name": "Breakneck", "kind": "weapon", "target": "bone_mines", "type": "top_speed", "value": 25, "text": "Reach 25 m/s"},  # TUNING (not in GDD): the momentum weapon, unlocked by speed
+	{"id": "ach_wheel", "name": "Rolling Bones", "kind": "weapon", "target": "wheel_of_eyes", "type": "hop_chain", "value": 10, "text": "Chain 10 bunny-hops"},  # TUNING (not in GDD)
+	{"id": "ach_wall", "name": "Gravedigger", "kind": "weapon", "target": "bone_wall", "type": "mounds", "value": 2, "text": "Take 2 grave mounds in one run"},  # TUNING (not in GDD)
+	{"id": "ach_fist", "name": "Giant Slayer", "kind": "weapon", "target": "heros_fist", "type": "minibosses", "value": 1, "text": "Defeat the Cathedral Guardian"},  # TUNING (not in GDD)
 ]

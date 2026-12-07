@@ -1,12 +1,13 @@
 ## FlamingSwordSpell: the slash (GDD §5 "A wide arc in front of you cuts every enemy in it"). On a
 ## steady rhythm (`interval`) the necromancer himself swings a great flaming blade: every enemy whose
 ## body centre is within `range` (× Area) and within `arc` rad either side of his facing (the way he
-## last moved) takes `damage` (in_arc(), the Skeleton Warrior's cone test, self-checked). Swings
+## last moved; if no enemy is in that arc, the arc turns to the densest group within reach, PackFinder: at speed the
+## crowd is behind him) takes `damage` (in_arc(), the Skeleton Warrior's cone test, self-checked). Swings
 ## alternate forehand and backhand (the view sweeps the crescent the other way). From the level that
 ## gives `burn` the flame stays in the swept arc for `burn_time` s (× Duration) and burns every enemy
 ## inside for `burn` × damage per second, in SWORD_BURN_TICK pulses (at most SWORD_BURN_CAP arcs at
 ## once). Evolved (Sword at the Gate) it reaches farther, burns hotter and with `back` also cuts the
-## same arc behind him (a gate shut both ways). A swing waits while no enemy is in the arc.
+## same arc behind him (a gate shut both ways). A swing waits while no enemy is within reach.
 ## Unlike the warriors' ghost slash (small, teal, from their posts) it is HIS swing: one big fiery
 ## crescent from his body, on a slower beat.
 class_name FlamingSwordSpell
@@ -42,6 +43,12 @@ var burn_dmg: PackedFloat32Array = PackedFloat32Array()
 var burn_clock: float = 0.0
 ## Scratch list of enemy slots near a swing.
 var hits: PackedInt32Array = PackedInt32Array()
+## Scratch lists for the pack search.
+var scratch: PackedInt32Array = PackedInt32Array()
+## See scratch.
+var scratch2: PackedInt32Array = PackedInt32Array()
+## Swings turned from his facing to the densest group in reach this run (nothing was in the forward arc).
+var turned: int = 0
 
 
 func step(sim: Sim, dt: float) -> void:
@@ -55,9 +62,19 @@ func cast(sim: Sim) -> bool:
 	var reach: float = float(stats["range"]) * sim.stats.value(S.Stat.AREA)
 	var half: float = float(stats["arc"])
 	var back: bool = int(stats.get("back", 0)) > 0
+	if not _any_in_arc(sim, c, f, reach, half, back):  # at speed the crowd is behind him: swing at the densest group in reach
+		var e: int = PackFinder.densest(sim.swarm, sim.motor.pos, reach, reach * 0.5, PackedVector3Array(), 0.0, scratch, scratch2)
+		if e < 0:
+			return false
+		var to := Vector2(sim.swarm.xs[e] - c.x, sim.swarm.zs[e] - c.z)
+		if to.length_squared() < 0.0001:
+			return false
+		f = to.normalized()
 	var n: int = _cut(sim, c, f, reach, half, back, hit_damage(sim), false)
 	if n == 0:
 		return false
+	if not f.is_equal_approx(sim.motor.facing):
+		turned += 1
 	swings += 1
 	cuts += n
 	swing_tick = sim.ticks
@@ -70,6 +87,16 @@ func cast(sim: Sim) -> bool:
 		if back:
 			_add_burn(sim.motor.pos, swing_yaw + PI, reach, life, pulse)
 	return true
+
+
+## True if any enemy body centre is in the arc ahead (and behind with `back`) of point c.
+func _any_in_arc(sim: Sim, c: Vector3, f: Vector2, reach: float, half: float, back: bool) -> bool:
+	var sw: EnemySwarm = sim.swarm
+	sw.grid.query(c.x, c.z, reach + sw.max_radius, hits)
+	for i: int in hits:
+		if sw.alive[i] == 1 and (in_arc(c, f, reach, half, sw.centre(i)) or (back and in_arc(c, -f, reach, half, sw.centre(i)))):
+			return true
+	return false
 
 
 ## Hits every enemy in the arc ahead (and behind with `back`) of point c; returns how many it hit.
@@ -166,4 +193,4 @@ func marks(sim: Sim, out: Array) -> void:
 
 ## The autotest's entry.
 func report() -> String:
-	return "swings=%d cuts=%d burns=%d" % [swings, cuts, burns]
+	return "swings=%d cuts=%d burns=%d turned=%d" % [swings, cuts, burns, turned]

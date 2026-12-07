@@ -62,7 +62,7 @@ const AIR_LOW_LIFT: float = 1.2  # TUNING (not in GDD), GDD §7 "Melee strikes r
 ## Damage sources (weapon and relic ids) that strike along the ground: Sim.damage_enemy() drops their hits on a
 ## flier lifted above AIR_LOW_LIFT. Everything else (shots, beams, lightning, blasts, the Gargoyle's dive) reaches it.
 const GROUND_ONLY_SOURCES: Array[String] = ["skeleton_warrior", "bone_hounds", "corpse_abomination", "grave_rogue",
-		"flaming_sword", "plague_cloud", "meteor_call", "frost_wraith", "spawn_of_the_deep", "grave_mender", "relic_sled_ribs", "relic_gravel_heel"]  # TUNING (not in GDD)
+		"flaming_sword", "plague_cloud", "meteor_call", "frost_wraith", "spawn_of_the_deep", "grave_mender", "undertow", "bone_mines", "wheel_of_eyes", "bone_wall", "relic_sled_ribs", "relic_gravel_heel"]  # TUNING (not in GDD)
 
 ## Every enemy kind. A kind's index here is its id inside the simulation.
 const KINDS: Array[Dictionary] = [

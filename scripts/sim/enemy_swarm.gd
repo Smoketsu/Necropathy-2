@@ -56,6 +56,13 @@ var max_radius: float = C.ENEMY_RADIUS
 var grid: SpatialHash
 ## Scratch list for grid queries.
 var near: PackedInt32Array = PackedInt32Array()
+## Knockback velocity of each slot on the ground plane, m/s (knock(): the one knockback path; Undertow's
+## wave, Maelstrom's pull). While its knock_left > 0 a slot is carried by it instead of walking.
+var knock_v: PackedVector2Array = PackedVector2Array()
+## Seconds of knockback left for each slot (0 = walking as usual).
+var knock_left: PackedFloat32Array = PackedFloat32Array()
+## Slots with knock_left > 0 right now (so a tick with no knockback costs nothing).
+var knocked: int = 0
 
 
 func _init() -> void:
@@ -75,6 +82,8 @@ func _init() -> void:
 	gen.resize(C.ALIVE_CAP)
 	lure.resize(C.ALIVE_CAP)
 	lure.fill(-1)
+	knock_v.resize(C.ALIVE_CAP)
+	knock_left.resize(C.ALIVE_CAP)
 	for i in C.ALIVE_CAP:
 		free.append(C.ALIVE_CAP - 1 - i)
 	grid = SpatialHash.new(C.ALIVE_CAP)
@@ -110,8 +119,23 @@ func spawn(k: int, x: float, z: float, health: float, contact_dps: float, walk_s
 	alive[i] = 1
 	lure[i] = -1
 	gen[i] += 1
+	knock_left[i] = 0.0
 	count += 1
 	return i
+
+
+## The one knockback path (GDD §5 Undertow "shoves every enemy it passes back"): slot i is carried at
+## velocity v (m/s, ground plane) for `time` s instead of walking, kept on the floor inside the rim
+## (Ground.clamp_floor()); a new knock replaces the old one. A boss or the miniboss resists (nothing
+## happens): returns false then, true if the slot was knocked.
+func knock(i: int, v: Vector2, time: float) -> bool:
+	if alive[i] == 0 or GhostAim.big(self, i):
+		return false
+	if knock_left[i] <= 0.0:
+		knocked += 1
+	knock_v[i] = v
+	knock_left[i] = time
+	return true
 
 
 ## Moves, separates and recycles every enemy for one tick around the necromancer at p.
@@ -130,6 +154,16 @@ func step(p: Vector3, dt: float, ground: Ground, rng: RandomNumberGenerator) -> 
 			xs[i] = q.x
 			zs[i] = q.y
 			travel[i] = INF
+			if knock_left[i] > 0.0:
+				knock_left[i] = 0.0
+				knocked -= 1
+		elif knocked > 0 and knock_left[i] > 0.0:  # knocked back: carried, not walking, kept on the floor
+			knock_left[i] -= dt
+			if knock_left[i] <= 0.0:
+				knocked -= 1
+			var q2: Vector2 = ground.clamp_floor(Vector2(xs[i], zs[i]) + knock_v[i] * dt, WorldData.SPAWN_FLOOR_MARGIN)
+			xs[i] = q2.x
+			zs[i] = q2.y
 		else:
 			var j: int = lure[i]
 			if j >= 0 and alive[j] == 1:  # charmed: walk at the lured-to enemy instead
@@ -175,6 +209,9 @@ func step(p: Vector3, dt: float, ground: Ground, rng: RandomNumberGenerator) -> 
 ## Frees slot i (the enemy died).
 func kill(i: int) -> void:
 	alive[i] = 0
+	if knock_left[i] > 0.0:
+		knock_left[i] = 0.0
+		knocked -= 1
 	count -= 1
 	free.append(i)
 

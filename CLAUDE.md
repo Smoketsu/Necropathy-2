@@ -8,7 +8,7 @@ Guidance for Claude Code (and any agent) working in this repo. Read this first, 
 **Necropathy 2** is a 3D third-person horde survivor with momentum movement, the sequel-in-spirit
 to Necropathy ("N1", the 2D game). Godot **4.3**, **GDScript**, GL Compatibility renderer,
 billboard pixel sprites in a 3D world, desktop and desktop Web. M0 (the movement toy) is accepted;
-the repository holds **M1** (GDD §14, §15.0): the run on a ~500 m disc of skate-park terrain, pickups, level-up cards, eight weapons (levels to 50, tomes to 99) and
+the repository holds **M1** (GDD §14, §15.0): the run on a ~500 m disc of skate-park terrain, pickups, level-up cards, 30 weapons, eight of them originals (levels to 50, tomes to 99) and
 their evolutions (Ready: a coffin or an Evolution Altar; Mastered: a gold Evolve card), tomes through one stat path, the seeded map with its points of interest (Soul
 Fonts, coffins, grave mounds, the Boss Gate) and 40 relics, three stages played one after another (Act I:
 the Graveyard, the Crimson March, the Sanctum; a portal after each boss; `StageData` rows), the Covenant's kinds (the Radiant Inquisitor's holy ground, the Banner Bearer's aura) with elites, the

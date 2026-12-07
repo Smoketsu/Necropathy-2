@@ -122,6 +122,24 @@
 ##   bite_reach    Bound Succubus: m between the two bodies within which a charmed enemy bites;
 ##   heal          Grave Mender: HP each pulse heals (Sim.weapon_heal(): the shared ceiling);
 ##   pulse_radius  Grave Mender: m round the necromancer within which a pulse nips enemies (× Area).
+## The last six spells (Dec 7, 2026, GDD §15.0 "The last six spells"):
+##   fuse        Corpse Explosion: s from a charge's swelling to its burst
+##               (range: how near him a kill must fall, m; count: charges a cast; radius: a burst, m, × Area);
+##   chain       Corpse Explosion: links deep a chain may run (int; an enemy a burst kills bursts in turn, 0 = none);
+##   wave_width  Undertow: m either side of the wave's front (× Area) (range: how far it rolls, m; speed: m/s; count: waves);
+##   push        Undertow: m the wave shoves each enemy back (over SpellData.WAVE_SHOVE_TIME);
+##   spacing     Bone Mines: m he travels between two mines (lower lays more; interval: the least s between two);
+##   mines       Bone Mines: mines down at once (int; never past SpellData.MINE_CAP) (radius: a burst, m, × Area);
+##   mine_time   Bone Mines: s a mine lasts (× the Duration stat);
+##   bounces     Wheel of Eyes: rebounds off walls and the rim before a wheel burns out (int)
+##               (speed: m/s; life: s, × Duration; hit_radius: m around the hub, × Area; count: wheels a cast);
+##   length      Bone Wall: m long (× Area) (range: how far it looks for a pack, m; damage: per SpellData.WALL_TICK);
+##   wall_time   Bone Wall: s it stands (× the Duration stat);
+##   hold_time   Bone Wall: s an enemy that reaches it is held (× Duration, never past SpellData.WALL_HOLD_CAP);
+##   walls       Bone Wall: walls standing at once (int; never past SpellData.WALL_CAP);
+##   throw       Hero's Fist: m a punched enemy flies (range: its reach, m; hit_radius: m either side of the line;
+##               count: punches a cast);
+##   land        Hero's Fist: share of damage the thrown enemy takes when it lands.
 ## Evolutions add more keys (EvolutionData).
 class_name WeaponData
 extends RefCounted
@@ -188,6 +206,19 @@ const LABELS: Dictionary = {
 	"charm_time": ["charm time", " s"],
 	"heal": ["heal", " HP"],
 	"pulse_radius": ["pulse radius", " m"],
+	"fuse": ["fuse", " s"],
+	"chain": ["chain", ""],
+	"wave_width": ["wave width", " m"],
+	"push": ["shove", " m"],
+	"spacing": ["mine spacing", " m"],
+	"mines": ["mines", ""],
+	"mine_time": ["mine time", " s"],
+	"bounces": ["rebounds", ""],
+	"length": ["wall length", " m"],
+	"wall_time": ["wall time", " s"],
+	"walls": ["walls", ""],
+	"throw": ["throw", " m"],
+	"land": ["landing hit", ""],
 }
 
 ## Every weapon, in card order.
@@ -430,7 +461,7 @@ const ROWS: Array[Dictionary] = [
 	{
 		"id": "flaming_sword",
 		"name": "Flaming Sword",
-		"desc": "You swing a great flaming blade on a steady beat, cutting every enemy in the wide arc ahead.",
+		"desc": "You swing a great flaming blade on a steady beat, cutting every enemy in a wide arc ahead, or toward the thickest crowd in reach.",
 		"kind": "spell",
 		"script": "res://scripts/sim/weapons/flaming_sword.gd",
 		"icon": "res://assets/icons/flaming_sword.png",
@@ -869,5 +900,166 @@ const ROWS: Array[Dictionary] = [
 		# Past Lv 8: heal 9 -> 12 HP a pulse, 3 menders and pulses 4.1 -> 3.0 s at most: ~12 HP/s asked, held to the shared 8 HP/s ceiling.
 		"beyond": [{"damage": 1.0}, {"damage": 1.0}, {"pulse_radius": 0.05}, {"damage": 1.0}, {"interval": -0.04}, {"heal": 0.2}, {"ghosts": 1}],  # TUNING (not in GDD)
 		"beyond_limit": {"pulse_radius": 3.5, "interval": 3.0, "heal": 12.0, "ghosts": 3},  # TUNING (not in GDD)
+	},
+	{
+		"id": "corpse_explosion",
+		"name": "Corpse Explosion",
+		"desc": "Enemies that die near you leave corpses that swell and burst a moment later, hurting everything around them.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/corpse_explosion.gd",
+		"icon": "res://assets/icons/corpse_explosion.png",
+		"sprite": "res://assets/sprites/spells/corpse_charge.png",  # the swelling corpse (a prop), N1's corpse decal
+		"tome": "ghost_count",  # TUNING (not in GDD): the Tome of the Legion, the dead put to use
+		"evolution": "grave_eruption",  # GDD §5
+		# Added Dec 7, 2026 (GDD §15.0 "The last six spells"). A finisher: it needs kills near him. Per enemy struck per
+		# burst Lv1 28, at most 1 burst / 1.0 s (~84 on a pack of 3); Lv8 52 per enemy, up to 3 bursts / 0.85 s in 2.7 m
+		# (~550 on a crowd while kills keep coming; Meteor Call Lv8 ~520), one chain link (a burst's kill bursts once more).
+		"base": {"damage": 28.0, "interval": 1.0, "count": 1, "range": 9.0, "radius": 2.2, "fuse": 0.5, "chain": 1},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 6.0},  # Lv 2  # TUNING (not in GDD)
+			{"count": 1},  # Lv 3  # TUNING (not in GDD)
+			{"radius": 0.3},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 8.0},  # Lv 5  # TUNING (not in GDD)
+			{"interval": -0.15},  # Lv 6  # TUNING (not in GDD)
+			{"count": 1},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 10.0, "radius": 0.2},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy struck per burst 52 / 70 / 89 / 112 at Lv 8 / 20 / 35 / 50 (×2.15; ×2.5 counting the faster beat).
+		"beyond": [{"damage": 2.5}, {"damage": 2.5}, {"radius": 0.05}, {"damage": 2.5}, {"interval": -0.02}, {"damage": 2.5}, {"count": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"radius": 3.4, "interval": 0.6, "count": 5},  # TUNING (not in GDD)
+	},
+	{
+		"id": "undertow",
+		"name": "Undertow",
+		"desc": "A wave rolls out ahead of you along the ground, shoving back every enemy it passes.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/undertow.gd",
+		"icon": "res://assets/icons/undertow.png",
+		"sprite": "res://assets/sprites/spells/undertow_crest.png",  # the crest along the front (props), N1's undertow crest
+		"tome": "strike_range",  # TUNING (not in GDD): the Tome of Command, driving the crowd back
+		"evolution": "maelstrom",  # GDD §5
+		# Added Dec 7, 2026. Light damage, a lot of control: per enemy on the path Lv1 18 / 2.0 s = 9 DPS, shoved 3 m;
+		# Lv8 33 / 1.7 s = 19 DPS (Death Ray Lv8 19 per enemy in reach), two waves fanned, shoved 3.8 m.
+		"base": {"damage": 18.0, "interval": 2.0, "count": 1, "range": 10.0, "wave_width": 1.6, "speed": 14.0, "push": 3.0},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 4.0},  # Lv 2  # TUNING (not in GDD)
+			{"wave_width": 0.3},  # Lv 3  # TUNING (not in GDD)
+			{"push": 0.8},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 5.0},  # Lv 5  # TUNING (not in GDD)
+			{"count": 1},  # Lv 6  # TUNING (not in GDD)
+			{"interval": -0.3},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 6.0, "range": 2.0},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy on the path 19 / 27 / 36 / 47 DPS at Lv 8 / 20 / 35 / 50 (×2.4).
+		"beyond": [{"damage": 1.6}, {"damage": 1.6}, {"wave_width": 0.05}, {"damage": 1.6}, {"interval": -0.03}, {"damage": 1.6}, {"push": 0.1}],  # TUNING (not in GDD)
+		"beyond_limit": {"wave_width": 2.6, "interval": 1.3, "push": 5.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "bone_mines",
+		"name": "Bone Mines",
+		"desc": "You drop bone mines behind you as you move (the faster, the more); each bursts on the first enemy to touch it.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/bone_mines.gd",
+		"icon": "res://assets/icons/bone_mines.png",
+		"sprite": "res://assets/sprites/spells/bone_mine.png",  # a mine on the ground (a prop), N1's bone mine
+		"tome": "attack_speed",  # TUNING (not in GDD): the Tome of Haste, mines laid closer together at speed
+		"evolution": "killing_ground",  # GDD §5
+		# Added Dec 7, 2026. Momentum's weapon: per enemy struck per burst Lv1 30, a mine every 4.5 m (2.2 a second at
+		# 10 m/s); Lv8 54 in 2.3 m, a mine every 3.5 m (2.9 a second at 10 m/s, 5 at 20+), 8 down: ~300-450 on a crowd
+		# chasing him over the trail (Meteor Call Lv8 ~520). Standing still lays nothing.
+		"base": {"damage": 30.0, "interval": 0.2, "spacing": 4.5, "mines": 5, "radius": 2.0, "mine_time": 10.0},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 6.0},  # Lv 2  # TUNING (not in GDD)
+			{"mines": 1},  # Lv 3  # TUNING (not in GDD)
+			{"spacing": -0.5},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 8.0},  # Lv 5  # TUNING (not in GDD)
+			{"radius": 0.3},  # Lv 6  # TUNING (not in GDD)
+			{"mines": 2},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 10.0, "spacing": -0.5},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy struck per burst 54 / 73 / 94 / 116 at Lv 8 / 20 / 35 / 50 (×2.15; ×2.35 counting closer mines).
+		"beyond": [{"damage": 2.6}, {"damage": 2.6}, {"radius": 0.05}, {"damage": 2.6}, {"spacing": -0.05}, {"damage": 2.6}, {"mines": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"radius": 3.0, "spacing": 2.8, "mines": 12},  # TUNING (not in GDD)
+	},
+	{
+		"id": "wheel_of_eyes",
+		"name": "Wheel of Eyes",
+		"desc": "A burning wheel rolls out along the ground at the nearest enemy, scorching all it rolls through and rebounding off walls.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/wheel_of_eyes.gd",
+		"icon": "res://assets/icons/wheel_of_eyes.png",
+		"sprite": "res://assets/sprites/spells/ophan.png",  # the rolling wheel (a prop), N1's Ophan
+		"tome": "xp_gain",  # TUNING (not in GDD): the Tome of Insight, the wheel of eyes that sees
+		"evolution": "ophanim",  # GDD §5
+		# Added Dec 7, 2026. A path weapon: per enemy hit Lv1 22, one wheel / 1.6 s on a ~29 m roll; Lv8 41, two wheels /
+		# 1.4 s on ~35 m with 3 rebounds: an enemy on its path ~30-55 DPS, ~450 on a crowd it rolls through (Bone Spear Lv8 150 on one).
+		"base": {"damage": 22.0, "interval": 1.6, "count": 1, "range": 14.0, "speed": 11.0, "life": 2.6, "hit_radius": 1.0, "bounces": 2},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 5.0},  # Lv 2  # TUNING (not in GDD)
+			{"bounces": 1},  # Lv 3  # TUNING (not in GDD)
+			{"hit_radius": 0.2},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 6.0},  # Lv 5  # TUNING (not in GDD)
+			{"count": 1},  # Lv 6  # TUNING (not in GDD)
+			{"life": 0.6},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 8.0, "interval": -0.2},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy hit 41 / 54 / 69 / 87 at Lv 8 / 20 / 35 / 50 (×2.1; ×2.3 counting the faster beat).
+		"beyond": [{"damage": 1.9}, {"damage": 1.9}, {"hit_radius": 0.03}, {"damage": 1.9}, {"interval": -0.02}, {"damage": 1.9}, {"bounces": 1}],  # TUNING (not in GDD)
+		"beyond_limit": {"hit_radius": 1.5, "interval": 1.1, "bounces": 6},  # TUNING (not in GDD)
+	},
+	{
+		"id": "bone_wall",
+		"name": "Bone Wall",
+		"desc": "A wall of bone spikes rises across the path of the densest pack, holding the enemies that reach it and tearing at them.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/bone_wall.gd",
+		"icon": "res://assets/icons/bone_wall.png",
+		"sprite": "res://assets/sprites/spells/bone_wall_segment.png",  # one spike segment of the wall (props), N1's bone wall
+		"tome": "area",  # TUNING (not in GDD): the Tome of Reach, a longer wall
+		"evolution": "charnel_bastion",  # GDD §5
+		# Added Dec 7, 2026. Control with a bite: tears every 0.25 s, Lv1 8 = 32 DPS per enemy touching (held 0.8 s, ~35
+		# per enemy that passes); Lv8 15 = 60 DPS, held 1.0 s, two 5 m walls (~78 per enemy that passes; Plague Cloud Lv8 38
+		# DPS inside), while the pack behind is stopped.
+		"base": {"damage": 8.0, "interval": 3.0, "range": 12.0, "length": 4.0, "wall_time": 3.0, "hold_time": 0.8, "walls": 1},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 2.0},  # Lv 2  # TUNING (not in GDD)
+			{"length": 1.0},  # Lv 3  # TUNING (not in GDD)
+			{"hold_time": 0.2},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 2.0},  # Lv 5  # TUNING (not in GDD)
+			{"walls": 1},  # Lv 6  # TUNING (not in GDD)
+			{"wall_time": 1.0},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 3.0, "interval": -0.4},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy touching 60 / 80 / 101 / 127 DPS at Lv 8 / 20 / 35 / 50 (×2.1; walls rise ×1.13 as often).
+		"beyond": [{"damage": 0.7}, {"damage": 0.7}, {"length": 0.1}, {"damage": 0.7}, {"interval": -0.05}, {"damage": 0.7}, {"wall_time": 0.2}],  # TUNING (not in GDD)
+		"beyond_limit": {"length": 6.5, "interval": 2.0, "wall_time": 6.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "heros_fist",
+		"name": "Hero's Fist",
+		"desc": "A great fist punches the strongest enemy near you and hurls it through the crowd behind it.",
+		"kind": "spell",
+		"script": "res://scripts/sim/weapons/heros_fist.gd",
+		"icon": "res://assets/icons/heros_fist.png",
+		"sprite": "res://assets/sprites/spells/guardian_fist.png",  # the fist behind the thrown body (a prop), N1's guardian fist
+		"tome": "damage",  # TUNING (not in GDD): the Tome of Ruin, a heavy blow
+		"evolution": "doomsday",  # GDD §5
+		# Added Dec 7, 2026. Lv1: the strongest takes 2 × 45 = 90 on landing (the blow lands with it, so a weak enemy is
+		# still thrown), each body on its 8 m flight 45 / 2.0 s (~90 DPS with 2 on the line); Lv8 75, two throws of 9.5 m
+		# / 1.7 s: ~440 on a crowd (Meteor Call Lv8 ~520), ~90 DPS on the strongest; a boss takes 3 × 75 = 225 a punch,
+		# ~130 DPS (Shadow Bolt Lv8 353 on one).
+		"base": {"damage": 45.0, "interval": 2.0, "count": 1, "range": 6.0, "throw": 8.0, "hit_radius": 1.0, "land": 2.0},  # TUNING (not in GDD)
+		"levels": [
+			{"damage": 8.0},  # Lv 2  # TUNING (not in GDD)
+			{"throw": 1.5},  # Lv 3  # TUNING (not in GDD)
+			{"range": 1.0},  # Lv 4  # TUNING (not in GDD)
+			{"damage": 10.0},  # Lv 5  # TUNING (not in GDD)
+			{"count": 1},  # Lv 6  # TUNING (not in GDD)
+			{"hit_radius": 0.2},  # Lv 7  # TUNING (not in GDD)
+			{"damage": 12.0, "interval": -0.3},  # Lv 8  # TUNING (not in GDD)
+		],
+		# Past Lv 8: per enemy struck 75 / 99 / 125 / 157 at Lv 8 / 20 / 35 / 50 (×2.1; ×2.35 counting the faster beat).
+		"beyond": [{"damage": 3.4}, {"damage": 3.4}, {"throw": 0.2}, {"damage": 3.4}, {"interval": -0.03}, {"damage": 3.4}, {"range": 0.2}],  # TUNING (not in GDD)
+		"beyond_limit": {"throw": 12.0, "interval": 1.4, "range": 8.5},  # TUNING (not in GDD)
 	},
 ]
