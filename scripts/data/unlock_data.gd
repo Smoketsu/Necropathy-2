@@ -44,4 +44,9 @@ const ROWS: Array[Dictionary] = [
 	{"id": "ach_ray", "name": "Twice Remade", "kind": "weapon", "target": "death_ray", "type": "evolutions", "value": 2, "text": "Evolve two weapons in one run"},  # TUNING (not in GDD)
 	{"id": "ach_meteor", "name": "Hoard of the Dead", "kind": "weapon", "target": "meteor_call", "type": "gold", "value": 200, "text": "Pick up 200 gold in one run"},  # TUNING (not in GDD)
 	{"id": "ach_sword", "name": "Marshal Felled", "kind": "weapon", "target": "flaming_sword", "type": "boss_kills", "value": 2, "text": "Defeat two stage bosses in one run"},  # TUNING (not in GDD)
+	{"id": "ach_mage", "name": "Apprentice of Bone", "kind": "weapon", "target": "skeleton_mage", "type": "level", "value": 12, "text": "Reach level 12 in one run"},  # TUNING (not in GDD)
+	{"id": "ach_abomination", "name": "Charnel Heap", "kind": "weapon", "target": "corpse_abomination", "type": "kills", "value": 600, "text": "Kill 600 enemies in one run"},  # TUNING (not in GDD)
+	{"id": "ach_rogue", "name": "Twice Transfigured", "kind": "weapon", "target": "grave_rogue", "type": "evolutions", "value": 2, "text": "Evolve two weapons in one run"},  # TUNING (not in GDD)
+	{"id": "ach_gargoyle", "name": "Bulwark Toppled", "kind": "weapon", "target": "crypt_gargoyle", "type": "boss_kills", "value": 2, "text": "Defeat two stage bosses in one run"},  # TUNING (not in GDD)
+	{"id": "ach_wraith", "name": "Into the Cold", "kind": "weapon", "target": "frost_wraith", "type": "reckoning_s", "value": 20, "text": "Survive 0:20 of the Reckoning"},  # TUNING (not in GDD)
 ]

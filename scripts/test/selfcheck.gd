@@ -130,6 +130,13 @@ static func run() -> int:
 	_level_caps()
 	_evolution_routes()
 	_m2_spells()
+	_class_rows()
+	_mage_aim()
+	_ghost_paths()
+	_stomp_and_freeze()
+	_rogue_lane()
+	_wraith_shatter()
+	_synergies()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -1230,3 +1237,184 @@ static func _m2_spells() -> void:
 	_check(reach_ok and bucket_ok and heal_ok and sip.tied.size() > 0,
 			"soul siphon holds in reach only (%s); its heal bucket stops at %.2f HP; a huge drain heals %.1f HP in %.1f s (cap %d HP/s)" % [reach_ok, b, sip.healed, t, int(cap)])
 
+# --- The five later summon classes and the army synergies (GDD §15.0 "Five more summon classes", "Army synergies") ---
+
+## The new class ids, in WeaponData order.
+const NEW_CLASSES: Array[String] = ["skeleton_mage", "corpse_abomination", "grave_rogue", "crypt_gargoyle", "frost_wraith"]
+
+
+## A swarm on flat ground with one enemy of kind `kinds[j]` (walk speed 4 m/s, body radius 0.5 m, centre 0.9 m up) at each point.
+static func _kind_swarm(points: Array[Vector2], kinds: Array[int]) -> EnemySwarm:
+	var g := Ground.plane(Vector2.ZERO)
+	var sw := EnemySwarm.new()
+	for j in points.size():
+		sw.spawn(kinds[j], points[j].x, points[j].y, 100.0, 0.0, 4.0, 0.5, 0.9, g)
+	sw.grid.build(sw.xs, sw.zs, sw.alive)
+	return sw
+
+
+static func _class_rows() -> void:
+	var UD := preload("res://scripts/data/unlock_data.gd")
+	var ok: bool = true
+	for id: String in NEW_CLASSES:
+		var row: Dictionary = Arsenal.weapon_row(id)
+		var cyc: Array = row.get("beyond", [])
+		ok = ok and row.get("kind", "") == "summon" and (row["levels"] as Array).size() == 7 and not cyc.is_empty() \
+				and (cyc[0] as Dictionary).has("damage") and not Arsenal.evolution_row(id).is_empty() \
+				and not Arsenal.tome_row(String(row["tome"])).is_empty() and String(row["tome"]) != "move_speed" \
+				and not Unlocks.row_for(id, UD.ROWS).is_empty() and not UD.ORIGINAL_WEAPONS.has(id) and ResourceLoader.exists(row["sprite"])
+	var sim := Sim.new(13)
+	var caps_ok: bool = true
+	for id: String in NEW_CLASSES:
+		var w: Weapon = sim.arsenal.add_weapon(id)
+		while w.level_up(3.0):
+			pass
+		var lim: Dictionary = w.row["beyond_limit"]
+		caps_ok = caps_ok and int(w.stats["ghosts"]) <= int(lim.get("ghosts", w.stats["ghosts"])) and int(w.stats["ghosts"]) <= 4
+	_check(ok and caps_ok, "the five new classes have 7 levels, a damage-first beyond cycle, an evolution, a paired tome, an unlock row and art (%s); squads stay at 4 or fewer at Lv 50 (%s)" % [ok, caps_ok])
+
+
+static func _mage_aim() -> void:
+	var sw: EnemySwarm = _swarm([Vector2(2.0, 0.0), Vector2(10.0, 0.0), Vector2(10.8, 0.0), Vector2(10.0, 0.8)])
+	var c := Vector3(0.0, 0.9, 0.0)
+	var a := PackedInt32Array()
+	var b := PackedInt32Array()
+	var pack: int = GhostAim.densest(sw, c, 16.0, 2.0, PackedInt32Array(), a, b)
+	var short: int = GhostAim.densest(sw, c, 5.0, 2.0, PackedInt32Array(), a, b)
+	var skip: int = GhostAim.densest(sw, c, 16.0, 2.0, PackedInt32Array([pack]), a, b)
+	var only: int = GhostAim.densest(sw, c, 5.0, 2.0, PackedInt32Array([short]), a, b)  # only a claimed one in reach: taken
+	var aim_ok: bool = sw.xs[pack] == 10.0 and sw.zs[pack] == 0.0 and sw.xs[short] == 2.0 and skip != pack and sw.xs[skip] >= 10.0 and only == short
+	var from := Vector3(1.0, 2.0, 0.0)
+	var to := Vector3(9.0, 0.9, 0.0)
+	var lob_ok: bool = SkeletonMage.lob_pos(from, to, 0.0, 2.5).is_equal_approx(from) and SkeletonMage.lob_pos(from, to, 1.0, 2.5).is_equal_approx(to) \
+			and is_equal_approx(SkeletonMage.lob_pos(from, to, 0.5, 2.5).y, lerpf(from.y, to.y, 0.5) + 2.5)
+	var lead: Vector3 = SkeletonMage.lead_point(Vector3(10.0, 0.9, 0.0), c, 4.0, 0.5)
+	var lead_cap: Vector3 = SkeletonMage.lead_point(Vector3(10.0, 0.9, 0.0), c, 100.0, 0.5)
+	var lead_ok: bool = lead.is_equal_approx(Vector3(8.0, 0.9, 0.0)) and lead_cap.is_equal_approx(Vector3(5.0, 0.9, 0.0))
+	_check(aim_ok and lob_ok and lead_ok, "mage aims at the densest pack in reach (x %.1f), the lone one when only it is in reach, another when claimed (%s); orb arc %s; lead %s" % [sw.xs[pack], aim_ok, lob_ok, lead_ok])
+
+
+static func _ghost_paths() -> void:
+	var post := Vector3(2.0, 0.3, 0.0)
+	var at := Vector3(6.0, 0.4, 2.0)
+	var ok: bool = true
+	for h: float in [2.2, 0.0, 0.6]:  # the abomination's leap, the rogue's dash, the gargoyle's dive
+		ok = ok and BoneHounds.pounce_pos(post, at, 0.0, h).is_equal_approx(post) and BoneHounds.pounce_pos(post, at, 0.5, h).is_equal_approx(at) \
+				and BoneHounds.pounce_pos(post, at, 1.0, h).is_equal_approx(post) and BoneHounds.pounce_pos(post, at, 0.25, h).distance_to(post) > 1.0
+	var flat_ok: bool = is_equal_approx(BoneHounds.pounce_pos(post, at, 0.25, 0.0).y, lerpf(post.y, at.y, 0.5))  # the dash stays on its lane
+	var p := Vector3(5.0, 1.0, -3.0)
+	var o0: Vector3 = CryptGargoyle.orbit_pos(p, 0.0, 3.0, 3.5)
+	var o1: Vector3 = CryptGargoyle.orbit_pos(p, 1.0, 3.0, 3.5)
+	var orbit_ok: bool = is_equal_approx(Vector2(o0.x - p.x, o0.z - p.z).length(), 3.0) and is_equal_approx(o0.y, p.y + 3.5) \
+			and is_equal_approx(Vector2(o1.x - p.x, o1.z - p.z).length(), 3.0) and o0.distance_to(o1) > 1.0
+	var sim := Sim.new(17)
+	var g := sim.arsenal.add_weapon("crypt_gargoyle") as CryptGargoyle
+	sim.host.sync(sim)
+	var k: int = g.first
+	var g0: Vector3 = g.ghost_pos(sim, k, sim.motor.pos, sim.motor.facing)
+	sim.ticks += 60
+	var g1: Vector3 = g.ghost_pos(sim, k, sim.motor.pos, sim.motor.facing)
+	var moving_ok: bool = g.count >= 1 and g0.distance_to(g1) > 0.5 and is_equal_approx(g0.y, sim.motor.pos.y + float(g.stats["orbit_height"]))
+	_check(ok and flat_ok and orbit_ok and moving_ok, "leap, dash and dive leave the post, reach the point and come back (%s, dash flat %s); the gargoyle circles overhead (%s) and turns with time (%s)" % [ok, flat_ok, orbit_ok, moving_ok])
+
+
+static func _stomp_and_freeze() -> void:
+	var boss: int = -1
+	for k in E_KINDS().size():
+		if E_KINDS()[k].get("boss", false):
+			boss = k
+			break
+	var sw: EnemySwarm = _kind_swarm([Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(8.0, 0.0)], [0, boss, 0])
+	var sim := Sim.new(19)
+	sim.swarm = sw
+	var share_ok: bool = is_equal_approx(GhostAim.slow_share(sw, 0, 0.95, 0.35), 0.95) and is_equal_approx(GhostAim.slow_share(sw, 1, 0.95, 0.35), 0.35)
+	var ab := sim.arsenal.add_weapon("corpse_abomination") as CorpseAbomination
+	var hit := PackedInt32Array()
+	CorpseAbomination.stomp(sim, ab, ab.slows, Vector3(0.0, 0.9, 0.0), 2.2, 10.0, hit)
+	var stomp_ok: bool = hit.size() == 2 and sw.hp[0] < 100.0 and sw.hp[1] < 100.0 and sw.hp[2] == 100.0 \
+			and is_equal_approx(sw.speed[0], 4.0 * 0.4) and is_equal_approx(sw.speed[1], 4.0 * 0.7) and sw.speed[2] == 4.0
+	ab.slows.step(sim, 5.0)
+	var back_ok: bool = is_equal_approx(sw.speed[0], 4.0) and is_equal_approx(sw.speed[1], 4.0)
+	var fw := sim.arsenal.add_weapon("frost_wraith") as FrostWraith
+	fw.freezes.slow(sim, 0, GhostAim.slow_share(sw, 0, 0.95, 0.35), 1.0)
+	var frozen_ok: bool = sw.speed[0] < 0.25
+	fw.freezes.step(sim, 1.1)
+	_check(share_ok and stomp_ok and back_ok and frozen_ok and is_equal_approx(sw.speed[0], 4.0),
+			"stomp hits and staggers the ring only, a boss at most 30%% (%s); staggers wear off (%s); a freeze locks fodder, a boss is only slowed (%s), and thaws (%s)" % [stomp_ok, back_ok, share_ok, frozen_ok])
+
+
+## The enemy table (a function so the checks above read like the rest of the file).
+static func E_KINDS() -> Array[Dictionary]:
+	return preload("res://scripts/data/enemy_data.gd").KINDS
+
+
+static func _rogue_lane() -> void:
+	var a := Vector3(0.0, 0.9, 0.0)
+	var b := Vector3(6.0, 0.9, 0.0)
+	var w: float = 1.2  # lane width 0.7 + a body radius 0.5
+	var lane_ok: bool = GraveRogue.in_lane(a, b, w, Vector3(3.0, 0.9, 1.0)) and GraveRogue.in_lane(a, b, w, Vector3(-0.5, 0.9, 0.0)) \
+			and not GraveRogue.in_lane(a, b, w, Vector3(3.0, 0.9, 1.5)) and not GraveRogue.in_lane(a, b, w, Vector3(7.5, 0.9, 0.0))
+	var sw: EnemySwarm = _swarm([Vector2(1.0, 0.2), Vector2(4.0, -0.9), Vector2(3.0, 2.0), Vector2(9.0, 0.0)])
+	var out := PackedInt32Array()
+	GraveRogue.lane_targets(sw, a, b, 0.7, out)
+	var cut_ok: bool = out.size() == 2 and sw.xs[out[0]] == 1.0 and sw.xs[out[1]] == 4.0
+	var sim := Sim.new(23)
+	sim.swarm = _swarm([Vector2(30.0, 0.0)])
+	var bl := BleedList.new()
+	bl.add(sim, 0, 30.0, 3.0)
+	for i in 200:  # 3.33 s
+		bl.step(sim, MovementData.TICK, "grave_rogue")
+	var bleed_ok: bool = is_equal_approx(sim.swarm.hp[0], 70.0) and is_equal_approx(bl.dealt, 30.0) and bl.slot.is_empty()
+	_check(lane_ok and cut_ok and bleed_ok, "rogue lane hit test (%s) cuts only the bodies on the lane (%s); a bleed pays its whole amount over its time, then ends (hp %.1f, %s)" % [lane_ok, cut_ok, sim.swarm.hp[0], bleed_ok])
+
+
+static func _wraith_shatter() -> void:
+	var C := preload("res://scripts/data/combat_data.gd")
+	var sim := Sim.new(29)
+	sim.swarm = _swarm([Vector2(20.0, 0.0), Vector2(21.0, 0.0), Vector2(25.0, 0.0)])
+	var fw := sim.arsenal.add_weapon("frost_wraith") as FrostWraith
+	sim.arsenal.evolve("frost_wraith", 0.0, "selfcheck", true)
+	fw.last_pos.resize(C.ALIVE_CAP)
+	fw.freezes.slow(sim, 0, 0.95, 5.0)
+	fw._find_broken(sim)  # notes where it stands
+	sim.damage_enemy(0, 1000.0, "selfcheck")  # it dies frozen
+	fw._find_broken(sim)
+	fw.freezes.step(sim, MovementData.TICK)
+	fw._shatter(sim)
+	var shatter_ok: bool = fw.shatters == 1 and sim.swarm.hp[1] < 100.0 and sim.swarm.hp[2] == 100.0 and fw.freezes.slot.is_empty()
+	var plain := Sim.new(31)
+	plain.swarm = _swarm([Vector2(20.0, 0.0), Vector2(21.0, 0.0)])
+	var fw2 := plain.arsenal.add_weapon("frost_wraith") as FrostWraith
+	fw2.last_pos.resize(C.ALIVE_CAP)
+	fw2.freezes.slow(plain, 0, 0.95, 5.0)
+	fw2._find_broken(plain)
+	plain.damage_enemy(0, 1000.0, "selfcheck")
+	fw2._find_broken(plain)
+	fw2._shatter(plain)
+	_check(shatter_ok and fw2.shatters == 0 and plain.swarm.hp[1] == 100.0,
+			"a Winter Revenant's frozen enemy shatters on death into the ones near it, not far (%s); an unevolved wraith's does not (%d)" % [shatter_ok, fw2.shatters])
+
+
+static func _synergies() -> void:
+	var sim := Sim.new(37)
+	var war: Weapon = sim.arsenal.add_weapon("skeleton_warrior")
+	var mage: Weapon = sim.arsenal.add_weapon("skeleton_mage")
+	var arch: Weapon = sim.arsenal.add_weapon("skeleton_archer")
+	var off_ok: bool = Synergies.active(sim.arsenal).is_empty() and Synergies.mult(sim.arsenal, "skeleton_warrior", "damage") == 1.0
+	mage.level_up(1.0)
+	var half_ok: bool = Synergies.active(sim.arsenal).is_empty()
+	var d1: float = war.hit_damage(sim)
+	war.level_up(1.0)  # Lv 2: +8 damage
+	var on: Array[Dictionary] = Synergies.active(sim.arsenal)
+	var on_ok: bool = on.size() == 1 and on[0]["id"] == "steel_and_sorcery" \
+			and is_equal_approx(war.hit_damage(sim), (d1 + 8.0) * 1.15) and is_equal_approx(Synergies.mult(sim.arsenal, "skeleton_mage", "damage"), 1.15) \
+			and Synergies.mult(sim.arsenal, "skeleton_archer", "damage") == 1.0 and Synergies.mult(sim.arsenal, "skeleton_warrior", "interval") == 1.0
+	var hint_on: String = Synergies.card_hint(sim.arsenal, "skeleton_mage")
+	var hint_off: String = Synergies.card_hint(sim.arsenal, "skeleton_archer")
+	var hint_ok: bool = hint_on.begins_with("Synergy active") and hint_off.contains("Bone Hounds") and Synergies.card_hint(sim.arsenal, "shadow_bolt") == ""
+	var i0: float = arch.attack_interval(sim)
+	arch.level_up(1.0)
+	var hounds: Weapon = sim.arsenal.add_weapon("bone_hounds")
+	hounds.level_up(1.0)
+	var hunt_ok: bool = is_equal_approx(arch.attack_interval(sim), i0 * 0.88) and Synergies.active(sim.arsenal).size() == 2
+	_check(off_ok and half_ok and on_ok and hint_ok and hunt_ok, "synergies switch on at Lv 2 of both classes (%s, %s, %s), bonus only on their classes, hinted on cards (%s), interval bonus (%s)" % [off_ok, half_ok, on_ok, hint_ok, hunt_ok])

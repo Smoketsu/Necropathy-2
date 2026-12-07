@@ -3,7 +3,8 @@
 ## Reckoning starts), gold and kills, the weapon and tome slots with their levels,
 ## the speedometer, hop chain and Grave Step, a map-object prompt, a controls
 ## line, a DEBUG tag once the debug menu was used, MapHud (the Boss Gate marker and the
-## relics), the boss bar and the red edge when the necromancer is hurt (HurtVignette).
+## relics), the boss bar, the red edge when the necromancer is hurt (HurtVignette) and the active army
+## synergies (SynergyLine).
 ## It only reads the Sim. A new HUD element is its own Control script added
 ## in _ready() with one add_child() line and refreshed in update().
 class_name Hud
@@ -52,6 +53,8 @@ var boss_bar: BossBar
 var hurt: HurtVignette
 ## "DEBUG" beside the level once the debug menu changed this run (Sim.cheated).
 var debug_tag: Label
+## The active army synergies, above the weapon slots.
+var synergy_line: SynergyLine
 
 
 func _ready() -> void:
@@ -125,6 +128,8 @@ func _ready() -> void:
 	add_child(boss_bar)
 	hurt = HurtVignette.new()
 	add_child(hurt)
+	synergy_line = SynergyLine.new()
+	add_child(synergy_line)
 	help_label.text = "WASD move · mouse look (click to capture, Esc frees) · Space hop · C / Ctrl slide · Shift Grave Step · E interact"
 
 
@@ -167,6 +172,7 @@ func update(sim: Sim) -> void:
 	map_hud.update(sim)
 	boss_bar.update(sim)
 	hurt.update(sim)
+	synergy_line.update(sim)
 
 
 func _label(size: int, color: Color, pos: Vector2, parent: Control = self) -> Label:

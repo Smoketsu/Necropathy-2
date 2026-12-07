@@ -344,22 +344,21 @@ func _watch(sim: Sim, marks: Array, delta: float) -> void:
 		seen_tick = sim.ticks
 		was_jumped = m.jumped
 	_events(sim)
-	# The ghosts' attacks since the last frame: a warrior's slash, an archer's arrow.
+	# The ghosts' attacks since the last frame: a warrior's slash, an archer's arrow, a mage's lob, a rogue's dash, a gargoyle's dive.
 	var host: GhostHost = sim.host
-	var slashed: bool = false
-	var shot: bool = false
+	var heard: Dictionary = {}  # sound ids to play once each this frame (only membership is read)
 	for g in host.size():
+		var gw := sim.arsenal.weapons[host.owner[g]] as SummonClass
 		var tk: int = host.slash_tick[g]
 		if tk > seen_tick and tk <= sim.ticks:
-			if (sim.arsenal.weapons[host.owner[g]] as SummonClass).stats.has("arc"):
-				slashed = true
-			else:
-				shot = true
+			heard[SD.GHOST_SOUNDS.get(gw.id, "slash" if gw.stats.has("arc") else "arrow")] = true
+		var lt: int = host.pounce_tick[g]
+		if lt > seen_tick and lt <= sim.ticks:
+			heard[SD.GHOST_LEAP_SOUNDS.get(gw.id, "")] = true
 	seen_tick = sim.ticks
-	if slashed:
-		play("slash")
-	if shot:
-		play("arrow")
+	for snd: String in heard:
+		if snd != "":
+			play(snd)
 	# Movement.
 	var hopped: bool = m.hops_total > seen_hops or (m.jumped and not was_jumped)
 	if m.landings > seen_landings and -prev_vy > SD.LAND_MIN_FALL:

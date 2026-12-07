@@ -201,6 +201,15 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 		if sp != null:
 			spl.append("%s %s" % [sid, sp.call("report")])
 	print("spells: %s" % (" | ".join(spl) if not spl.is_empty() else "none held"))
+	var cl := PackedStringArray()  # the later summon classes (GDD §15.0 "Five more summon classes"), slot order
+	for w: Weapon in sim.arsenal.weapons:
+		if w.has_method("report"):
+			cl.append("%s %s" % [w.id, w.call("report")])
+	print("classes: %s" % (" | ".join(cl) if not cl.is_empty() else "none held"))
+	var syn := PackedStringArray()
+	for row: Dictionary in Synergies.active(sim.arsenal):
+		syn.append(String(row["id"]))
+	print("synergies: active=%s" % (",".join(syn) if not syn.is_empty() else "none"))
 	print("pickups: crystals=%d xp=%.1f gold=%d gold_held=%d lying=%d" % [sim.crystals, sim.xp_total, sim.gold_picked, sim.gold, sim.pickups.count])
 	var kl := PackedStringArray()
 	var spawned: int = 0

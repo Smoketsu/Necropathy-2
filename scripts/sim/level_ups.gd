@@ -16,7 +16,7 @@
 ##
 ## A card is a Dictionary: type ("weapon_new", "weapon_up", "tome_new", "tome_up", "evolve",
 ## "gold", "heal", "stat"), id, rarity (0..3), mult (× gain), and for the view
-## name, tag (a short line such as "New" or "Lv 3"), desc, icon and hint (a small line: the
+## name, tag (a short line such as "New" or "Lv 3"), desc, icon, synergy (a weapon's army synergy line, "" = none) and hint (a small line: the
 ## evolution progress of a weapon or its paired tome; "" = none). A "stat" card
 ## also carries stat (StatData.Stat), flat and pct; an "evolve" card (id = the weapon) carries `by`
 ## (what evolved it: "card", or "altar" for an altar's choice), and evolves it through Arsenal.evolve().
@@ -170,6 +170,7 @@ func _roll(sim: Sim) -> Array[Dictionary]:
 static func _describe(sim: Sim, c: Dictionary) -> void:
 	var mult: float = c["mult"]
 	c["hint"] = ""
+	c["synergy"] = Synergies.card_hint(sim.arsenal, c["id"]) if String(c["type"]).begins_with("weapon") else ""  # GDD §6: hinted on cards
 	match String(c["type"]):
 		"weapon_new":
 			var row: Dictionary = Arsenal.weapon_row(c["id"])

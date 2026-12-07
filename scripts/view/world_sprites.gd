@@ -77,7 +77,7 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 	ghost_at.resize(host.size())
 	for g in host.size():
 		var w := sim.arsenal.weapons[host.owner[g]] as SummonClass
-		var p: Vector3 = host.post_pos(g, ring_pos, ring_facing)
+		var p: Vector3 = w.ghost_pos(sim, g, ring_pos, ring_facing)  # its post (a Crypt Gargoyle: its orbit)
 		p.y = maxf(p.y, sim.ground.height(p.x, p.z) + 0.1)  # keep posts out of hillsides
 		var flip: float = player_flip
 		var prog: float = w.strike_progress(sim, g)
@@ -93,13 +93,13 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 				var u: float = age / FX.SWING_TIME
 				var lunge: float = FX.SWING_LUNGE if w.stats.has("arc") else FX.SHOT_KICK
 				p += Vector3(heading.x, 0.0, heading.y) * lunge * sin(PI * u)
-		if host.pounce_tick[g] >= 0:  # a hound's pounce: along its arc out to the landing and back
+		if host.pounce_tick[g] >= 0:  # a hound's pounce (an abomination's leap, a rogue's dash, a gargoyle's dive): out and back
 			var pu: float = float(sim.ticks - host.pounce_tick[g]) * MovementData.TICK / (2.0 * float(w.stats["travel"]))
 			if pu < 1.0:
 				var at: Vector3 = host.pounce_at[g] - Vector3(0.0, 0.5, 0.0)  # feet a little under the prey's centre
 				heading = Vector2(at.x - p.x, at.z - p.z) * (1.0 if pu < 0.5 else -1.0)
 				flip = _face_flip(heading, cam_right, flip)
-				p = BoneHounds.pounce_pos(p, at, pu, FX.POUNCE_HEIGHT)
+				p = BoneHounds.pounce_pos(p, at, pu, float(FX.POUNCE_HEIGHTS.get(w.id, FX.POUNCE_HEIGHT)))
 		ghost_at[g] = p
 		if prog >= 0.0:
 			var e: Vector3 = sim.swarm.centre(host.target[g]) - Vector3(0.0, 0.6, 0.0)
@@ -109,7 +109,7 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 			flip = signf(side) if absf(side) > 0.01 else flip
 		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length(), w.evolved, age, host.timer[g]):
 			continue
-		_put("g:" + String(w.row["sprite"]), w.row["sprite"], ghost_shader, H.ARMY_CAP, 1.0, p, flip)
+		_put("g:" + String(w.row["sprite"]), w.row["sprite"], ghost_shader, H.ARMY_CAP, float(V.GHOST_SCALES.get(w.id, 1.0)), p, flip)
 
 	# Weapon bodies (Orb Shield's orbs): offsets from the necromancer, around where he is drawn.
 	body_at.clear()

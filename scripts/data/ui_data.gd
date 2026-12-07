@@ -118,3 +118,7 @@ const ALTAR_MARK_COLOR: Color = Color(1.0, 0.8, 0.3, 0.9)  # TUNING (not in GDD)
 const ALTAR_MARKER_HEIGHT: float = 3.0  # TUNING (not in GDD)
 ## Seconds the altar's won / failed banner stays on screen, s (sim time).
 const ALTAR_BANNER_TIME: float = 4.0  # TUNING (not in GDD)
+## Width of the HUD's synergy line (active army synergies, above the weapon slots), px.
+const SYNERGY_LINE_WIDTH: float = 900.0  # TUNING (not in GDD)
+## Height of the synergy line's top above the screen's bottom edge, px (just above the weapon slots).
+const SYNERGY_LINE_UP: float = 160.0  # TUNING (not in GDD)
