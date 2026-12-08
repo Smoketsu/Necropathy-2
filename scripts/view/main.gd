@@ -191,6 +191,8 @@ func _ready() -> void:
 		if at >= 0:
 			web_act = clampi(int(q.substr(at + 4, 2)) - 1, 0, ActData.ACTS.size() - 1)
 			skip_title = true
+		if q.contains("god"):  # `?god` (testing, like --shot-god): the necromancer cannot be hurt
+			shot.god = true
 		var st: int = q.find("stage=")
 		if st >= 0:
 			web_stage = clampi(int(q.substr(st + 6, 1)), 1, 3)
