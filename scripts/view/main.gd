@@ -100,6 +100,8 @@ static var restart_act: int = -1
 static var restart_stage: int = -1
 ## The act a Web page's `?act=N` asks for (1-based in the URL; ActData index here, -1 = none; testing).
 var web_act: int = -1
+## The stage a Web page's `?stage=N` asks for (1..3 within the act, 0 = none; testing, like `--stage=N`).
+var web_stage: int = 0
 ## True: the next scene load goes straight into a run (Restart); false: it shows the title screen.
 static var skip_title: bool = false
 ## The save (achievements, best counters, weapon switches); loaded at startup, written only through SaveGame.
@@ -189,6 +191,10 @@ func _ready() -> void:
 		if at >= 0:
 			web_act = clampi(int(q.substr(at + 4, 2)) - 1, 0, ActData.ACTS.size() - 1)
 			skip_title = true
+		var st: int = q.find("stage=")
+		if st >= 0:
+			web_stage = clampi(int(q.substr(st + 6, 1)), 1, 3)
+			skip_title = true
 	var want_bot: bool = args.has("--bot") or web_bot
 	var shot_menu: String = ""  # `--shot-menu=title|characters|ossuary|quests|codex|cards|results` (with --shot=FILE): a meta screen's screenshot
 	for a: String in args:
@@ -224,6 +230,8 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 			start_stage = clampi(int(a.get_slice("=", 1)), 1, 3)
 	if web_act >= 0:
 		act = web_act
+	if web_stage > 0:
+		start_stage = web_stage
 	if restart_act >= 0:  # the debug menu's act / stage buttons
 		act = restart_act
 		start_stage = restart_stage
