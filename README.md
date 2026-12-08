@@ -109,6 +109,10 @@ move to the Cathedral Guardian's charge or slam: Bosun Gorran's Keg Toss (five d
 Old Hollow-Eye's Tentacle Lash (a 28 m lane from him through the necromancer) and the Ghost Bosun's Whistle (seven
 marks round the necromancer, a drowned deckhand climbing out of each). Captain Crow, Admiral Marrec and Captain
 Vandermere fight with Sir Alaric's kit (`PlaceholderBossKit`) until their own kits land. `--act=2` plays Act II in the autotest and the view (`--stage=` /
+Until the pirate kinds are built, Act II's timeline (`spawn_tide_data.gd`) fields the
+Covenant's kinds with Act II's pacing (one placeholder row per role); Captain Crow, Admiral Marrec and Captain
+Vandermere have their own kits (below, "Act II's captains"); its minibosses (Bosun Gorran, Old Hollow-Eye, the Ghost
+Bosun) use the Cathedral Guardian's charge and slam. `--act=2` plays Act II in the autotest and the view (`--stage=` /
 `--stages=` are positions in the act); the debug menu has a row of stage buttons per act; the Web page takes `?act=2`.
 
 ## Sound
@@ -335,6 +339,7 @@ scripts/data/                       every tunable number, no logic
   hostile_data.gd                   hostile shot pool, the necromancer's body for hostile hits, telegraph look
   boss_data.gd                      the three bosses' own numbers (Alaric's Call to Arms and Wrath; Vael's Arrow Storm, Phalanx,
                                     Holy Standard, Last Stand, Templar Charge; Seraphine's beams, Judgment, blink, phases, ring)
+  crow_data.gd, marrec_data.gd, vandermere_data.gd   Act II's three captains' own numbers
   host_data.gd                      GDD §4 ghost host: cap, ring shape
   combat_data.gd                    enemy pool and contact, spawn ring, shot pool, stuck check
   world_data.gd                     the hill waves, the bounding square, flat arenas, the terrain mesh's resolution
@@ -399,6 +404,9 @@ scripts/sim/                        the simulation (headless)
   enemies/placeholder_boss_kit.gd   TEMPORARY: Act II's three bosses on Sir Alaric's kit until their own kits land
   enemies/keg_kit.gd                the Powder Runner: a fuse lit near the necromancer, a blast on him and the crowd
   enemies/tide_miniboss_kit.gd      the Black Tide minibosses: CovenantKit plus one barrage (ring of discs or a lane)
+  enemies/crow_kit.gd               Captain Crow: Cutlass Lunge, pistol, the Leap and its shockwave, Powder Barrels, the Fire Ship
+  enemies/marrec_kit.gd             Admiral Marrec: Broadside (doubled in phase 2), Mortar Barrage, Chain Shot, Rapier Lunge, Gold Fever
+  enemies/vandermere_kit.gd         Captain Vandermere: the Crew and Dead Men's Oath, Lantern Volley, the Heave, Anchor Drop, the Maelstrom
   soul_font.gd, coffin.gd, grave_mound.gd, boss_gate.gd   the points of interest
   poi_gen.gd                        places the later points of interest from its own seeded stream (MapGen's _spot() rules)
   evo_altar.gd                      Evolution Altar: E with a Ready weapon starts the challenge; a win evolves one
@@ -742,6 +750,21 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and six 
   show 1.4 s, then burn 3 s turning round her: hop them), Judgment (20 m round the necromancer burns but for three safe
   discs), Blink (her destination shows, then a nova ring: jump it; Radiant Inquisitors from phase 2), and the Last Light
   (a ring of holy fire closing to 16 m). Numbers in `boss_data.gd`; every hit through `Sim.damage_player()`.
+- **Act II's captains** (numbers in `crow_data.gd`, `marrec_data.gd`, `vandermere_data.gd`; HP as Act I's three, × Act II's
+  ×1.15; no outside push on the necromancer, so the whirlpool's pull is a hazard):
+  - **Captain Crow** (the Cove, 22,000 HP, phase 2 at 50%): Cutlass Lunge (a 0.9 s lane, a 30 m/s dash), a pistol ball, the
+    Leap (a 3.5 m circle where you stand for 1.2 s, then he lands in it and a shockwave runs out: leave, then hop), Powder
+    Barrels (4 / 6 blasts along his line through you, fused from his end: step sideways), the Fire Ship (phase 2: two 90 m
+    lines crossing at your spot burn 7 s low: get off, hop over).
+  - **Admiral Marrec** (the Fleet, 22,000 × 2.5 HP, holds at 14 m, Gold Fever at 50%): Broadside (seven 4 m lanes along her line,
+    4 m gaps, all at once after 1.6 s: stand in a gap; in Gold Fever a second volley over the gaps shows as the first lands, 1.1 s: step back into a
+    fired lane), Mortar Barrage (5 / 8 shells, the first at your feet), Chain Shot (a low lane through you: hop it), Rapier
+    Lunge, and her marines (at once and every 24 s in Gold Fever).
+  - **Captain Vandermere** (the Maelstrom, 30,000 × 6 HP, phases at 66% / 33%): the Crew (12 drowned rise 14 m round you every
+    20 s) and Dead Men's Oath (he takes half while any stands; an aura shows it), a Lantern Volley fan, the Heave (2 / 3 / 4 waves
+    from the whirlpool's heart, the first through you, rolling 5 s round it: hop them), Anchor Drop (three anchors, each where you
+    stand when cast), the Maelstrom (phase 3: a wall of water round the heart closing 60 -> 22 m; hop its edge to get back in).
+  Their adds use placeholder Covenant kind ids (`MARINES`, `CREW`) until the pirate kinds land.
 
 ## The autotest
 

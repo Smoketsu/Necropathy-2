@@ -96,6 +96,14 @@ const WEAPON_COLORS: Dictionary = {
 	"powder_wraith": [Color(1.0, 0.6, 0.2, 0.95), Color(1.0, 0.3, 0.15, 1.0)],  # TUNING (not in GDD), powder fire; the Magazine Lord red
 	"bound_succubus": [Color(1.0, 0.4, 0.75, 0.9), Color(1.0, 0.25, 0.5, 1.0)],  # TUNING (not in GDD), charm pink; the Lilim Matriarch deeper rose
 	"grave_mender": [Color(0.55, 1.0, 0.6, 0.8), Color(0.95, 0.8, 0.35, 1.0)],  # TUNING (not in GDD), mending green; the Profane Bishop's tarnished gold
+	"crow_leap": [Color(0.85, 0.85, 0.95, 0.9), Color(0.85, 0.85, 0.95, 0.9)],  # TUNING (not in GDD): Captain Crow landing (gull grey)
+	"crow_barrel": [Color(1.0, 0.55, 0.2, 0.95), Color(1.0, 0.55, 0.2, 0.95)],  # TUNING (not in GDD): a powder barrel going off
+	"crow_fire": [Color(1.0, 0.4, 0.1, 0.95), Color(1.0, 0.4, 0.1, 0.95)],  # TUNING (not in GDD): the Fire Ship's line igniting
+	"marrec_broadside": [Color(1.0, 0.75, 0.4, 0.9), Color(1.0, 0.75, 0.4, 0.9)],  # TUNING (not in GDD): a cannon lane firing (muzzle flash)
+	"marrec_mortar": [Color(0.95, 0.5, 0.25, 0.9), Color(0.95, 0.5, 0.25, 0.9)],  # TUNING (not in GDD): a mortar shell landing
+	"marrec_chain": [Color(0.75, 0.75, 0.8, 0.9), Color(0.75, 0.75, 0.8, 0.9)],  # TUNING (not in GDD): iron chain shot
+	"vandermere_heave": [Color(0.35, 0.85, 0.85, 0.85), Color(0.35, 0.85, 0.85, 0.85)],  # TUNING (not in GDD): the Heave's wave rising (sea-teal)
+	"vandermere_anchor": [Color(0.5, 0.95, 0.8, 0.9), Color(0.5, 0.95, 0.8, 0.9)],  # TUNING (not in GDD): a spectral anchor falling
 }
 ## Effect colour of a source not in WEAPON_COLORS (relics, the Banner nova, ...).
 const DEFAULT_COLOR: Color = Color(1.0, 1.0, 1.0, 0.6)  # TUNING (not in GDD)

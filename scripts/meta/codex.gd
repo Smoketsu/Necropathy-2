@@ -76,6 +76,8 @@ static func sections() -> Array:
 			for a: Dictionary in ActData.ACTS:
 				if a["id"] == r["act"]:
 					desc = String(a["name"])
+		if r.has("codex"):  # its own line after where it is met
+			desc = "%s. %s" % [desc, r["codex"]] if desc != "" else String(r["codex"])
 		var e: Dictionary = {"key": "enemy:" + String(r["id"]), "name": r["name"], "icon": r["sprite"], "desc": desc, "unit": "killed"}
 		if r.get("boss", false) or r.get("miniboss", false):
 			bosses.append(e)
