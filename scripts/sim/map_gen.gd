@@ -30,8 +30,13 @@ static func generate(sim: Sim, rng: RandomNumberGenerator) -> void:
 	g.hills = hills
 	# The Boss Gate's spot first (on the hills alone), so the features keep clear of both arenas.
 	var spots: Array[Vector2] = []
-	var gate: Vector2 = _spot_xz(sim, spots, MD.GATE_MIN_DISTANCE)
-	g.arenas = [Vector3(WorldData.START.x, WorldData.START.y, MD.START_ARENA), Vector3(gate.x, gate.y, MD.GATE_ARENA)]
+	var gate: Vector2
+	if sim.stage.has("gate_at"):  # a fixed gate (the Maelstrom's, at its whirlpool's centre)
+		gate = sim.stage["gate_at"]
+		spots.append(gate)
+	else:
+		gate = _spot_xz(sim, spots, MD.GATE_MIN_DISTANCE)
+	g.arenas = [Vector3(g.start.x, g.start.y, MD.START_ARENA), Vector3(gate.x, gate.y, MD.GATE_ARENA)]
 	g.features = _features(g, rng, sim.stage["features"], sim.stage["shapes"])
 	g.build_index()
 
@@ -79,7 +84,7 @@ static func _features(g: Ground, rng: RandomNumberGenerator, counts: Dictionary,
 			else:
 				r = _make(kind, over, rng, _disc_point(rng, g.rim_start), rng.randf() * TAU)
 				if n == 0 and kind == "ramp":
-					var d: float = (r["top"] as Vector2).distance_to(WorldData.START)
+					var d: float = (r["top"] as Vector2).distance_to(g.start)
 					if d < MD.FIRST_RAMP_DISTANCE.x or d > MD.FIRST_RAMP_DISTANCE.y:
 						continue
 			if _fits(g, r, feats):
@@ -97,11 +102,25 @@ static func _features(g: Ground, rng: RandomNumberGenerator, counts: Dictionary,
 
 
 ## Places the stage's count of each landmark kind in `kinds` anywhere it fits (PLACE_TRIES each).
+## A whirlpool is centred on the Boss Gate (g.arenas[1]) and placed first, without the fit test (the gate's arena
+## is its floor); a kind whose shape override has "inward" true (the Cove's cliff lines) starts at the rim's foot
+## and heads in toward the centre (within INWARD_TURN).
 static func _landmarks(g: Ground, rng: RandomNumberGenerator, counts: Dictionary, over: Dictionary, kinds: Array[String], feats: Array[Dictionary]) -> void:
 	for kind: String in kinds:
 		for i in int(counts.get(kind, 0)):
+			if kind == "whirlpool":
+				feats.append(_make(kind, over, rng, Vector2(g.arenas[1].x, g.arenas[1].y), rng.randf() * TAU))
+				break
+			var inward: bool = (over.get(kind, {}) as Dictionary).get("inward", false)
 			for t in MD.PLACE_TRIES:
-				var r: Dictionary = _make(kind, over, rng, _disc_point(rng, g.rim_start), rng.randf() * TAU)
+				var r: Dictionary
+				if inward:
+					var ang: float = rng.randf() * TAU
+					r = _make(kind, over, rng, Vector2.ZERO, ang + PI + rng.randf_range(-MD.INWARD_TURN, MD.INWARD_TURN))
+					var foot: float = g.rim_start - MD.RAMP_EDGE_CLEARANCE - float(r["r"]) - 1.0
+					_move(r, Vector2(cos(ang), sin(ang)) * foot - (r["a"] as Vector2))
+				else:
+					r = _make(kind, over, rng, _disc_point(rng, g.rim_start), rng.randf() * TAU)
 				if _fits(g, r, feats):
 					feats.append(r)
 					break
@@ -142,6 +161,14 @@ static func _make(kind: String, over: Dictionary, rng: RandomNumberGenerator, to
 					+ float(sz["deck"]) + float(sz["outer"])
 			from = -half
 			to = half
+		"trench":
+			k = Features.Kind.TRENCH
+			sz["ramp"] = maxf(sz["ramp"], 1.5 * float(sz["depth"]) / MD.RIDE_GRADE)
+			to = float(sz["length"])
+			half = float(sz["floor"]) + Features.transition_run(sz["curve"], sz["grade"], sz["depth"])
+		"whirlpool":
+			k = Features.Kind.WHIRLPOOL
+			half = float(sz["radius"])  # a = b = top: its footprint is the disc itself
 		"gap":
 			k = Features.Kind.GAP
 			sz["gap"] = maxf(sz["gap"], 2.0 * 1.5 * (float(sz["land"]) + float(sz["pit"])) / MD.RIDE_GRADE)
@@ -207,7 +234,7 @@ static func _spot_xz(sim: Sim, spots: Array[Vector2], min_start: float) -> Vecto
 	var p := Vector2.ZERO
 	for t in MD.POI_TRIES:
 		p = _disc_point(sim.map_rng, lim)
-		if p.distance_to(WorldData.START) < min_start:
+		if p.distance_to(g.start) < min_start:
 			continue
 		if g.gradient(p.x, p.y).length() > MD.POI_MAX_GRADE or absf(g.feature_height(p.x, p.y)) > MD.POI_MAX_RAMP_HEIGHT:
 			continue

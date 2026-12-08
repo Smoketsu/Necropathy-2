@@ -1,7 +1,7 @@
 // Sky: each stage's sky (GDD §15.0 "Atmosphere and a finished world"): a gradient from the fog
 // colour at the horizon (so the fogged rim meets it seamlessly) through a mid band to the zenith,
 // a moon or sun disc with a halo, optional stars, slow cloud / smoke bands and light shafts from
-// the disc. No textures, no screen read; the cheap gradient alone in the radiance pass.
+// the disc, an optional vortex of cloud round the zenith and lightning flashes (Act II). No textures, no screen read; the cheap gradient alone in the radiance pass.
 shader_type sky;
 
 // Fog colour = the horizon and everything below it.
@@ -26,6 +26,10 @@ uniform vec4 cloud_color : source_color;
 uniform float cloud_height = 0.5;
 // Light shaft strength, 0..1.
 uniform float shafts = 0.0;
+// Lightning flash now, 0..1 (set every frame by Atmosphere; 0 = none).
+uniform float flash = 0.0;
+// Strength of the vortex: cloud arms spiralling round the zenith in cloud_color, 0..1 (0 = none).
+uniform float vortex = 0.0;
 
 // A stable 0..1 value per integer cell (sine-free, holds on weak GPUs).
 float hash2(vec2 c) {
@@ -74,6 +78,18 @@ void sky() {
 			col += glow_color.rgb * smoothstep(0.2, 0.7, ray) * ray * exp(-d * 2.4) * shafts * smoothstep(-0.02, 0.1, e);
 		}
 		col = mix(col, cloud_color.rgb, cl);
+		// The vortex: a spiral of cloud arms turning round the zenith, its eye dark (the Maelstrom).
+		if (vortex > 0.0 && e > 0.0) {
+			float ang = atan(EYEDIR.x, EYEDIR.z) + (1.0 - e) * 7.0 - TIME * 0.12;
+			float rr = 1.0 - e;
+			vec2 sp = vec2(cos(ang), sin(ang)) * (1.5 + rr * 5.0);
+			float arms = 0.5 + 0.5 * sin(ang * 3.0 + rr * 4.0) * 0.6 + (vnoise(sp * 1.7) - 0.5) * 0.8;
+			float vk = smoothstep(0.45, 0.85, arms) * smoothstep(0.02, 0.2, e) * smoothstep(1.0, 0.75, e) * vortex;
+			col = mix(col, cloud_color.rgb * (0.8 + 0.6 * rr), vk);
+			col = mix(col, zenith_color, smoothstep(0.82, 0.97, e) * vortex);
+		}
+		// Lightning: the whole sky lights for a moment, brightest overhead.
+		col += vec3(0.75, 0.82, 1.0) * flash * (0.35 + 0.65 * smoothstep(0.0, 0.5, e));
 		float disc = smoothstep(body_size, body_size * 0.8, d);
 		col = mix(col, body_color.rgb, disc * body_color.a * (1.0 - cl * 0.7));
 	}

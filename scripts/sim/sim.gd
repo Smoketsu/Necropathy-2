@@ -33,8 +33,11 @@ enum State {
 
 ## Current run state.
 var state: State = State.PLAYING
-## The stage being played (a StageData row): its map's size, features and look.
-var stage: Dictionary = StageData.STAGES[0]
+## The stage being played (a StageData row composed by stage_row(): its map's size, features and look,
+## with its position's and act's multipliers filled in).
+var stage: Dictionary = {}
+## The act being played (index into ActData.ACTS; fixed at run start).
+var act: int = 0
 ## The world surface.
 var ground: Ground = Ground.new()
 ## The necromancer's momentum simulation.
@@ -73,11 +76,11 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## The current stage's map generator (MapGen; seeded from the run seed and the stage number, used only
 ## while a stage's map and its objects are placed).
 var map_rng: RandomNumberGenerator = null
-## Current stage, 1..last_stage (StageData.STAGES[depth - 1]).
+## Current stage, 1..last_stage (the act's stage at that position: stage_row(act, depth)).
 var depth: int = 1
-## The run's last stage: its portal ends the run in victory (StageData.STAGES.size(); the autotest
-## plays fewer unless asked), 1..STAGES.size().
-var last_stage: int = StageData.STAGES.size()
+## The run's last stage: its portal ends the run in victory (the act's stage count, 3; the autotest
+## plays fewer unless asked), 1..3.
+var last_stage: int = 3
 ## Run time the current stage began, s (its clock and its spawn timeline count from here).
 var stage_start: float = 0.0
 ## The run's seed (each stage's map is generated from it and the stage number).
@@ -214,14 +217,18 @@ var heal_room: float = C.WEAPON_HEAL_CAP * SP.HEAL_BUCKET_S
 
 ## `loadout`: the plain data a run starts with (Loadout.build(): character, starting weapons, stat
 ## modifiers, innate, level-up charges); {} = the Gravecaller with nothing bought (the baseline).
-func _init(seed_value: int, start_stage: int = 1, loadout: Dictionary = {}) -> void:
+## `act_index`: the act played (ActData.ACTS index; 0 = Act I).
+func _init(seed_value: int, start_stage: int = 1, loadout: Dictionary = {}, act_index: int = 0) -> void:
 	rng.seed = seed_value
 	run_seed = seed_value
-	depth = start_stage
-	stage = StageData.STAGES[depth - 1]
+	act = clampi(act_index, 0, ActData.ACTS.size() - 1)
+	last_stage = (ActData.ACTS[act]["stages"] as Array).size()
+	depth = clampi(start_stage, 1, last_stage)
+	stage = stage_row(act, depth)
+	spawner.use_timeline(ActData.ACTS[act]["timeline"])
 	MapGen.generate(self, _map_rng())  # shapes the ground and places the points of interest; before anything reads the ground
-	PoiGen.generate(self, hash([run_seed, depth]))  # the later points of interest, from their own seeded stream
-	motor = NecroMotor.new(ground, Vector3(WorldData.START.x, 0.0, WorldData.START.y))
+	PoiGen.generate(self, _stage_seed())  # the later points of interest, from their own seeded stream
+	motor = NecroMotor.new(ground, Vector3(ground.start.x, 0.0, ground.start.y))
 	_log_stage()
 	character = String(loadout.get("character", character))
 	innate = String(loadout.get("innate", ""))
@@ -384,7 +391,7 @@ func _open_portal() -> void:
 			at = o.pos
 	portal = Portal.new(at)
 	objects.append(portal)
-	var to_start: Vector2 = WorldData.START - Vector2(at.x, at.z)  # the boss's free coffin: beside the portal, toward the start
+	var to_start: Vector2 = ground.start - Vector2(at.x, at.z)  # the boss's free coffin: beside the portal, toward the start
 	var side: Vector2 = to_start.normalized() if to_start.length() > 0.01 else Vector2(1.0, 0.0)
 	var c: Vector2 = Vector2(at.x, at.z) + side * PD.FREE_COFFIN_OFFSET
 	objects.append(Coffin.new(Vector3(c.x, ground.height(c.x, c.y), c.y), true))
@@ -414,16 +421,16 @@ func _through_portal() -> void:
 func _next_stage() -> void:
 	banked = used()  # the old stage's objects and jars go below: keep their counts
 	depth += 1
-	stage = StageData.STAGES[depth - 1]
+	stage = stage_row(act, depth)
 	stage_start = t
 	ground = Ground.new()
 	objects.clear()
 	portal = null
 	MapGen.generate(self, _map_rng())
 	jars = CoinJars.new()  # the old stage's jars go; last = INF, so the jump to the start breaks none
-	PoiGen.generate(self, hash([run_seed, depth]))
+	PoiGen.generate(self, _stage_seed())
 	motor.ground = ground
-	motor.pos = Vector3(WorldData.START.x, ground.height(WorldData.START.x, WorldData.START.y), WorldData.START.y)
+	motor.pos = Vector3(ground.start.x, ground.height(ground.start.x, ground.start.y), ground.start.y)
 	motor.vel = Vector3.ZERO
 	motor.on_ground = true
 	motor.sliding = false
@@ -451,8 +458,32 @@ func _log_stage() -> void:
 ## a stage's map is the same however the run got there.
 func _map_rng() -> RandomNumberGenerator:
 	var m := RandomNumberGenerator.new()
-	m.seed = hash([run_seed, depth])
+	m.seed = _stage_seed()
 	return m
+
+
+## The current stage's own seed: from the run seed and the stage number (Act I, as it always was) and the
+## act (every later act), so a stage's map is the same however the run got there and no two acts share one.
+func _stage_seed() -> int:
+	return hash([run_seed, depth]) if act == 0 else hash([run_seed, depth, act])
+
+
+## The StageData row of act `act_i`'s stage at position `pos` (1..3), copied, with the position's
+## multipliers (ActData.POSITIONS) times the act's filled in: the one place a stage row is composed.
+static func stage_row(act_i: int, pos: int) -> Dictionary:
+	var a: Dictionary = ActData.ACTS[act_i]
+	var id: String = (a["stages"] as Array)[pos - 1]
+	var row: Dictionary = {}
+	for r: Dictionary in StageData.STAGES:
+		if r["id"] == id:
+			row = r.duplicate()
+			break
+	var p: Dictionary = ActData.POSITIONS[pos - 1]
+	row["hp_mult"] = float(p["hp_mult"]) * float(a["hp_mult"])
+	row["damage_mult"] = float(p["damage_mult"]) * float(a["damage_mult"])
+	row["spawn_mult"] = float(p["spawn_mult"])
+	row["timeline_shift"] = float(p["timeline_shift"])
+	return row
 
 
 ## The one path for damage to an enemy; a kill drops its crystal (and maybe gold), the

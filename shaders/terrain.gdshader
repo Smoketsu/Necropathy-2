@@ -54,6 +54,9 @@ uniform float wall_ny_full = 0.725;
 // Normal y above which there is no wall tone (grade WALL_GRADE_LO), 0..1.
 uniform float wall_ny_start = 0.781;
 
+// Gold specks glinting on the ground near the camera (spilled treasure, Act II), strength 0..1 (0 = none).
+uniform float glitter = 0.0;
+
 // World position of the fragment, m.
 varying vec3 world_pos;
 // World normal of the fragment.
@@ -120,4 +123,13 @@ void fragment() {
 	float m = hollow * mist_color.a * smoothstep(0.2, 0.8, big_noise.w);
 	ALBEDO = mix(col, mist_color.rgb, m);
 	EMISSION = mist_color.rgb * m * mist_glow;  // mist is lifted out of the shade, not lit like the ground
+	if (glitter > 0.0) {
+		// Small cells (~17 cm), a rare few lit, each twinkling on its own beat: specks, not patches.
+		vec2 gp = xz * 6.0;
+		float gh = cell_hash(floor(gp) + 91.0);
+		vec2 gf = fract(gp) - 0.5;
+		float dot_ = 1.0 - smoothstep(0.12, 0.3, length(gf));
+		float spark = step(0.993, gh) * dot_ * pow(0.5 + 0.5 * sin(TIME * 2.5 + gh * 60.0), 4.0) * fade * (1.0 - wall);
+		EMISSION += vec3(1.0, 0.8, 0.3) * spark * glitter * 3.0;
+	}
 }

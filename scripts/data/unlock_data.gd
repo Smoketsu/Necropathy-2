@@ -23,8 +23,9 @@ class_name UnlockData
 extends RefCounted
 
 ## Save file format version: 2 since the meta layer (Soul Ash, quests, the Ossuary, characters, the
-## Codex); SaveGame migrates a version-1 file, any other version falls back to defaults.
-const SAVE_VERSION: int = 2  # TUNING (not in GDD)
+## Codex), 3 since the acts (the chosen act; Dec 7, 2026); SaveGame migrates a version-1 or -2 file, any
+## other version falls back to defaults.
+const SAVE_VERSION: int = 3  # TUNING (not in GDD), was 2 before the acts
 ## The oldest save version SaveGame still reads (and migrates).
 const SAVE_FIRST_VERSION: int = 1  # TUNING (not in GDD)
 ## The save file (on the Web, the browser's storage). Only SaveGame touches it.
@@ -41,7 +42,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "ach_evolve", "name": "Transfigured", "kind": "relic", "target": "leapers_skull", "type": "evolutions", "value": 1, "text": "Evolve any weapon in a run"},  # TUNING (not in GDD)
 	{"id": "ach_kills", "name": "Thousand Graves", "kind": "relic", "target": "sled_ribs", "type": "kills", "value": 1000, "text": "Kill 1,000 enemies in one run"},  # TUNING (not in GDD)
 	{"id": "ach_level", "name": "Deep Lore", "kind": "relic", "target": "lodestone", "type": "level", "value": 30, "text": "Reach level 30 in one run"},  # TUNING (not in GDD)
-	{"id": "ach_alaric", "name": "Gravebreaker Broken", "kind": "tome", "target": "curse", "type": "boss_kills", "value": 1, "text": "Defeat Sir Alaric"},  # TUNING (not in GDD)
+	{"id": "ach_alaric", "name": "Gravebreaker Broken", "kind": "tome", "target": "curse", "type": "kill_alaric", "value": 1, "text": "Defeat Sir Alaric"},  # TUNING (not in GDD); type "boss_kills" -> "kill_alaric" Dec 7, 2026 (Act II's first boss is not Sir Alaric)
 	{"id": "ach_reckoning", "name": "Outlast the End", "kind": "tome", "target": "luck", "type": "reckoning_s", "value": 60, "text": "Survive 1:00 of the Reckoning"},  # TUNING (not in GDD)
 	{"id": "ach_siphon", "name": "First Taste", "kind": "weapon", "target": "soul_siphon", "type": "kills", "value": 500, "text": "Kill 500 enemies in one run"},  # TUNING (not in GDD)
 	{"id": "ach_plague", "name": "Spreading Rot", "kind": "weapon", "target": "plague_cloud", "type": "level", "value": 15, "text": "Reach level 15 in one run"},  # TUNING (not in GDD)

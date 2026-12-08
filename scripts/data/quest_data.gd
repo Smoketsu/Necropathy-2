@@ -24,7 +24,8 @@
 ##                   (stage bosses killed without taking damage since they arrived), "mastered"
 ##                   (weapons evolved by a gold Evolve card), "won" (1 on a victory), "won_<character
 ##                   id>" (1 on a victory with that character), "won_curses" (curse stacks of a
-##                   victory, else 0), "runs" (1: every run);
+##                   victory, else 0), "won_<act id>" (1 on a victory in that act, ActData), "act_n" (the act
+##                   played, 1-based; SoulAsh reads it), "runs" (1: every run);
 ##   value   int     the counter must reach this;
 ##   scope   String  "run" (in one run; the default) or "life" (summed over every run, this one included);
 ##   text    String  the condition as the Quests screen writes it.
@@ -67,7 +68,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "q_stage1", "name": "The Graveyard Behind", "kind": "ash", "target": "", "ash": 100, "type": "stages_cleared", "value": 1, "text": "Take a stage's portal"},  # TUNING (not in GDD)
 	{"id": "q_vael", "name": "Bulwark Broken", "kind": "ash", "target": "", "ash": 120, "type": "kill_vael", "value": 1, "text": "Defeat Marshal Vael"},  # TUNING (not in GDD)
 	{"id": "q_seraphine", "name": "Inquisition Silenced", "kind": "ash", "target": "", "ash": 150, "type": "kill_seraphine", "value": 1, "text": "Defeat Grand Inquisitor Seraphine"},  # TUNING (not in GDD)
-	{"id": "q_victory", "name": "Act I Ended", "kind": "ash", "target": "", "ash": 200, "type": "won", "value": 1, "text": "Take the Sanctum's portal (victory)"},  # TUNING (not in GDD)
+	{"id": "q_victory", "name": "Act I Ended", "kind": "ash", "target": "", "ash": 200, "type": "won_covenant", "value": 1, "text": "Take the Sanctum's portal (victory)"},  # TUNING (not in GDD); type "won" -> "won_covenant" Dec 7, 2026 (Act II's victory is not Act I's; it unlocks Act II, ActData)
 	{"id": "q_flawless", "name": "Untouched", "kind": "ash", "target": "", "ash": 150, "type": "flawless_boss", "value": 1, "text": "Kill a stage boss without being hit after it arrives"},  # TUNING (not in GDD)
 	{"id": "q_coffins5", "name": "Ossuary Raider", "kind": "ash", "target": "", "ash": 80, "type": "coffins", "value": 5, "text": "Open 5 coffins in one run"},  # TUNING (not in GDD)
 	{"id": "q_jars30", "name": "Jar Smasher", "kind": "ash", "target": "", "ash": 60, "type": "jars", "value": 30, "text": "Break 30 Coin Jars in one run"},  # TUNING (not in GDD)

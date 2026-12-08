@@ -12,6 +12,8 @@
 ## lifetime totals of the quest counters, Soul Ash, the Ossuary's levels, the chosen character and
 ## the Codex; a version-1 file is migrated (its achievements, bests and switches kept, the new
 ## sections at their defaults) and written as version 2 on the next save.
+## Version 3 (GDD §15.0 "Acts: Act II, the Black Tide") adds the chosen act ([prefs] act); a version-1 or -2 file
+## migrates keeping everything, with Act I chosen, and is written as version 3 on the next save.
 class_name SaveGame
 extends RefCounted
 
@@ -36,6 +38,8 @@ var ash_earned: int = 0
 var upgrades: Dictionary = {}
 ## The character chosen last (CharacterData id), remembered for the next Play.
 var character: String = "gravecaller"
+## The act chosen last (ActData id), remembered for the next Play (a locked or unknown one plays Act I).
+var act: String = "covenant"
 ## The Codex: "weapon:<id>", "evo:<id>", "tome:<id>", "relic:<id>", "enemy:<id>" (kills), "poi:<id>"
 ## -> times met (absent = never met, a silhouette).
 var codex: Dictionary = {}
@@ -54,7 +58,7 @@ static func load_from(p: String = UD.SAVE_PATH) -> SaveGame:
 	var version: int = int(cf.get_value("meta", "version", -1))
 	if version < UD.SAVE_FIRST_VERSION or version > UD.SAVE_VERSION:
 		return s  # a version this build does not know: defaults
-	# Version 1 and 2 share these sections (the migration: a v1 file keeps them).
+	# Versions 1, 2 and 3 share these sections (the migration: an older file keeps them).
 	if cf.has_section("earned"):
 		for k: String in cf.get_section_keys("earned"):
 			if cf.get_value("earned", k, false) == true:
@@ -76,6 +80,9 @@ static func load_from(p: String = UD.SAVE_PATH) -> SaveGame:
 	var ch: Variant = cf.get_value("prefs", "character", s.character)
 	if typeof(ch) == TYPE_STRING:
 		s.character = ch
+	var ac: Variant = cf.get_value("prefs", "act", s.act)  # absent before version 3: Act I
+	if typeof(ac) == TYPE_STRING:
+		s.act = ac
 	return s
 
 
@@ -109,6 +116,7 @@ func save() -> bool:
 	cf.set_value("ash", "held", ash)
 	cf.set_value("ash", "earned", ash_earned)
 	cf.set_value("prefs", "character", character)
+	cf.set_value("prefs", "act", act)
 	cf.set_value("settings", "version", SET.VERSION)
 	for k: String in settings:
 		cf.set_value("settings", k, settings[k])
@@ -195,6 +203,15 @@ func reset() -> void:
 	ash = 0
 	ash_earned = 0
 	character = "gravecaller"
+	act = "covenant"
+
+
+## The ActData index of the chosen act, or 0 (Act I) if it is unknown or not open with `earned`.
+func act_index() -> int:
+	for i in ActData.ACTS.size():
+		if ActData.ACTS[i]["id"] == act and Quests.act_open(i, earned):
+			return i
+	return 0
 
 
 ## Deletes the file at `p` if it exists (the self-check cleans its scratch save up).

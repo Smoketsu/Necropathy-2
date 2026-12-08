@@ -156,7 +156,7 @@ func update(sim: Sim) -> void:
 	hp_label.text = "%d / %d" % [int(ceil(maxf(sim.hp, 0.0))), int(sim.max_hp)]
 	var left: float = sim.clock()
 	var clock_text: String = "RECKONING" if sim.reckoning.active else "%d:%02d" % [int(left) / 60, int(left) % 60]
-	clock_label.text = "%s   Stage %d/%d" % [clock_text, sim.depth, sim.last_stage]  # the stage's name is Atmosphere's arrival card
+	clock_label.text = "%s   %s  Stage %d/%d" % [clock_text, ActData.ACTS[sim.act]["name"], sim.depth, sim.last_stage]  # the stage's name is Atmosphere's arrival card
 	clock_label.modulate = U.CRIMSON if sim.reckoning.active or left < 60.0 else Color.WHITE
 	gold_label.text = "%d gold   %d kills" % [sim.gold, sim.kills]
 	curse_label.visible = sim.curses > 0

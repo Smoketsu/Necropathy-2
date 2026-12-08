@@ -422,7 +422,7 @@ func _watch(sim: Sim, marks: Array, delta: float) -> void:
 	if not end_heard and (sim.state == Sim.State.DEAD or sim.state == Sim.State.CLEARED):
 		end_heard = true
 		play("death" if sim.state == Sim.State.DEAD else "victory")
-	set_music("boss" if boss or sim.reckoning.active else "run")
+	set_music("boss" if boss or sim.reckoning.active else String(SD.STAGE_MUSIC.get(sim.stage["id"], "run")))
 	_loops(m, sim.state == Sim.State.PLAYING, delta)
 
 

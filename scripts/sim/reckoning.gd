@@ -1,7 +1,7 @@
 ## Reckoning: what happens at 0:00 on the depth clock if the boss still lives (GDD §8,
 ## N1's rule): the map floods with escalating, near-unbeatable enemies. Sim calls
 ## start() once when the clock runs out and step() every tick after. Each
-## SpawnData.RECKONING_STREAMS row spawns faster every second; every Reckoning enemy is
+## act's RECKONING_STREAMS row (Spawner.reckoning_streams; SpawnData's in Act I) spawns faster every second; every Reckoning enemy is
 ## RECKONING_MULT times as tough and hard-hitting, growing ×RECKONING_MULT_GROWTH a
 ## minute; the Inquisitors of the End (RECKONING_FAST_KIND) fire fans of bolts and walk
 ## faster every second until they outrun any hop chain. It ends when the necromancer dies.
@@ -15,7 +15,7 @@ const E := preload("res://scripts/data/enemy_data.gd")
 var active: bool = false
 ## Run time the Reckoning began, s (-1 = not yet).
 var started_at: float = -1.0
-## Fractional enemies owed by each stream (parallel to SpawnData.RECKONING_STREAMS).
+## Fractional enemies owed by each stream (parallel to Spawner.reckoning_streams).
 var acc: PackedFloat32Array = PackedFloat32Array()
 ## Enemies the Reckoning spawned.
 var spawned: int = 0
@@ -27,7 +27,7 @@ var mult: float = 0.0
 func start(sim: Sim) -> void:
 	active = true
 	started_at = sim.t
-	acc.resize(SD.RECKONING_STREAMS.size())
+	acc.resize(sim.spawner.reckoning_streams.size())
 	acc.fill(0.0)
 
 
@@ -39,8 +39,8 @@ func step(sim: Sim, dt: float) -> void:
 	mult = SD.RECKONING_MULT * pow(SD.RECKONING_MULT_GROWTH, e / 60.0)
 	var fast: int = sim.spawner.kind_index(SD.RECKONING_FAST_KIND)
 	var fast_speed: float = minf(SD.RECKONING_SPEED_CAP, float(E.KINDS[fast]["speed"]) + SD.RECKONING_SPEED_GROWTH * e)
-	for r in SD.RECKONING_STREAMS.size():
-		var row: Dictionary = SD.RECKONING_STREAMS[r]
+	for r in sim.spawner.reckoning_streams.size():
+		var row: Dictionary = sim.spawner.reckoning_streams[r]
 		acc[r] += (float(row["rate"]) + float(row["rate_growth"]) * e) * dt
 		var k: int = sim.spawner.kind_index(row["kind"])
 		while acc[r] >= 1.0:
