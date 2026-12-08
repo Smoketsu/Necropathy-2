@@ -350,8 +350,13 @@ for every new system (between `summary begin` and `summary end`, deterministic).
   shape overrides, colours, clutter, `lip_props` (billboards along a feature kind's lips, `FeatureProps`), plus an
   `AtmosphereData` row under the same id (optional `lightning`, `vortex`, `glitter`, `mote_rain`, `water_wall`) and,
   for its own song, a `SoundData.TRACKS` row and a `STAGE_MUSIC` entry.
-- **An act's kinds** (the Black Tide's: swap the ids in `spawn_tide_data.gd`): add EnemyData rows with `"act": "<id>"`
-  so the autotest leaves them out of other acts' tallies; a boss row keeps the id its stage row names and points its
+- **An act's kinds** (the Black Tide's are in `spawn_tide_data.gd`, GDD §15.0 "Black Tide kinds"): add EnemyData rows with
+  `"act": "<id>"` so the autotest leaves them out of other acts' tallies (and give their counts their own summary line
+  printed only when one spawned, as `tide_kinds:`; never widen an Act I line's `is <Kit>` test to the new kinds, or Act I's
+  summary changes). Reuse a kit by row keys where one fits (the Black Tide's flier, shield, aura and cursed ground are
+  `FlierKit`, `ShieldKit`, `BannerKit`, `HolyGroundKit` rows); its own moves are `enemies/keg_kit.gd` (a fuse lit near
+  the necromancer, then a blast that also hurts the crowd through `Sim.damage_area()`) and
+  `enemies/tide_miniboss_kit.gd` (CovenantKit plus one `barrage`: a ring of discs or a lane, optionally raising a kind); a boss row keeps the id its stage row names and points its
   `behaviour` at its own `BossKit` (Act II's three still use the temporary `PlaceholderBossKit`).
 - **A feature kind**: a `Features.Kind` value and its height function in `features.gd`, a `MapData.SHAPES` row,
   its footprint in `MapGen._make()` (rideable faces at most `RIDE_GRADE`), the kind appended to `FEATURE_ORDER` and to

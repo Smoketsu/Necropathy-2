@@ -187,6 +187,7 @@ static func run() -> int:
 	_act_rides()
 	_knockback()
 	_shield_origins()
+	_tide_kinds()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -2647,3 +2648,94 @@ static func _act_rides() -> void:
 	print("act rides: " + "; ".join(lines))
 	_check(along_ok and across_ok and down_ok and spiral_ok and out_ok, "the trench and the whirlpool ride: through and out of the trench, up its wall and back, down the basin fast, round its banks, out by a lane")
 
+
+## The Black Tide kinds (GDD §15.0 "Black Tide kinds"): the Powder Runner's keg, the minibosses' barrages, and every
+## Act II kind id the timeline names being a real row.
+static func _tide_kinds() -> void:
+	var E := preload("res://scripts/data/enemy_data.gd")
+	var T := preload("res://scripts/data/spawn_tide_data.gd")
+	var ids: Dictionary = {}  # kind id -> true (a lookup; never iterated)
+	for r: Dictionary in E.KINDS:
+		ids[r["id"]] = true
+	var missing := PackedStringArray()
+	for list: Array in [T.STREAMS, T.WAVES, T.RECKONING_STREAMS]:
+		for r: Dictionary in list:
+			if String(r["kind"]) != "@miniboss" and not ids.has(r["kind"]):
+				missing.append(String(r["kind"]))
+	var covenant := PackedStringArray()
+	for list: Array in [T.STREAMS, T.WAVES]:
+		for r: Dictionary in list:
+			if String(r["kind"]) != "@miniboss" and String(E.KINDS[_kind_of(r["kind"])].get("act", "")) != "black_tide":
+				covenant.append(String(r["kind"]))
+	_check(missing.is_empty() and covenant.is_empty(), "tide kinds: every Act II timeline kind is a Black Tide row (missing %s, Covenant %s)" % [missing, covenant])
+	# The keg's blast test: inside on the ground hits, outside or high misses.
+	var g: float = 0.0
+	_check(KegKit.blast_hits(Vector3(2.0, g, 0.0), g, 0.0, 0.0, 3.0, 1.2) and not KegKit.blast_hits(Vector3(4.0, g, 0.0), g, 0.0, 0.0, 3.0, 1.2)
+			and not KegKit.blast_hits(Vector3(1.0, g + 1.5, 0.0), g, 0.0, 0.0, 3.0, 1.2), "powder runner: its blast hits inside on the ground, not outside or high above")
+	# A runner beside a still necromancer lights, blows, hurts him and the crowd, and is gone; one he runs from misses him.
+	for runs: bool in [false, true]:
+		var sim := _quiet_sim()
+		var k: int = sim.spawner.kind_index("powder_runner")
+		var p: Vector3 = sim.motor.pos
+		var i: int = sim.spawner.spawn_at(sim, k, Vector2(p.x + 1.5, p.z))
+		var d: int = sim.spawner.spawn_at(sim, sim.spawner.kind_index("deckhand"), Vector2(p.x + 2.5, p.z + 1.0))
+		sim.swarm.hp[i] = 1e9  # the starting Shadow Bolt must not kill it first
+		sim.swarm.hp[d] = 1e9
+		var kit := sim.spawner.behaviours[k] as KegKit
+		var inp := PlayerInput.new()
+		var lit_slow: bool = false
+		for t in 120:
+			sim.step(inp)
+			sim.motor.pos = p + (Vector3(12.0, 0.0, 0.0) if runs and kit.lit > 0 else Vector3.ZERO)
+			sim.motor.pos.y = sim.ground.height(sim.motor.pos.x, sim.motor.pos.z)
+			sim.motor.vel = Vector3.ZERO
+			if kit.lit > 0 and kit.blasts == 0 and sim.swarm.alive[i] == 1:
+				lit_slow = sim.swarm.speed[i] < float(E.KINDS[k]["speed"]) * 0.5
+		var gone: bool = sim.swarm.alive[i] == 0 and sim.spawner.killed[k] == 0
+		if runs:
+			_check(kit.blasts == 1 and kit.dealt == 0.0 and gone, "powder runner: a necromancer who runs on is clear of the blast (blasts %d, dmg %.1f)" % [kit.blasts, kit.dealt])
+		else:
+			_check(kit.lit == 1 and lit_slow and kit.blasts == 1 and kit.dealt > 0.0 and kit.crowd_dealt > 0.0 and gone,
+					"powder runner: lights beside him %s, slows %s, blows once %s, hurts him %.1f and the crowd %.1f, blown apart unrewarded %s" % [kit.lit == 1, lit_slow, kit.blasts == 1, kit.dealt, kit.crowd_dealt, gone])
+	# The minibosses' marks.
+	_check(TideMinibossKit.in_disc(Vector3(1.0, 0.0, 1.0), 0.0, 0.0, 0.0, 2.0, 1.0) and not TideMinibossKit.in_disc(Vector3(3.0, 0.0, 0.0), 0.0, 0.0, 0.0, 2.0, 1.0)
+			and TideMinibossKit.in_lane(Vector3(10.0, 0.0, 1.0), 0.0, 0.0, 0.0, 1.0, 0.0, 28.0, 3.0, 99.0)
+			and not TideMinibossKit.in_lane(Vector3(10.0, 0.0, 3.0), 0.0, 0.0, 0.0, 1.0, 0.0, 28.0, 3.0, 99.0)
+			and not TideMinibossKit.in_lane(Vector3(-2.0, 0.0, 0.0), 0.0, 0.0, 0.0, 1.0, 0.0, 28.0, 3.0, 99.0), "tide minibosses: the disc and lane tests")
+	# Each miniboss throws its own barrage at a still necromancer; one who steps 6 m aside of a lane is missed.
+	for case: Array in [["gorran", false], ["hollow_eye", false], ["hollow_eye", true], ["ghost_bosun", false]]:
+		var sim := _quiet_sim()
+		var k: int = sim.spawner.kind_index(case[0])
+		var b: Dictionary = E.KINDS[k]["barrage"]
+		var p: Vector3 = sim.motor.pos
+		var i: int = sim.spawner.spawn_at(sim, k, Vector2(p.x + 12.0, p.z))
+		var kit := sim.spawner.behaviours[k] as TideMinibossKit
+		kit.cd_barrage[i] = 0.0
+		kit.cd_charge[i] = 1e9
+		kit.cd_slam[i] = 1e9
+		sim.swarm.hp[i] = 1e9
+		var inp := PlayerInput.new()
+		var stood: bool = not b.get("stand", false)
+		for t in 100:
+			sim.step(inp)
+			var off := Vector3(0.0, 0.0, 6.0) if case[1] and kit.barrages > 0 else Vector3.ZERO
+			sim.motor.pos = p + off
+			sim.motor.pos.y = sim.ground.height(sim.motor.pos.x, sim.motor.pos.z)
+			sim.motor.vel = Vector3.ZERO
+			if kit.barrages > 0 and kit.st.size() > 0 and b.get("stand", false):
+				stood = stood or (kit.mode[i] == TideMinibossKit.BARRAGE and sim.swarm.speed[i] == 0.0)
+		var want_raise: int = int(b["count"]) * int(b.get("spawn_count", 0)) if b.has("spawn") else 0
+		if case[1]:
+			_check(kit.barrages >= 1 and kit.dealt == 0.0, "%s: a necromancer who steps out of the lane is missed (dmg %.1f)" % [case[0], kit.dealt])
+		else:
+			_check(kit.barrages >= 1 and kit.dealt > 0.0 and stood and kit.raised >= want_raise and kit.st.is_empty(),
+					"%s: throws its %s barrage %s, it lands on him %.1f, stands while it shows %s, raises %d/%d" % [case[0], b["shape"], kit.barrages >= 1, kit.dealt, stood, kit.raised, want_raise])
+
+
+## Index of the EnemyData row of kind `id` (-1 if none).
+static func _kind_of(id: String) -> int:
+	var E := preload("res://scripts/data/enemy_data.gd")
+	for k in E.KINDS.size():
+		if E.KINDS[k]["id"] == id:
+			return k
+	return -1

@@ -399,21 +399,22 @@ static func _enemy_lines(sim: Sim) -> void:
 	var zl := "none"
 	var bl := "none"
 	for b: EnemyBehavior in sim.spawner.behaviours:
-		if b is HolyGroundKit:
+		if b is HolyGroundKit and E.KINDS[b.kind]["id"] == "radiant_inquisitor":
 			zl = "zones=%d dmg=%.1f burning_end=%d" % [(b as HolyGroundKit).zones, (b as HolyGroundKit).dealt, (b as HolyGroundKit).zone_x.size()]
-		elif b is BannerKit:
+		elif b is BannerKit and E.KINDS[b.kind]["id"] == "banner_bearer":
 			bl = "hurried_enemy_s=%.0f peak=%d" % [float((b as BannerKit).hurried_ticks) * MovementData.TICK, (b as BannerKit).hurried_peak]
 	var wk := PackedStringArray()  # the Dec 7, 2026 kinds' own counts (GDD §15.0 "World content: four enemy kinds")
 	for b: EnemyBehavior in sim.spawner.behaviours:
-		if b is FlierKit:
+		if b is FlierKit and E.KINDS[b.kind]["id"] == "censer_angel":
 			wk.append("censer_angel swoops=%d swoop_dmg=%.0f" % [(b as FlierKit).charges, (b as FlierKit).dealt])
-		elif b is ShieldKit:
+		elif b is ShieldKit and E.KINDS[b.kind]["id"] == "shieldbearer":
 			wk.append("shieldbearer blocked=%d flanked=%d" % [(b as ShieldKit).blocked, (b as ShieldKit).flanked])
 		elif b is CovenantKit and E.KINDS[b.kind]["id"] == "acolyte":
 			wk.append("acolyte bursts=%d" % (b as CovenantKit).volleys)
 	print("world_kinds: air_misses=%d %s" % [sim.air_misses, " | ".join(wk)])
 	print("holy_ground: %s" % zl)
 	print("banners: %s" % bl)
+	_tide_kinds(sim)
 	if sim.reckoning.active:
 		print("reckoning: started_at=%.1f s lasted=%.1f s spawned=%d mult_end=%.1f" % [sim.reckoning.started_at, sim.reckoning.lasted(sim), sim.reckoning.spawned, sim.reckoning.mult])
 	else:
@@ -461,6 +462,38 @@ static func _meta_line(sim: Sim) -> void:
 	print("meta: character=%s innate=%s ash=%d (%s) quests_done=%d/%d [%s] quests_advanced=%d charges_used=%s" % [sim.character,
 			sim.innate if sim.innate != "" else "none", SoulAsh.total(lines), ", ".join(parts), done.size(), Quests.all().size(),
 			",".join(done), advanced, sim.level_ups.charges_used])
+
+
+## The Black Tide kinds' own counts (GDD §15.0 "Black Tide kinds"), printed only when one of them spawned (Act I's
+## summary stays as it was): each kind's kit counters, by kind id.
+static func _tide_kinds(sim: Sim) -> void:
+	var any: bool = false
+	var tl := PackedStringArray()
+	for k in E.KINDS.size():
+		var row: Dictionary = E.KINDS[k]
+		if String(row.get("act", "")) != "black_tide" or row.get("boss", false):
+			continue
+		any = any or sim.spawner.spawned[k] > 0
+		var b: EnemyBehavior = sim.spawner.behaviours[k]
+		var c: String = ""
+		if b is KegKit:
+			c = " lit=%d blasts=%d dmg=%.0f crowd_dmg=%.0f" % [(b as KegKit).lit, (b as KegKit).blasts, (b as KegKit).dealt, (b as KegKit).crowd_dealt]
+		elif b is TideMinibossKit:
+			c = " " + (b as TideMinibossKit).counts()
+		elif b is FlierKit:
+			c = " swoops=%d dmg=%.0f" % [(b as FlierKit).charges, (b as FlierKit).dealt]
+		elif b is ShieldKit:
+			c = " blocked=%d flanked=%d" % [(b as ShieldKit).blocked, (b as ShieldKit).flanked]
+		elif b is HolyGroundKit:
+			c = " zones=%d dmg=%.1f" % [(b as HolyGroundKit).zones, (b as HolyGroundKit).dealt]
+		elif b is BannerKit:
+			c = " hurried_enemy_s=%.0f" % (float((b as BannerKit).hurried_ticks) * MovementData.TICK)
+		elif b is CovenantKit:
+			var ck := b as CovenantKit
+			c = " v%d c%d s%d dmg=%.0f" % [ck.volleys, ck.charges, ck.slams, ck.dealt]
+		tl.append("%s %d/%d%s" % [row["id"], sim.spawner.killed[k], sim.spawner.spawned[k], c])
+	if any:
+		print("tide_kinds: %s" % " | ".join(tl))
 
 
 ## True if kind k belongs in the summary's tallies: Act I's kinds always (their summaries stay as they were), another

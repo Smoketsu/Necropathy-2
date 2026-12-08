@@ -97,10 +97,18 @@ Act II's three maps reimagine the first game's ship decks as open places to ride
   ride round and down (straight down they are rollers) and three clear lanes up its sides; the Boss Gate stands at
   its heart and the run starts on the outer ring; a wall of standing water on the rim, a vortex sky.
 
-Until the pirate kinds and the three captains are built, Act II's timeline (`spawn_tide_data.gd`) fields the
-Covenant's kinds with Act II's pacing (one placeholder row per role) and Captain Crow, Admiral Marrec and Captain
-Vandermere fight with Sir Alaric's kit (`PlaceholderBossKit`); its minibosses (Bosun Gorran, Old Hollow-Eye, the Ghost
-Bosun) use the Cathedral Guardian's charge and slam. `--act=2` plays Act II in the autotest and the view (`--stage=` /
+Act II's timeline (`spawn_tide_data.gd`) fields the Black Tide's own kinds, one per role, each set beside the Act I kind
+whose role it takes (GDD §15.0 "Black Tide kinds"): Deckhands (fodder), packs of Reef Sharks (fast fodder), Powder
+Runners (`KegKit`: a keg lit 2.5 m from the necromancer blows 1 s later on him and its own crowd; keep moving),
+Musketeers (one fast ball after a long aim), Gunnery Mates (a short-range grapeshot fan), Boarding Bruisers (the heavy,
+and the Reckoning's crowd with Deckhands and Powder Runners), Swashbucklers (a short quick lunge), Ghost Longboats
+(the flier: sails 4 m up, swoops down a lane), Hull Crabs (a slow-turning armoured front: circle them), Boatswains
+(a haste aura), Voodoo Navigators (cursed ground) and two gold-outlined elites, the Iron-Shod Bruiser (a stamp ring to
+jump) and the Powder Hauler (spills four Powder Runners). The minibosses (`TideMinibossKit`) each add one telegraphed
+move to the Cathedral Guardian's charge or slam: Bosun Gorran's Keg Toss (five discs on and around the necromancer),
+Old Hollow-Eye's Tentacle Lash (a 28 m lane from him through the necromancer) and the Ghost Bosun's Whistle (seven
+marks round the necromancer, a drowned deckhand climbing out of each). Captain Crow, Admiral Marrec and Captain
+Vandermere fight with Sir Alaric's kit (`PlaceholderBossKit`) until their own kits land. `--act=2` plays Act II in the autotest and the view (`--stage=` /
 `--stages=` are positions in the act); the debug menu has a row of stage buttons per act; the Web page takes `?act=2`.
 
 ## Sound
@@ -332,7 +340,7 @@ scripts/data/                       every tunable number, no logic
   world_data.gd                     the hill waves, the bounding square, flat arenas, the terrain mesh's resolution
   stage_data.gd                     one row per stage: the disc and rim, feature counts, ground colours
   act_data.gd                       the acts: three stages each, timeline, unlock quest, per-position and per-act multipliers
-  spawn_tide_data.gd                Act II's spawn timeline (a placeholder table of the Covenant's kinds, one row per role)
+  spawn_tide_data.gd                Act II's spawn timeline (the Black Tide's kinds, one row per role)
   atmosphere_data.gd                one row per stage id: fog, sky, light, ground tones, hollow mist, motes (view only)
   map_data.gd                       map generation (feature shapes, flow chains, placement) and the points of interest's numbers
   relic_data.gd                     the 40 relics: one row each, rarity odds, triggered-relic numbers
@@ -389,6 +397,8 @@ scripts/sim/                        the simulation (headless)
   features.gd                       the height of one terrain feature (ramp, line, half-pipe, rollers, quarter, bowl, gap, hill,
                                     trench, whirlpool)
   enemies/placeholder_boss_kit.gd   TEMPORARY: Act II's three bosses on Sir Alaric's kit until their own kits land
+  enemies/keg_kit.gd                the Powder Runner: a fuse lit near the necromancer, a blast on him and the crowd
+  enemies/tide_miniboss_kit.gd      the Black Tide minibosses: CovenantKit plus one barrage (ring of discs or a lane)
   soul_font.gd, coffin.gd, grave_mound.gd, boss_gate.gd   the points of interest
   poi_gen.gd                        places the later points of interest from its own seeded stream (MapGen's _spot() rules)
   evo_altar.gd                      Evolution Altar: E with a Ready weapon starts the challenge; a win evolves one
@@ -508,8 +518,11 @@ assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Co
                                     lilim_matriarch, mender; and the Profane Bishop, `summons/bishop.png` copied as
                                     `sprites/profane_bishop.png` (its icon `icons/profane_bishop.png`, same name)
                                     Act II (Dec 7), unchanged from N1 (`Vampire-Survivors-Clone-Lol/assets/sprites/`):
-                                    `sprites/tide/` crow, marrec, vandermere, bosun_gorran, old_hollow_eye, ghost_bosun
-                                    (corsair/); `sprites/clutter/tide_<name>.png` from obstacles/ (deck_barrels_s,
+                                    `sprites/tide/` crow, marrec, vandermere, bosun_gorran, old_hollow_eye, ghost_bosun,
+                                    deckhand, reef_shark, powder_runner, musketeer, gunnery_mate, boarding_bruiser,
+                                    swashbuckler, ghost_longboat, hull_crab, boatswain, voodoo_navigator (corsair/);
+                                    `tide/elite_bruiser.png` and `tide/elite_runner.png` are boarding_bruiser and
+                                    powder_runner with a 2 px gold outline added (as Act I's elites); `sprites/clutter/tide_<name>.png` from obstacles/ (deck_barrels_s,
                                     crates_s, net_pile_s, anchor_monument_s, deck_cannon_l,
                                     wreck_plate_s, crate_stack_s, wreck_ribs_s, wreck_ribs_l,
                                     coral_pillar_s, crater_rim_s, sea_rock_l, stone_lantern_lit,
@@ -764,7 +777,10 @@ activates N of them (map order), the first at 60 s and then every 45 s (`curses:
 visited (no walk; the bot shops his offer: whatever it can afford, then Leave), the crash checks of the new points of
 interest (`world_pois:` line). The `world_kinds:` line counts the Dec 7 kinds' own moves (ground strikes that passed
 under a high Censer Angel, its swoops and their damage, the Shieldbearer's blocked and flanked hits, the Acolyte's
-bursts); `relics2:` the Dec 7 relics' effects.
+bursts); `relics2:` the Dec 7 relics' effects. `tide_kinds:` (printed once any Black Tide kind spawned, so never in an
+Act I summary) gives each Black Tide kind killed/spawned and its kit's counts: kegs lit and blown with their damage to
+the necromancer and the crowd, swoops, blocked hits, cursed zones, hurried enemy-seconds, volleys / charges / slams, and
+each miniboss's barrages and the crew it raised.
 
 The bot commits to a build: it fills its weapon slots, takes only the held weapons' paired tomes
 (another tome only into a slot no paired tome will need), then levels the held weapons (the highest

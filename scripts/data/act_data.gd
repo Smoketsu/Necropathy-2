@@ -53,7 +53,7 @@ const ACTS: Array[Dictionary] = [
 		"title": "The Black Tide",  # N1's act (final slot II)
 		"faction": "Pirates and the drowned",  # N1's Black Tide
 		"stages": ["cove", "fleet", "maelstrom"],  # N1's Smuggler's Cutter, Treasure Galleon, Maelstrom, reimagined as places to ride
-		"timeline": "res://scripts/data/spawn_tide_data.gd",  # TUNING (not in GDD): a placeholder table of the Covenant kinds until the pirate kinds land
+		"timeline": "res://scripts/data/spawn_tide_data.gd",  # TUNING (not in GDD): the Black Tide kinds (GDD §15.0 "Black Tide kinds")
 		"unlock": "q_victory",  # TUNING (not in GDD): clear Act I once (its third stage's portal)
 		# A step above Act I at the same position (N1 put its Black Tide a step above the Sanctum too): +15% HP, +10% damage.
 		"hp_mult": 1.15,  # TUNING (not in GDD)
