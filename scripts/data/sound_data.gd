@@ -176,7 +176,12 @@ const TRACKS: Dictionary = {  # TUNING (not in GDD)
 	"title": {"file": "barrow_fields.ogg", "db": -10.0, "loop": 12.63159375},  # N1's "Barrow Frost", slow (76 bpm)
 	"run": {"file": "graveyard.ogg", "db": -6.0, "loop": 11.42856250},  # N1's graveyard song, "Where the Bells Rot"
 	"boss": {"file": "crimson_march.ogg", "db": -6.0, "loop": 8.57143750},  # N1's "The Crimson March": Sir Alaric and the Reckoning
+	"cove": {"file": "cutter.ogg", "db": -6.0, "loop": 7.50000000},  # N1's "Fog on the Cutter" (the Smuggler's Cutter), Act II stage 1
+	"fleet": {"file": "galleon.ogg", "db": -6.0, "loop": 6.66665625},  # N1's "Broadside" (the Treasure Galleon), Act II stage 2
+	"maelstrom": {"file": "maelstrom.ogg", "db": -6.0, "loop": 7.05881250},  # N1's "Dead Men's Oath" (the Maelstrom), Act II stage 3
 }
+## The run track of a stage (StageData id -> TRACKS id) where it is not "run" (Act I keeps the Graveyard's song on all three).
+const STAGE_MUSIC: Dictionary = {"cove": "cove", "fleet": "fleet", "maelstrom": "maelstrom"}  # TUNING (not in GDD)
 ## Time for a music crossfade, s (real time).
 const MUSIC_FADE: float = 1.5  # TUNING (not in GDD)
 ## Music level while the card screen, the debug menu or the settings show, dB (added to the track's).

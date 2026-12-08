@@ -43,6 +43,9 @@ const WAVES: Array[Dictionary] = [
 	{"kind": "censer_angel", "at": 480.0, "count": 4},  # TUNING (not in GDD), added Dec 7, 2026: a flight of four at 8:00
 ]
 
+## A timeline row of this kind brings the stage row's "miniboss" kind instead (Spawner.row_kind()): one
+## timeline serves an act whose stages each have their own miniboss.
+const MINIBOSS_KIND: String = "@miniboss"  # TUNING (not in GDD)
 ## A pack's enemies stand on a golden-angle spiral this far apart (the n-th at PACK_SPACING × √n from its centre), m.
 const PACK_SPACING: float = 0.85  # TUNING (not in GDD)
 ## Angle between two neighbours of a pack's spiral, rad (the golden angle: an even spread, no RNG).

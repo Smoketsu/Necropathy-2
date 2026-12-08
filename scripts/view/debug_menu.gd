@@ -22,6 +22,8 @@ const E := preload("res://scripts/data/enemy_data.gd")
 
 ## Asks Main to restart the run on this seed.
 signal restart_requested(seed_value: int)
+## Asks Main to start a new run on act `act_i` (ActData index) at stage `pos` (1..3), same seed (any act, locked or not).
+signal stage_requested(act_i: int, pos: int)
 ## Asks Main to open the Settings screen over the run (the effects and models switches live there).
 signal settings_requested
 
@@ -243,6 +245,13 @@ func _player_tab(tabs: TabContainer) -> void:
 	_button(h, "Open Boss Gate", "Boss Gate open", func() -> void: DebugCheats.open_gate(sim))
 	_button(h, "Open portal", "portal open at the Boss Gate", func() -> void: DebugCheats.open_portal(sim))
 	_button(h, "Next stage", "on to the next stage", func() -> void: DebugCheats.next_stage(sim))
+	for ai in ActData.ACTS.size():  # a new run on any act's stage (built from ActData)
+		var ar: Dictionary = ActData.ACTS[ai]
+		h = _row(v, String(ar["name"]))
+		for pos in (ar["stages"] as Array).size():
+			var a_i: int = ai
+			var p_i: int = pos + 1
+			_button(h, "Stage %d" % p_i, "a new run: %s stage %d" % [ar["name"], p_i], func() -> void: stage_requested.emit(a_i, p_i))
 	h = _row(v, "Save")
 	_button(h, "Unlock all", "every achievement earned (saved; the next run offers everything)", func() -> void:
 		save.unlock_all()

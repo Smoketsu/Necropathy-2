@@ -43,6 +43,8 @@ var last_cam: Vector3 = Vector3.ZERO
 var cam_vel: Vector3 = Vector3.ZERO
 ## The mist sheets of the current terrain (made by build_mist; freed with the terrain).
 var mist: MeshInstance3D = null
+## View time since the stage's atmosphere was applied, s (drives the lightning's rhythm; never read by the Sim).
+var view_t: float = 0.0
 
 
 func _ready() -> void:
@@ -113,6 +115,8 @@ func apply(stage_row: Dictionary, is_full: bool, no_fog: bool) -> void:
 	sky_mat.set_shader_parameter("cloud_color", row["cloud_color"])
 	sky_mat.set_shader_parameter("cloud_height", row["cloud_height"])
 	sky_mat.set_shader_parameter("shafts", row["shafts"])
+	sky_mat.set_shader_parameter("vortex", row.get("vortex", 0.0))
+	sky_mat.set_shader_parameter("flash", 0.0)
 	sun.light_color = row["light_color"]
 	sun.light_energy = row["light_energy"]
 	var d: Vector3 = _dir(row["light_dir"])
@@ -146,6 +150,7 @@ func terrain_params(mat: ShaderMaterial, rim_start: float) -> void:
 	mat.set_shader_parameter("hollow_dark", row["hollow_dark"])
 	mat.set_shader_parameter("mist_color", row["mist_color"] if full else Color(0.0, 0.0, 0.0, 0.0))
 	mat.set_shader_parameter("mist_glow", A.MIST_GLOW)
+	mat.set_shader_parameter("glitter", row.get("glitter", 0.0))
 	mat.set_shader_parameter("wall_ny_start", 1.0 / sqrt(1.0 + A.WALL_TONE_GRADE * A.WALL_TONE_GRADE))
 	mat.set_shader_parameter("wall_ny_full", 1.0 / sqrt(1.0 + MV.WALL_GRADE_HI * MV.WALL_GRADE_HI))
 
@@ -264,6 +269,7 @@ func _build_motes() -> void:
 	mote_mat.set_shader_parameter("streak_time", A.MOTE_STREAK_TIME)
 	mote_mat.set_shader_parameter("streak_max", A.MOTE_STREAK_MAX)
 	mote_mat.set_shader_parameter("wind", row["mote_wind"])
+	mote_mat.set_shader_parameter("wind_streak", row.get("mote_rain", 0.0))
 	mote_mat.set_shader_parameter("wobble", row["mote_wobble"])
 	mote_mat.set_shader_parameter("size", row["mote_size"])
 	mote_mat.set_shader_parameter("color_a", row["mote_color_a"])
@@ -273,6 +279,52 @@ func _build_motes() -> void:
 	motes.material_override = mote_mat
 	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(motes)
+
+
+## The lightning's brightness at view time `t`, 0..1: two rhythms of FLASH_PERIODS s, each a double flash that
+## dies away in a fraction of a second (a fixed pattern, no RNG).
+static func lightning(t: float) -> float:
+	var f: float = 0.0
+	for p: float in A.FLASH_PERIODS:
+		var k: float = fmod(t + p * 0.37, p)  # seconds since this rhythm's last strike
+		f = maxf(f, exp(-k * A.FLASH_DECAY) + 0.7 * exp(-absf(k - A.FLASH_SECOND) * A.FLASH_DECAY * 1.5) * float(k > A.FLASH_SECOND * 0.5))
+	return clampf(f, 0.0, 1.0)
+
+
+## Builds the stage's wall of standing water on the rim (row "water_wall"; none without it) under `parent`: an open
+## cylinder WATER_WALL_INSET m outside the rim's foot, from below the floor to WATER_WALL_TOP m above the rim.
+func build_water_wall(parent: Node3D, g: Ground) -> void:
+	if not row.has("water_wall"):
+		return
+	var r: float = g.rim_start + A.WATER_WALL_INSET
+	var top: float = g.rim_height + A.WATER_WALL_TOP
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var n: int = A.WATER_WALL_SEGMENTS
+	for i in n + 1:
+		var a: float = TAU * float(i) / float(n)
+		var c := Vector3(cos(a) * r, 0.0, sin(a) * r)
+		verts.append_array([c + Vector3(0.0, top, 0.0), c + Vector3(0.0, -5.0, 0.0)])
+		uvs.append_array([Vector2(float(i) / float(n), 0.0), Vector2(float(i) / float(n), 1.0)])
+		if i < n:
+			var b: int = i * 2
+			idx.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/water_wall.gdshader")
+	mat.set_shader_parameter("water_color", row["water_wall"])
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 
 ## Starts the arrival of a stage named `title`: a fade from the fog colour and its title card.
@@ -293,6 +345,13 @@ func update(cam: Camera3D, delta: float) -> void:
 		cam_vel = cam_vel.lerp(v, 1.0 - exp(-delta / A.MOTE_VEL_SMOOTH))
 	last_cam = p
 	mote_mat.set_shader_parameter("cam_vel", cam_vel)
+	view_t += delta
+	var strength: float = row.get("lightning", 0.0)
+	if strength > 0.0:
+		var f: float = strength * lightning(view_t)
+		sky_mat.set_shader_parameter("flash", f)
+		env.ambient_light_energy = float(row["ambient_energy"]) + f * A.FLASH_AMBIENT
+		sun.light_energy = float(row["light_energy"]) + f * A.FLASH_LIGHT
 	if arrival_layer.visible:
 		_arrival_step(delta)
 

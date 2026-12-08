@@ -42,6 +42,13 @@
 ##   mote_size      float  a mote's radius, m;
 ##   mote_wind      Vector3 their drift, m/s (y > 0 rises: embers, wisps; < 0 falls: ash);
 ##   mote_wobble    float  sideways wander amplitude, m.
+## Optional keys (absent = off; GDD §15.0 "Acts: Act II, the Black Tide"):
+##   mote_rain      float  the motes streak along their own drift too, × of it (rain: 0 = streak with the camera only);
+##   lightning      float  lightning flashes in the sky and on the ground (Atmosphere.update(): a double flash on a
+##                         fixed rhythm of view time), strength 0..1;
+##   vortex         float  the sky turns into a slow spiral of cloud round the zenith (cloud_color), strength 0..1;
+##   glitter        float  gold specks glint on the ground near the camera (spilled treasure; terrain shader), 0..1;
+##   water_wall     Color  a wall of standing water stands on the rim (WaterWall; alpha = opacity at its foot).
 class_name AtmosphereData
 extends RefCounted
 
@@ -100,6 +107,23 @@ const SHADOWS_WEB: bool = false  # TUNING (not in GDD)
 const SHADOW_MAP_SIZE: int = 2048  # TUNING (not in GDD)
 ## Distance from the camera the directional shadow map covers, m (short: only the fight around the necromancer).
 const SHADOW_DISTANCE: float = 45.0  # TUNING (not in GDD)
+
+## Lightning (row "lightning"): the rhythms of strikes, s between two (each its own; they overlap at times).
+const FLASH_PERIODS: Array[float] = [7.3, 11.9]  # TUNING (not in GDD)
+## How fast a flash dies, 1/s (e-folding).
+const FLASH_DECAY: float = 9.0  # TUNING (not in GDD)
+## The second flash of a strike comes this long after the first, s.
+const FLASH_SECOND: float = 0.18  # TUNING (not in GDD)
+## Ambient light energy a full flash adds, ×.
+const FLASH_AMBIENT: float = 1.4  # TUNING (not in GDD)
+## Sun light energy a full flash adds, ×.
+const FLASH_LIGHT: float = 1.2  # TUNING (not in GDD)
+## The wall of standing water (row "water_wall") stands this far outside the rim's foot, m (on the rim's curve).
+const WATER_WALL_INSET: float = 14.0  # TUNING (not in GDD)
+## Its top is this far above the rim's top, m.
+const WATER_WALL_TOP: float = 30.0  # TUNING (not in GDD)
+## Segments round the wall, count.
+const WATER_WALL_SEGMENTS: int = 160  # TUNING (not in GDD)
 
 ## The rows, keyed by StageData id.
 const ROWS: Dictionary = {
@@ -222,5 +246,132 @@ const ROWS: Dictionary = {
 		"mote_size": 0.05,  # TUNING (not in GDD)
 		"mote_wind": Vector3(0.25, 0.08, -0.15),  # TUNING (not in GDD): hanging in the air
 		"mote_wobble": 0.5,  # TUNING (not in GDD)
+	},
+	# The Smugglers' Cove: dusk on the beach, a violet-to-amber sky and a low sun behind the cliffs, sea fog lying
+	# in the hollows and the channels, lantern light, gull feathers and sea spray drifting in off the water.
+	"cove": {
+		"fog_color": Color(0.42, 0.34, 0.40),  # TUNING (not in GDD): dusk haze over the sea
+		"fog_begin": 45.0,  # TUNING (not in GDD)
+		"fog_end": 260.0,  # TUNING (not in GDD)
+		"fog_curve": 0.6,  # TUNING (not in GDD)
+		"fog_max": 1.0,  # TUNING (not in GDD)
+		"sky_zenith": Color(0.08, 0.07, 0.17),  # TUNING (not in GDD)
+		"sky_mid": Color(0.40, 0.24, 0.30),  # TUNING (not in GDD)
+		"body_color": Color(1.0, 0.68, 0.40, 0.95),  # TUNING (not in GDD): the sun going down
+		"body_glow": Color(1.0, 0.50, 0.32, 0.75),  # TUNING (not in GDD)
+		"body_size": 0.07,  # TUNING (not in GDD)
+		"body_dir": Vector2(70.0, 5.0),  # TUNING (not in GDD): low over the cliffs
+		"stars": 0.35,  # TUNING (not in GDD): the first stars
+		"cloud_color": Color(0.30, 0.18, 0.26, 0.6),  # TUNING (not in GDD)
+		"cloud_height": 0.4,  # TUNING (not in GDD)
+		"shafts": 0.15,  # TUNING (not in GDD)
+		"light_color": Color(1.0, 0.80, 0.66),  # TUNING (not in GDD)
+		"light_energy": 1.1,  # TUNING (not in GDD)
+		"light_dir": Vector2(70.0, 22.0),  # TUNING (not in GDD), from the sun
+		"ambient_color": Color(0.50, 0.48, 0.62),  # TUNING (not in GDD)
+		"ambient_energy": 0.75,  # TUNING (not in GDD)
+		"wall_color": Color(0.30, 0.27, 0.30),  # TUNING (not in GDD): dark cliff rock
+		"face_tint": Color(1.08, 1.04, 0.98),  # TUNING (not in GDD)
+		"rim_color": Color(0.27, 0.24, 0.28),  # TUNING (not in GDD): the sea cliffs
+		"tint_color": Color(0.70, 0.66, 0.56),  # TUNING (not in GDD): dry sand patches
+		"tint_amount": 0.5,  # TUNING (not in GDD)
+		"noise_amount": 0.12,  # TUNING (not in GDD)
+		"checker_dark": 0.93,  # TUNING (not in GDD)
+		"checker_patch": 0.65,  # TUNING (not in GDD)
+		"hollow_dark": 0.25,  # TUNING (not in GDD)
+		"mist_color": Color(0.80, 0.78, 0.86, 0.75),  # TUNING (not in GDD): sea fog lying low
+		"mist_sheet": 0.55,  # TUNING (not in GDD)
+		"mote_color_a": Color(1.0, 0.85, 0.55, 0.8),  # TUNING (not in GDD): lantern-lit spray
+		"mote_color_b": Color(0.92, 0.92, 1.0, 0.55),  # TUNING (not in GDD): gull feathers, foam
+		"mote_count": 240,  # TUNING (not in GDD)
+		"mote_size": 0.07,  # TUNING (not in GDD)
+		"mote_wind": Vector3(2.2, -0.15, 0.8),  # TUNING (not in GDD): blown in off the sea
+		"mote_wobble": 1.0,  # TUNING (not in GDD)
+	},
+	# The Wrecked Fleet: storm-lit noon-dark, slate clouds, heavy rain, lightning; the wreckage glints with spilled gold.
+	"fleet": {
+		"fog_color": Color(0.24, 0.27, 0.30),  # TUNING (not in GDD): rain haze
+		"fog_begin": 35.0,  # TUNING (not in GDD)
+		"fog_end": 230.0,  # TUNING (not in GDD)
+		"fog_curve": 0.7,  # TUNING (not in GDD)
+		"fog_max": 1.0,  # TUNING (not in GDD)
+		"sky_zenith": Color(0.07, 0.08, 0.10),  # TUNING (not in GDD)
+		"sky_mid": Color(0.17, 0.19, 0.22),  # TUNING (not in GDD)
+		"body_color": Color(0.85, 0.88, 0.92, 0.25),  # TUNING (not in GDD): the sun barely through the storm
+		"body_glow": Color(0.6, 0.65, 0.7, 0.3),  # TUNING (not in GDD)
+		"body_size": 0.05,  # TUNING (not in GDD)
+		"body_dir": Vector2(-20.0, 55.0),  # TUNING (not in GDD): high noon behind the clouds
+		"stars": 0.0,  # TUNING (not in GDD)
+		"cloud_color": Color(0.12, 0.13, 0.16, 0.95),  # TUNING (not in GDD): storm clouds
+		"cloud_height": 0.8,  # TUNING (not in GDD)
+		"shafts": 0.0,  # TUNING (not in GDD)
+		"light_color": Color(0.82, 0.82, 0.84),  # TUNING (not in GDD)
+		"light_energy": 0.95,  # TUNING (not in GDD)
+		"light_dir": Vector2(-20.0, 40.0),  # TUNING (not in GDD)
+		"ambient_color": Color(0.42, 0.47, 0.54),  # TUNING (not in GDD)
+		"ambient_energy": 0.75,  # TUNING (not in GDD)
+		"wall_color": Color(0.26, 0.19, 0.14),  # TUNING (not in GDD): dark hull timber
+		"face_tint": Color(1.12, 1.04, 0.94),  # TUNING (not in GDD): worn deck planks
+		"rim_color": Color(0.22, 0.24, 0.26),  # TUNING (not in GDD)
+		"tint_color": Color(0.33, 0.31, 0.27),  # TUNING (not in GDD): tar and wet patches
+		"tint_amount": 0.5,  # TUNING (not in GDD)
+		"noise_amount": 0.14,  # TUNING (not in GDD)
+		"checker_dark": 0.92,  # TUNING (not in GDD): faint plank seams
+		"checker_patch": 0.5,  # TUNING (not in GDD)
+		"hollow_dark": 0.35,  # TUNING (not in GDD)
+		"mist_color": Color(0.52, 0.58, 0.62, 0.5),  # TUNING (not in GDD): spray in the craters
+		"mist_sheet": 0.3,  # TUNING (not in GDD)
+		"mote_color_a": Color(0.70, 0.78, 0.90, 0.55),  # TUNING (not in GDD): rain
+		"mote_color_b": Color(0.80, 0.85, 0.95, 0.4),  # TUNING (not in GDD): rain
+		"mote_count": 700,  # TUNING (not in GDD): heavy rain
+		"mote_size": 0.035,  # TUNING (not in GDD)
+		"mote_wind": Vector3(3.0, -17.0, 1.5),  # TUNING (not in GDD): falling hard, blown
+		"mote_wobble": 0.1,  # TUNING (not in GDD)
+		"mote_rain": 2.2,  # TUNING (not in GDD): streaks along the fall
+		"lightning": 1.0,  # TUNING (not in GDD)
+		"glitter": 1.0,  # TUNING (not in GDD): spilled treasure on the sand
+	},
+	# The Maelstrom: the sea floor laid bare under a dark vortex; green-blue light through the wall of standing water;
+	# swirling mist; drifting silt and pale sea-sparks.
+	"maelstrom": {
+		"fog_color": Color(0.10, 0.24, 0.26),  # TUNING (not in GDD): green-blue water light
+		"fog_begin": 50.0,  # TUNING (not in GDD)
+		"fog_end": 330.0,  # TUNING (not in GDD): the far wall of water stays in sight
+		"fog_curve": 0.6,  # TUNING (not in GDD)
+		"fog_max": 0.95,  # TUNING (not in GDD)
+		"sky_zenith": Color(0.01, 0.02, 0.04),  # TUNING (not in GDD): the eye of the vortex
+		"sky_mid": Color(0.06, 0.14, 0.17),  # TUNING (not in GDD)
+		"body_color": Color(0.7, 0.95, 0.9, 0.0),  # TUNING (not in GDD): no sun
+		"body_glow": Color(0.3, 0.8, 0.75, 0.0),  # TUNING (not in GDD)
+		"body_size": 0.04,  # TUNING (not in GDD)
+		"body_dir": Vector2(0.0, 80.0),  # TUNING (not in GDD)
+		"stars": 0.0,  # TUNING (not in GDD)
+		"cloud_color": Color(0.16, 0.30, 0.33, 0.9),  # TUNING (not in GDD): the vortex's cloud arms
+		"cloud_height": 0.7,  # TUNING (not in GDD)
+		"shafts": 0.0,  # TUNING (not in GDD)
+		"light_color": Color(0.55, 0.90, 0.85),  # TUNING (not in GDD): light through the water
+		"light_energy": 1.0,  # TUNING (not in GDD)
+		"light_dir": Vector2(150.0, 34.0),  # TUNING (not in GDD)
+		"ambient_color": Color(0.30, 0.50, 0.55),  # TUNING (not in GDD)
+		"ambient_energy": 0.85,  # TUNING (not in GDD)
+		"wall_color": Color(0.16, 0.24, 0.26),  # TUNING (not in GDD): scoured rock
+		"face_tint": Color(1.06, 1.10, 1.08),  # TUNING (not in GDD)
+		"rim_color": Color(0.14, 0.30, 0.33),  # TUNING (not in GDD): under the water wall
+		"tint_color": Color(0.24, 0.32, 0.24),  # TUNING (not in GDD): weed patches
+		"tint_amount": 0.5,  # TUNING (not in GDD)
+		"noise_amount": 0.16,  # TUNING (not in GDD)
+		"checker_dark": 0.9,  # TUNING (not in GDD)
+		"checker_patch": 0.6,  # TUNING (not in GDD)
+		"hollow_dark": 0.3,  # TUNING (not in GDD)
+		"mist_color": Color(0.45, 0.80, 0.78, 0.6),  # TUNING (not in GDD): swirling sea mist
+		"mist_sheet": 0.5,  # TUNING (not in GDD)
+		"mote_color_a": Color(0.45, 1.0, 0.85, 0.8),  # TUNING (not in GDD): sea-sparks
+		"mote_color_b": Color(0.6, 0.7, 0.65, 0.45),  # TUNING (not in GDD): silt
+		"mote_count": 300,  # TUNING (not in GDD)
+		"mote_size": 0.06,  # TUNING (not in GDD)
+		"mote_wind": Vector3(-2.5, 0.3, 2.5),  # TUNING (not in GDD): carried round by the whirl
+		"mote_wobble": 1.2,  # TUNING (not in GDD)
+		"vortex": 1.0,  # TUNING (not in GDD)
+		"water_wall": Color(0.12, 0.45, 0.48, 0.8),  # TUNING (not in GDD)
 	},
 }

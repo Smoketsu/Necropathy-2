@@ -17,9 +17,15 @@ const S := preload("res://scripts/data/stat_data.gd")
 var index: Dictionary = {}
 ## Behaviour of each kind (null = it only walks at the necromancer), indexed like EnemyData.KINDS.
 var behaviours: Array[EnemyBehavior] = []
-## Fractional enemies owed by each stream (parallel to SpawnData.STREAMS).
+## The act's steady streams (its timeline script's STREAMS; SpawnData's by default).
+var streams: Array = SD.STREAMS
+## The act's one-off waves (its timeline script's WAVES). A wave of kind MINIBOSS_KIND brings the stage row's "miniboss".
+var waves: Array = SD.WAVES
+## The act's Reckoning streams (its timeline script's RECKONING_STREAMS; Reckoning reads them).
+var reckoning_streams: Array = SD.RECKONING_STREAMS
+## Fractional enemies owed by each stream (parallel to streams).
 var acc: PackedFloat32Array = PackedFloat32Array()
-## 1 once a wave has spawned (parallel to SpawnData.WAVES).
+## 1 once a wave has spawned (parallel to waves).
 var waves_done: PackedByteArray = PackedByteArray()
 ## Enemies spawned per kind this run.
 var spawned: PackedInt32Array = PackedInt32Array()
@@ -34,10 +40,29 @@ func _init() -> void:
 	for k in E.KINDS.size():
 		index[E.KINDS[k]["id"]] = k
 	_make_behaviours()
-	acc.resize(SD.STREAMS.size())
-	waves_done.resize(SD.WAVES.size())
+	acc.resize(streams.size())
+	waves_done.resize(waves.size())
 	spawned.resize(E.KINDS.size())
 	killed.resize(E.KINDS.size())
+
+
+## Uses the spawn timeline script at `path` (an act's ActData "timeline": STREAMS, WAVES, RECKONING_STREAMS).
+## Called once by Sim before the first tick.
+func use_timeline(path: String) -> void:
+	var c: Dictionary = (load(path) as GDScript).get_script_constant_map()
+	streams = c["STREAMS"]
+	waves = c["WAVES"]
+	reckoning_streams = c.get("RECKONING_STREAMS", SD.RECKONING_STREAMS)
+	acc.resize(streams.size())
+	acc.fill(0.0)
+	waves_done.resize(waves.size())
+	waves_done.fill(0)
+
+
+## The kind id a timeline row brings: its "kind", or the stage row's miniboss for MINIBOSS_KIND.
+static func row_kind(sim: Sim, row: Dictionary) -> String:
+	var k: String = row["kind"]
+	return String(sim.stage.get("miniboss", "")) if k == SD.MINIBOSS_KIND else k
 
 
 ## One fresh behaviour per kind that names one (a new stage starts them over).
@@ -58,8 +83,8 @@ func new_stage(sim: Sim) -> void:
 	acc.fill(0.0)
 	held = false
 	var shift: float = sim.stage["timeline_shift"]
-	for w in SD.WAVES.size():
-		waves_done[w] = 1 if float(SD.WAVES[w]["at"]) < shift else 0
+	for w in waves.size():
+		waves_done[w] = 1 if float(waves[w]["at"]) < shift else 0
 	_make_behaviours()
 
 
@@ -82,8 +107,8 @@ func step(sim: Sim, dt: float) -> void:
 		return  # 0:00: the timeline is over (the Reckoning takes over)
 	var t: float = timeline_t(sim)
 	var rate_mult: float = (1.0 + sim.stats.value(S.Stat.CURSE) + CurseSkull.spawn_add(sim.curses)) * float(sim.stage["spawn_mult"])  # the Curse stat and skulls, then the stage
-	for r in SD.STREAMS.size():
-		var row: Dictionary = SD.STREAMS[r]
+	for r in streams.size():
+		var row: Dictionary = streams[r]
 		var from: float = row["from"]
 		var to: float = row["to"]
 		if t < from or t >= to:
@@ -91,19 +116,19 @@ func step(sim: Sim, dt: float) -> void:
 		var rate: Vector2 = row["rate"]
 		var stage_k: float = float(row["stage_mult"][sim.depth - 1]) if row.has("stage_mult") else 1.0  # later stages lean on it more
 		acc[r] += lerpf(rate.x, rate.y, (t - from) / (to - from)) * rate_mult * stage_k * dt
-		var k: int = kind_index(row["kind"])
+		var k: int = kind_index(row_kind(sim, row))
 		var pack: int = int(row.get("pack", 1))  # a packed stream owes whole packs
 		while acc[r] >= float(pack):
 			acc[r] -= float(pack)
 			if spawn_pack(sim, k, pack) < pack:
 				acc[r] = 0.0  # the pool is full
 				break
-	for w in SD.WAVES.size():
-		if waves_done[w] == 0 and t >= float(SD.WAVES[w]["at"]):
+	for w in waves.size():
+		if waves_done[w] == 0 and t >= float(waves[w]["at"]):
 			waves_done[w] = 1
-			var k2: int = kind_index(SD.WAVES[w]["kind"])
-			var left: int = int(SD.WAVES[w]["count"])
-			var pk: int = int(SD.WAVES[w].get("pack", 1))
+			var k2: int = kind_index(row_kind(sim, waves[w]))
+			var left: int = int(waves[w]["count"])
+			var pk: int = int(waves[w].get("pack", 1))
 			while left > 0:
 				spawn_pack(sim, k2, mini(pk, left))
 				left -= pk

@@ -19,6 +19,8 @@ uniform float size = 0.06;
 uniform vec3 cam_vel = vec3(0.0);
 // Seconds of velocity a mote is stretched along, s.
 uniform float streak_time = 0.05;
+// The motes' own drift streaks them too, × of the wind (rain; 0 = they streak only with the camera's motion).
+uniform float wind_streak = 0.0;
 // Longest streak, m.
 uniform float streak_max = 2.0;
 // Motes nearer than this fade out, m.
@@ -41,7 +43,7 @@ void vertex() {
 		+ wobble * vec3(sin(TIME * 0.7 + ph), 0.5 * sin(TIME * 1.1 + ph * 2.0), cos(TIME * 0.6 + ph * 3.0));
 	p = mod(p - cam + box * 0.5, box) + cam - box * 0.5;
 	vec3 vc = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
-	vec3 s = -cam_vel * streak_time;
+	vec3 s = (wind * wind_streak - cam_vel) * streak_time;
 	float sl = length(s);
 	if (sl > streak_max) {
 		s *= streak_max / sl;

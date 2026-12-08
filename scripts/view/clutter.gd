@@ -42,7 +42,7 @@ static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D,
 				continue
 			var x: float = origin + (float(ix) + hash01(ix, iz, 1)) * V.CLUTTER_CELL
 			var z: float = origin + (float(iz) + hash01(ix, iz, 2)) * V.CLUTTER_CELL
-			if Vector2(x, z).distance_to(WorldData.START) < V.CLUTTER_CLEAR_START or Vector2(x, z).length() > ground.edge_radius - WorldData.EDGE_MARGIN:
+			if Vector2(x, z).distance_to(ground.start) < V.CLUTTER_CLEAR_START or Vector2(x, z).length() > ground.edge_radius - WorldData.EDGE_MARGIN:
 				continue
 			if ground.gradient(x, z).length() > V.CLUTTER_MAX_GRADE:
 				continue

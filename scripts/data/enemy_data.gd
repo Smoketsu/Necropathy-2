@@ -52,7 +52,10 @@
 ##                         shield turns to face the necromancer, rad/s);
 ##   elite     bool        an elite (GDD §7: a tougher variant, gold outline, always drops gold);
 ##   miniboss  bool        the depth's miniboss (the HUD shows its health bar);
-##   boss      bool        a depth boss (spawned by the Boss Gate, never by the timeline).
+##   boss      bool        a depth boss (spawned by the Boss Gate, never by the timeline);
+##   act       String      optional: the ActData id of the act the kind belongs to (absent = Act I's Covenant); the
+##                         autotest leaves another act's kinds out of its tallies while none spawned, the Codex
+##                         names the act.
 class_name EnemyData
 extends RefCounted
 
@@ -208,5 +211,63 @@ const KINDS: Array[Dictionary] = [
 		# Its shield takes 80% off hits from its front 126° (it turns at 1.5 rad/s to face the necromancer): flank it at
 		# speed, hit it from behind with ghosts, or use blasts and other hits that carry no direction.
 		"shield": {"arc": 1.1, "block": 0.2, "turn": 1.5},  # TUNING (not in GDD)
+	},
+	# --- Act II, the Black Tide (GDD §15.0 "Acts: Act II, the Black Tide") -------------------------------------
+	# PLACEHOLDERS: the three bosses run Sir Alaric's kit under a temporary name (PlaceholderBossKit) and the three
+	# minibosses the Cathedral Guardian's charge and slam, so the act plays end to end; the bosses agent replaces each
+	# row's "behaviour" (and numbers), keeping the ids, which the stage rows name.
+	{
+		"id": "crow", "name": "Captain Crow",  # N1's Smuggler's Cutter boss; the Smugglers' Cove's boss
+		"hp": 22000.0, "speed": 5.0, "contact_dps": 0.0, "xp": 150.0, "gold_chance": 1.0, "gold": 100,  # TUNING (not in GDD) PLACEHOLDER: Sir Alaric's
+		"radius": 1.4, "centre": 1.6, "sprite": "res://assets/sprites/tide/crow.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/placeholder_boss_kit.gd",  # TEMPORARY
+		"boss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD) PLACEHOLDER: Sir Alaric's
+		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD) PLACEHOLDER
+	},
+	{
+		"id": "marrec", "name": "Admiral Marrec",  # N1's Treasure Galleon boss; the Wrecked Fleet's boss
+		"hp": 22000.0, "speed": 4.5, "contact_dps": 0.0, "xp": 200.0, "gold_chance": 1.0, "gold": 150,  # TUNING (not in GDD) PLACEHOLDER: Marshal Vael's base
+		"radius": 1.4, "centre": 1.7, "sprite": "res://assets/sprites/tide/marrec.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/placeholder_boss_kit.gd",  # TEMPORARY
+		"boss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD) PLACEHOLDER
+		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD) PLACEHOLDER
+	},
+	{
+		"id": "vandermere", "name": "Captain Vandermere",  # N1's Maelstrom boss, the act's last
+		"hp": 30000.0, "speed": 3.5, "contact_dps": 0.0, "xp": 300.0, "gold_chance": 1.0, "gold": 200,  # TUNING (not in GDD) PLACEHOLDER: Seraphine's base
+		"radius": 1.4, "centre": 1.8, "sprite": "res://assets/sprites/tide/vandermere.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/placeholder_boss_kit.gd",  # TEMPORARY
+		"boss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD) PLACEHOLDER
+		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD) PLACEHOLDER
+	},
+	{
+		"id": "gorran", "name": "Bosun Gorran",  # N1's Cutter event boss; the Smugglers' Cove's miniboss
+		"hp": 1500.0, "speed": 4.2, "contact_dps": 14.0, "xp": 80.0, "gold_chance": 1.0, "gold": 8,  # TUNING (not in GDD) PLACEHOLDER: the Cathedral Guardian's
+		"radius": 0.9, "centre": 1.1, "sprite": "res://assets/sprites/tide/bosun_gorran.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",  # PLACEHOLDER
+		"miniboss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 20.0, "telegraph": 1.0, "speed": 18.0, "length": 22.0, "width": 3.0, "damage": 14.0, "cooldown": 9.0},  # TUNING (not in GDD) PLACEHOLDER
+		"slam": {"range": 9.0, "windup": 1.0, "speed": 12.0, "max_radius": 18.0, "width": 1.0, "damage": 12.0, "jump_clear": 0.5, "cooldown": 8.0},  # TUNING (not in GDD) PLACEHOLDER
+	},
+	{
+		"id": "hollow_eye", "name": "Old Hollow-Eye",  # N1's Galleon miniboss; the Wrecked Fleet's
+		"hp": 1500.0, "speed": 4.2, "contact_dps": 14.0, "xp": 80.0, "gold_chance": 1.0, "gold": 8,  # TUNING (not in GDD) PLACEHOLDER
+		"radius": 1.0, "centre": 1.3, "sprite": "res://assets/sprites/tide/old_hollow_eye.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",  # PLACEHOLDER
+		"miniboss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 20.0, "telegraph": 1.0, "speed": 18.0, "length": 22.0, "width": 3.0, "damage": 14.0, "cooldown": 9.0},  # TUNING (not in GDD) PLACEHOLDER
+		"slam": {"range": 9.0, "windup": 1.0, "speed": 12.0, "max_radius": 18.0, "width": 1.0, "damage": 12.0, "jump_clear": 0.5, "cooldown": 8.0},  # TUNING (not in GDD) PLACEHOLDER
+	},
+	{
+		"id": "ghost_bosun", "name": "The Ghost Bosun",  # N1's Maelstrom miniboss
+		"hp": 1500.0, "speed": 4.2, "contact_dps": 14.0, "xp": 80.0, "gold_chance": 1.0, "gold": 8,  # TUNING (not in GDD) PLACEHOLDER
+		"radius": 0.7, "centre": 1.0, "sprite": "res://assets/sprites/tide/ghost_bosun.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",  # PLACEHOLDER
+		"miniboss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 20.0, "telegraph": 1.0, "speed": 18.0, "length": 22.0, "width": 3.0, "damage": 14.0, "cooldown": 9.0},  # TUNING (not in GDD) PLACEHOLDER
+		"slam": {"range": 9.0, "windup": 1.0, "speed": 12.0, "max_radius": 18.0, "width": 1.0, "damage": 12.0, "jump_clear": 0.5, "cooldown": 8.0},  # TUNING (not in GDD) PLACEHOLDER
 	},
 ]

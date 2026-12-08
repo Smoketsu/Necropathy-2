@@ -336,3 +336,23 @@ for every new system (between `summary begin` and `summary end`, deterministic).
   Never a movement stat.
 - **The Codex** reads the data tables, so new weapons, evolutions, tomes, relics and enemy kinds appear by themselves;
   a new kind of point of interest is a row in `CodexData.PLACES` naming its counter.
+
+## Add an act, a stage, a terrain feature kind (GDD §15.0 "Acts: Act II, the Black Tide")
+
+- **An act** is a row in `scripts/data/act_data.gd` (`ACTS`): its three stage ids in run order, a spawn timeline script
+  (copy `spawn_tide_data.gd`: `STREAMS`, `WAVES`, `RECKONING_STREAMS` in SpawnData's shape), the quest id that unlocks
+  it (`""` = open), its own HP / damage / Soul Ash multipliers. The per-position difficulty is `ActData.POSITIONS`,
+  never copied into stage rows; `Sim.stage_row()` composes the row a run plays. The act choice, the HUD, the results,
+  the Codex's Stages and the debug menu's act rows build themselves from `ACTS`. A quest that only one act should meet
+  reads `won_<act id>` or `kill_<boss id>`, never a generic counter.
+- **A stage** is a row appended to `StageData.STAGES` (its place there means nothing; the act lists it) with its
+  boss id, optional `miniboss` (what a timeline wave of kind `@miniboss` brings), `start` / `gate_at`, map features and
+  shape overrides, colours, clutter, `lip_props` (billboards along a feature kind's lips, `FeatureProps`), plus an
+  `AtmosphereData` row under the same id (optional `lightning`, `vortex`, `glitter`, `mote_rain`, `water_wall`) and,
+  for its own song, a `SoundData.TRACKS` row and a `STAGE_MUSIC` entry.
+- **An act's kinds** (the Black Tide's: swap the ids in `spawn_tide_data.gd`): add EnemyData rows with `"act": "<id>"`
+  so the autotest leaves them out of other acts' tallies; a boss row keeps the id its stage row names and points its
+  `behaviour` at its own `BossKit` (Act II's three still use the temporary `PlaceholderBossKit`).
+- **A feature kind**: a `Features.Kind` value and its height function in `features.gd`, a `MapData.SHAPES` row,
+  its footprint in `MapGen._make()` (rideable faces at most `RIDE_GRADE`), the kind appended to `FEATURE_ORDER` and to
+  `FLOW_KINDS` or `LANDMARKS` (at the end, so earlier stages draw the same), and a ride in the self-check (`_act_rides()`).
