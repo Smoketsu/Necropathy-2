@@ -104,6 +104,13 @@
 ##      relic; a Soul Bell sets every lying crystal flying and they arrive; the Ferryman's offers are the same for the
 ##      same seed, priced by rarity and stage, a buy pays and grants and reopens without it, a too-dear pick does
 ##      nothing, Leave sends him away; every Dec 7 relic's hook acts with its copies (and its cap where it has one).
+##  32. Acts (GDD §15.0 "Acts: Act II, the Black Tide"): every act's stages, bosses, minibosses and timeline kinds
+##      exist; the composed rows carry the position's and the act's multipliers; Act I keeps its stage seeds; an
+##      Act II run reads its own timeline and its "@miniboss"; Act II is locked until "Act I Ended" is earned, which
+##      only an Act I victory meets; "Defeat Sir Alaric" ignores another boss; the version-3 save keeps the act and a
+##      version-2 file migrates to Act I with everything kept; the Maelstrom's gate is at its whirlpool's heart and
+##      the start on the ring; the Cove's lines start at the cliffs heading in; the trench and the whirlpool ride
+##      (entry / exit speeds printed) and no rideable face of theirs is a wall.
 ##  30. Reroll / Banish / Skip: the same seed and the same uses give the same offers, one charge each, a
 ##      banished item is never offered again, nothing happens without a charge.
 class_name SelfCheck
@@ -173,8 +180,14 @@ static func run() -> int:
 	_synergies2()
 	_last_six_spells()
 	_sword_turns()
+	_act_rows()
+	_act_unlock_and_quests()
+	_act_save()
+	_act_maps()
+	_act_rides()
 	_knockback()
 	_shield_origins()
+	_tide_kinds()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -2455,3 +2468,274 @@ static func _shield_origins() -> void:
 		sim.damage_area(c, 3.0, 10.0, "shadow_blast", case[0])
 		ok.append(is_equal_approx(hp1 - sim.swarm.hp[s], 10.0 * float(case[1])))
 	_check(not ok.has(false), "shield origins: a stomp and an area hit from the front take x%.1f, from behind or with no origin full %s" % [block, str(ok)])
+## Acts: the rows, the composed stage rows, the timelines.
+static func _act_rows() -> void:
+	var ok: bool = true
+	var bad := PackedStringArray()
+	for ai in ActData.ACTS.size():
+		var a: Dictionary = ActData.ACTS[ai]
+		var c: Dictionary = (load(a["timeline"]) as GDScript).get_script_constant_map()
+		ok = ok and c.has("STREAMS") and c.has("WAVES") and (a["stages"] as Array).size() == ActData.POSITIONS.size()
+		for pos in (a["stages"] as Array).size():
+			var st: Dictionary = Sim.stage_row(ai, pos + 1)
+			var p: Dictionary = ActData.POSITIONS[pos]
+			ok = ok and st.has("id") and is_equal_approx(float(st["hp_mult"]), float(p["hp_mult"]) * float(a["hp_mult"])) \
+					and is_equal_approx(float(st["damage_mult"]), float(p["damage_mult"]) * float(a["damage_mult"])) and float(st["timeline_shift"]) == float(p["timeline_shift"])
+			if Codex._kind(st["boss"]).get("boss", false) != true:
+				bad.append(String(st["boss"]))
+			if st.has("miniboss") and Codex._kind(st["miniboss"]).get("miniboss", false) != true:
+				bad.append(String(st["miniboss"]))
+			for rows: Array in [c["STREAMS"], c["WAVES"], c.get("RECKONING_STREAMS", [])]:
+				for r: Dictionary in rows:
+					var k: String = String(st.get("miniboss", "")) if r["kind"] == SpawnData.MINIBOSS_KIND else String(r["kind"])
+					if Codex._kind(k).is_empty():
+						bad.append(k)
+	ok = ok and bad.is_empty()
+	# Act I as it was: same row values and stage seeds; Act II on its own timeline and seeds.
+	var one := Sim.new(3, 2)
+	var tide := Sim.new(3, 2, {}, 1)
+	var same_seed: bool = one._stage_seed() == hash([3, 2]) and tide._stage_seed() != one._stage_seed()
+	var timeline_ok: bool = one.spawner.streams == SpawnData.STREAMS and tide.spawner.streams == SpawnTideData.STREAMS \
+			and tide.spawner.reckoning_streams == SpawnTideData.RECKONING_STREAMS and tide.stage["id"] == "fleet" and tide.last_stage == 3
+	var mini_ok: bool = Spawner.row_kind(tide, {"kind": SpawnData.MINIBOSS_KIND}) == "hollow_eye" and Spawner.row_kind(one, {"kind": "recruit"}) == "recruit"
+	var boss_kit: bool = tide.stage_boss() is PlaceholderBossKit and one.stage_boss() is VaelKit
+	_check(ok and same_seed and timeline_ok and mini_ok and boss_kit, "acts: %d acts, rows and multipliers %s (unknown kinds: %s), Act I seeds kept / Act II its own %s, timelines %s, @miniboss %s, placeholder boss kit %s" % [
+			ActData.ACTS.size(), ok, ",".join(bad) if not bad.is_empty() else "none", same_seed, timeline_ok, mini_ok, boss_kit])
+
+
+## Acts: Act II's unlock, and the quest conditions that must not fire on the wrong act.
+static func _act_unlock_and_quests() -> void:
+	var locked: bool = not Quests.act_open(1, {}) and Quests.act_open(1, {"q_victory": true}) and Quests.act_open(0, {})
+	var victory: Dictionary = Quests.row("q_victory")
+	var won1 := Sim.new(1)
+	won1.state = Sim.State.CLEARED
+	var won2 := Sim.new(1, 1, {}, 1)
+	won2.state = Sim.State.CLEARED
+	var c1: Dictionary = Quests.counters(won1)
+	var c2: Dictionary = Quests.counters(won2)
+	var unlock_ok: bool = Quests.newly_met([victory], c1, {}, {}).size() == 1 and Quests.newly_met([victory], c2, {}, {}).is_empty() \
+			and c2["won_black_tide"] == 1 and c2["won"] == 1 and c2["act_n"] == 2
+	var alaric: Dictionary = Quests.row("ach_alaric")
+	var crow := Sim.new(1, 1, {}, 1)
+	crow.spawner.killed[crow.spawner.kind_index("crow")] = 1
+	var kill_al := Sim.new(1)
+	kill_al.spawner.killed[kill_al.spawner.kind_index("alaric")] = 1
+	var boss_ok: bool = Quests.newly_met([alaric], Quests.counters(crow), {}, {}).is_empty() and Quests.newly_met([alaric], Quests.counters(kill_al), {}, {}).size() == 1 \
+			and int(Quests.counters(crow)["boss_kills"]) == 1  # the generic boss counters still count Act II's
+	var ash1: int = SoulAsh.total(SoulAsh.breakdown({"kills": 400, "stages_cleared": 1, "act_n": 1}, false))
+	var ash2: int = SoulAsh.total(SoulAsh.breakdown({"kills": 400, "stages_cleared": 1, "act_n": 2}, false))
+	var ash_ok: bool = ash2 == ash1 + int(floor(float(ash1) * (float(ActData.ACTS[1]["ash_mult"]) - 1.0)))
+	_check(locked and unlock_ok and boss_ok and ash_ok, "act unlock and quests: Act II locked until Act I Ended %s, only an Act I victory meets it %s, Defeat Sir Alaric ignores Captain Crow %s, Act II Soul Ash x%.2f (%d -> %d) %s" % [
+			locked, unlock_ok, boss_ok, float(ActData.ACTS[1]["ash_mult"]), ash1, ash2, ash_ok])
+
+
+## Acts: the version-3 save keeps the chosen act; a version-2 file migrates with everything and Act I chosen.
+static func _act_save() -> void:
+	var p: String = OS.get_cache_dir().path_join("necropathy2_act_save.cfg")
+	var s := SaveGame.load_from(p)
+	s.act = "black_tide"
+	s.earned["q_victory"] = true
+	s.ash = 77
+	s.save()
+	var back := SaveGame.load_from(p)
+	var round_ok: bool = back.act == "black_tide" and back.act_index() == 1 and back.ash == 77
+	back.earned.erase("q_victory")
+	var lock_ok: bool = back.act_index() == 0  # a locked act plays Act I
+	var cf := ConfigFile.new()
+	cf.set_value("meta", "version", 2)
+	cf.set_value("earned", "ach_kills", true)
+	cf.set_value("best", "kills", 900)
+	cf.set_value("ash", "held", 40)
+	cf.set_value("prefs", "character", "bone_oracle")
+	cf.save(p)
+	var v2 := SaveGame.load_from(p)
+	var mig_ok: bool = v2.act == "covenant" and v2.earned.has("ach_kills") and v2.best["kills"] == 900 and v2.ash == 40 and v2.character == "bone_oracle"
+	v2.save()
+	var cf3 := ConfigFile.new()
+	cf3.load(p)
+	var written_ok: bool = int(cf3.get_value("meta", "version", 0)) == UnlockData.SAVE_VERSION and UnlockData.SAVE_VERSION == 3
+	SaveGame.erase(p)
+	_check(round_ok and lock_ok and mig_ok and written_ok, "act save: round trip %s, a locked act plays Act I %s, version 2 migrates (act covenant, all kept) %s, written as version 3 %s" % [round_ok, lock_ok, mig_ok, written_ok])
+
+
+## Acts: the Act II maps' rules: the Maelstrom's gate and start, the Cove's cliff lines, no wall on a rideable face.
+static func _act_maps() -> void:
+	var m := Sim.new(2, 3, {}, 1)
+	var gate_pos := Vector2.INF
+	for o: MapObject in m.objects:
+		if o is BossGate:
+			gate_pos = Vector2(o.pos.x, o.pos.z)
+	var pool: Dictionary = {}
+	for f: Dictionary in m.ground.features:
+		if f["kind"] == "whirlpool":
+			pool = f
+	var start_ok: bool = gate_pos.length() < 0.01 and Vector2(m.motor.pos.x, m.motor.pos.z).distance_to(m.stage["start"]) < 0.01 \
+			and not pool.is_empty() and (pool["top"] as Vector2).length() < 0.01
+	var cove := Sim.new(2, 1, {}, 1)
+	var lines: int = 0
+	var inward: bool = true
+	for f: Dictionary in cove.ground.features:
+		if f["kind"] == "line":
+			lines += 1
+			var a: Vector2 = f["a"]
+			inward = inward and a.length() > cove.ground.rim_start - 50.0 and (f["dir"] as Vector2).dot(-a.normalized()) > cos(MapGen.MD.INWARD_TURN + 0.05)
+	# No wall on the whirlpool (its basin, ridges and lanes are all ground) nor along a trench's centre line.
+	var worst: float = 0.0
+	var g := Ground.new()
+	g.hills = []
+	g.features = [pool]
+	g.build_index()
+	for zi in 61:
+		for xi in 61:
+			var x: float = -140.0 + 280.0 * float(xi) / 60.0
+			var z: float = -140.0 + 280.0 * float(zi) / 60.0
+			worst = maxf(worst, g.gradient(x, z).length())
+	var gt: Ground = _feature_ground("trench")
+	var ft: Dictionary = gt.features[0]
+	var axis: float = 0.0
+	for i in 200:
+		axis = maxf(axis, absf(gt.gradient(float(ft["length"]) * float(i) / 199.0, 0.0).x))
+	var grade_ok: bool = worst < MapGen.MD.RIDE_GRADE + 0.05 and axis <= MapGen.MD.RIDE_GRADE + 0.01
+	_check(start_ok and lines >= 1 and inward and grade_ok, "act maps: Maelstrom gate at its whirlpool's heart, start on the ring %s; Cove %d cliff lines heading in %s; steepest whirlpool grade %.2f, trench ends %.2f (ride grade %.2f) %s" % [
+			start_ok, lines, inward, worst, axis, MapGen.MD.RIDE_GRADE, grade_ok])
+
+
+## Acts: the new feature kinds ride (the "feature rides" way: a hill-free ground, the motor sliding).
+static func _act_rides() -> void:
+	var lines := PackedStringArray()
+	# Trench, along: in from the flat at 24 m/s, down the end ramp, along the flat floor (the slide's own
+	# friction), up and out of the far end, still moving (a trench is flat: it is carved and hopped, not descended;
+	# 18 m/s stalls on the far ramp of an 80 m one, as a slide on any flat 80 m would nearly stall).
+	var gt: Ground = _feature_ground("trench")
+	var ft: Dictionary = gt.features[0]
+	var ra: Dictionary = _ride(gt, -8.0, 0.0, 0.0, 24.0, (float(ft["length"]) + 20.0) / 15.0)
+	var along_ok: bool = (ra["end"] as Vector3).x > float(ft["length"]) and ra["exit"] > 4.0
+	lines.append("trench along %.1f -> %.1f m/s (peak %.1f)%s" % [ra["entry"], ra["exit"], ra["peak"], "" if along_ok else " FAIL"])
+	# Trench, across: from the floor's middle at 10 m/s straight at a wall: up its curve, the slide stalls and he
+	# stands on its rideable lower part (as on a quarter-pipe); at 14 m/s up and out over the lip onto the ground beside.
+	var rx: Dictionary = _ride(gt, float(ft["length"]) * 0.5, 0.0, PI * 0.5, 10.0, 2.0)
+	var ry: Dictionary = _ride(gt, float(ft["length"]) * 0.5, 0.0, PI * 0.5, 14.0, 2.0)
+	var across_ok: bool = rx["top"] > float(ft["depth"]) * 0.3 - float(ft["depth"]) and (rx["end"] as Vector3).z < float(ft["r"]) and (ry["end"] as Vector3).z > float(ft["r"])
+	lines.append("trench across %.1f in, up %.1f m of %.1f and stands on the curve; %.1f in, out over the lip (%.1f m/s)%s" % [rx["entry"], rx["top"] + float(ft["depth"]), float(ft["depth"]), ry["entry"], ry["exit"], "" if across_ok else " FAIL"])
+	# Whirlpool: dropped in from its lip at 8 m/s straight down a ridged side (rollers) and down a clear lane.
+	var gw: Ground = _feature_ground("whirlpool")
+	var fw: Dictionary = gw.features[0]
+	var rad: float = float(fw["radius"])
+	var lane: float = float(fw["heading"])
+	var ridged: float = lane + PI / float(fw["lanes"])
+	var rr: Dictionary = _ride(gw, cos(ridged) * (rad - 2.0), sin(ridged) * (rad - 2.0), ridged + PI, 8.0, 7.0)
+	var rl: Dictionary = _ride(gw, cos(lane) * (rad - 2.0), sin(lane) * (rad - 2.0), lane + PI, 8.0, 7.0)
+	var down_ok: bool = rr["peak"] > 14.0 and rl["peak"] > 14.0
+	lines.append("whirlpool down a ridged side 8.0 -> peak %.1f m/s (air %.2f s), down a lane peak %.1f%s" % [rr["peak"], rr["air"], rl["peak"], "" if down_ok else " FAIL"])
+	# Round and down the spiral: from mid-basin, sliding round the bank; the basin's fall keeps it above what flat
+	# ground leaves after the same time (SLIDE_FRICTION 1.5 m/s² for 6 s: 12 -> ~3 m/s).
+	var rs: Dictionary = _ride(gw, cos(ridged) * rad * 0.6, sin(ridged) * rad * 0.6, ridged + PI * 0.5, 12.0, 6.0)
+	var spiral_ok: bool = rs["exit"] > 4.5
+	lines.append("whirlpool round the bank 12.0 -> %.1f m/s%s" % [rs["exit"], "" if spiral_ok else " FAIL"])
+	# Out: from the floor, running (no slide) up a lane, the lip is reached (nothing is trapped).
+	var m := NecroMotor.new(gw, Vector3(cos(lane) * float(fw["floor"]), 0.0, sin(lane) * float(fw["floor"])))
+	var inp := PlayerInput.new()
+	inp.move = Vector2(0.0, 1.0)
+	inp.yaw = atan2(-cos(lane), -sin(lane))
+	var t_out: float = -1.0
+	for i in int(40.0 / M.TICK):
+		m.step(inp)
+		if Vector2(m.pos.x, m.pos.z).length() >= rad:
+			t_out = float(i) * M.TICK
+			break
+	var out_ok: bool = t_out > 0.0
+	lines.append("whirlpool run out up a lane in %.1f s%s" % [t_out, "" if out_ok else " FAIL"])
+	print("act rides: " + "; ".join(lines))
+	_check(along_ok and across_ok and down_ok and spiral_ok and out_ok, "the trench and the whirlpool ride: through and out of the trench, up its wall and back, down the basin fast, round its banks, out by a lane")
+
+
+## The Black Tide kinds (GDD §15.0 "Black Tide kinds"): the Powder Runner's keg, the minibosses' barrages, and every
+## Act II kind id the timeline names being a real row.
+static func _tide_kinds() -> void:
+	var E := preload("res://scripts/data/enemy_data.gd")
+	var T := preload("res://scripts/data/spawn_tide_data.gd")
+	var ids: Dictionary = {}  # kind id -> true (a lookup; never iterated)
+	for r: Dictionary in E.KINDS:
+		ids[r["id"]] = true
+	var missing := PackedStringArray()
+	for list: Array in [T.STREAMS, T.WAVES, T.RECKONING_STREAMS]:
+		for r: Dictionary in list:
+			if String(r["kind"]) != "@miniboss" and not ids.has(r["kind"]):
+				missing.append(String(r["kind"]))
+	var covenant := PackedStringArray()
+	for list: Array in [T.STREAMS, T.WAVES]:
+		for r: Dictionary in list:
+			if String(r["kind"]) != "@miniboss" and String(E.KINDS[_kind_of(r["kind"])].get("act", "")) != "black_tide":
+				covenant.append(String(r["kind"]))
+	_check(missing.is_empty() and covenant.is_empty(), "tide kinds: every Act II timeline kind is a Black Tide row (missing %s, Covenant %s)" % [missing, covenant])
+	# The keg's blast test: inside on the ground hits, outside or high misses.
+	var g: float = 0.0
+	_check(KegKit.blast_hits(Vector3(2.0, g, 0.0), g, 0.0, 0.0, 3.0, 1.2) and not KegKit.blast_hits(Vector3(4.0, g, 0.0), g, 0.0, 0.0, 3.0, 1.2)
+			and not KegKit.blast_hits(Vector3(1.0, g + 1.5, 0.0), g, 0.0, 0.0, 3.0, 1.2), "powder runner: its blast hits inside on the ground, not outside or high above")
+	# A runner beside a still necromancer lights, blows, hurts him and the crowd, and is gone; one he runs from misses him.
+	for runs: bool in [false, true]:
+		var sim := _quiet_sim()
+		var k: int = sim.spawner.kind_index("powder_runner")
+		var p: Vector3 = sim.motor.pos
+		var i: int = sim.spawner.spawn_at(sim, k, Vector2(p.x + 1.5, p.z))
+		var d: int = sim.spawner.spawn_at(sim, sim.spawner.kind_index("deckhand"), Vector2(p.x + 2.5, p.z + 1.0))
+		sim.swarm.hp[i] = 1e9  # the starting Shadow Bolt must not kill it first
+		sim.swarm.hp[d] = 1e9
+		var kit := sim.spawner.behaviours[k] as KegKit
+		var inp := PlayerInput.new()
+		var lit_slow: bool = false
+		for t in 120:
+			sim.step(inp)
+			sim.motor.pos = p + (Vector3(12.0, 0.0, 0.0) if runs and kit.lit > 0 else Vector3.ZERO)
+			sim.motor.pos.y = sim.ground.height(sim.motor.pos.x, sim.motor.pos.z)
+			sim.motor.vel = Vector3.ZERO
+			if kit.lit > 0 and kit.blasts == 0 and sim.swarm.alive[i] == 1:
+				lit_slow = sim.swarm.speed[i] < float(E.KINDS[k]["speed"]) * 0.5
+		var gone: bool = sim.swarm.alive[i] == 0 and sim.spawner.killed[k] == 0
+		if runs:
+			_check(kit.blasts == 1 and kit.dealt == 0.0 and gone, "powder runner: a necromancer who runs on is clear of the blast (blasts %d, dmg %.1f)" % [kit.blasts, kit.dealt])
+		else:
+			_check(kit.lit == 1 and lit_slow and kit.blasts == 1 and kit.dealt > 0.0 and kit.crowd_dealt > 0.0 and gone,
+					"powder runner: lights beside him %s, slows %s, blows once %s, hurts him %.1f and the crowd %.1f, blown apart unrewarded %s" % [kit.lit == 1, lit_slow, kit.blasts == 1, kit.dealt, kit.crowd_dealt, gone])
+	# The minibosses' marks.
+	_check(TideMinibossKit.in_disc(Vector3(1.0, 0.0, 1.0), 0.0, 0.0, 0.0, 2.0, 1.0) and not TideMinibossKit.in_disc(Vector3(3.0, 0.0, 0.0), 0.0, 0.0, 0.0, 2.0, 1.0)
+			and TideMinibossKit.in_lane(Vector3(10.0, 0.0, 1.0), 0.0, 0.0, 0.0, 1.0, 0.0, 28.0, 3.0, 99.0)
+			and not TideMinibossKit.in_lane(Vector3(10.0, 0.0, 3.0), 0.0, 0.0, 0.0, 1.0, 0.0, 28.0, 3.0, 99.0)
+			and not TideMinibossKit.in_lane(Vector3(-2.0, 0.0, 0.0), 0.0, 0.0, 0.0, 1.0, 0.0, 28.0, 3.0, 99.0), "tide minibosses: the disc and lane tests")
+	# Each miniboss throws its own barrage at a still necromancer; one who steps 6 m aside of a lane is missed.
+	for case: Array in [["gorran", false], ["hollow_eye", false], ["hollow_eye", true], ["ghost_bosun", false]]:
+		var sim := _quiet_sim()
+		var k: int = sim.spawner.kind_index(case[0])
+		var b: Dictionary = E.KINDS[k]["barrage"]
+		var p: Vector3 = sim.motor.pos
+		var i: int = sim.spawner.spawn_at(sim, k, Vector2(p.x + 12.0, p.z))
+		var kit := sim.spawner.behaviours[k] as TideMinibossKit
+		kit.cd_barrage[i] = 0.0
+		kit.cd_charge[i] = 1e9
+		kit.cd_slam[i] = 1e9
+		sim.swarm.hp[i] = 1e9
+		var inp := PlayerInput.new()
+		var stood: bool = not b.get("stand", false)
+		for t in 100:
+			sim.step(inp)
+			var off := Vector3(0.0, 0.0, 6.0) if case[1] and kit.barrages > 0 else Vector3.ZERO
+			sim.motor.pos = p + off
+			sim.motor.pos.y = sim.ground.height(sim.motor.pos.x, sim.motor.pos.z)
+			sim.motor.vel = Vector3.ZERO
+			if kit.barrages > 0 and kit.st.size() > 0 and b.get("stand", false):
+				stood = stood or (kit.mode[i] == TideMinibossKit.BARRAGE and sim.swarm.speed[i] == 0.0)
+		var want_raise: int = int(b["count"]) * int(b.get("spawn_count", 0)) if b.has("spawn") else 0
+		if case[1]:
+			_check(kit.barrages >= 1 and kit.dealt == 0.0, "%s: a necromancer who steps out of the lane is missed (dmg %.1f)" % [case[0], kit.dealt])
+		else:
+			_check(kit.barrages >= 1 and kit.dealt > 0.0 and stood and kit.raised >= want_raise and kit.st.is_empty(),
+					"%s: throws its %s barrage %s, it lands on him %.1f, stands while it shows %s, raises %d/%d" % [case[0], b["shape"], kit.barrages >= 1, kit.dealt, stood, kit.raised, want_raise])
+
+
+## Index of the EnemyData row of kind `id` (-1 if none).
+static func _kind_of(id: String) -> int:
+	var E := preload("res://scripts/data/enemy_data.gd")
+	for k in E.KINDS.size():
+		if E.KINDS[k]["id"] == id:
+			return k
+	return -1

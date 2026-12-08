@@ -47,17 +47,22 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	var evo_ok: bool = EvolutionCheck.run()
 	var start_stage: int = 1
 	var stages: int = 1
+	var act: int = 0  # --act=N: the act played, 1-based (default Act I); --stage / --stages are positions within it
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--act="):
+			act = clampi(int(a.get_slice("=", 1)) - 1, 0, ActData.ACTS.size() - 1)
+	var act_len: int = (ActData.ACTS[act]["stages"] as Array).size()
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--stage="):
-			start_stage = clampi(int(a.get_slice("=", 1)), 1, StageData.STAGES.size())
+			start_stage = clampi(int(a.get_slice("=", 1)), 1, act_len)
 		elif a.begins_with("--stages="):
-			stages = clampi(int(a.get_slice("=", 1)), 1, StageData.STAGES.size())
+			stages = clampi(int(a.get_slice("=", 1)), 1, act_len)
 	var character: String = CharacterData.DEFAULT  # --character=ID: the run's character (default the Gravecaller, the baseline)
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--character="):
 			character = a.get_slice("=", 1)
-	var sim := Sim.new(seed_value, start_stage, Loadout.build(character, {}))  # nothing bought: the autotest never reads the save
-	sim.last_stage = clampi(start_stage + stages - 1, start_stage, StageData.STAGES.size())
+	var sim := Sim.new(seed_value, start_stage, Loadout.build(character, {}), act)  # nothing bought: the autotest never reads the save
+	sim.last_stage = clampi(start_stage + stages - 1, start_stage, act_len)
 	if is_equal_approx(seconds, RUN_SECONDS):
 		seconds *= float(sim.last_stage - start_stage + 1)  # the default length covers every stage played
 	if start_stage > 1:
@@ -152,6 +157,10 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	print("summary begin seed=%d seconds=%.0f ticks=%d weapons=%s tomes=%s evolve_at=%.0f boss_at=%.0f stages=%d..%d" % [seed_value, seconds, sim.ticks, ",".join(weapons), ",".join(tomes), evolve_at, boss_at, start_stage, sim.last_stage])
 	var result: String = ["survived", "survived", "dead", "cleared"][sim.state]
 	print("run: result=%s time=%.1f s stage=%d clock_left=%.1f s reckoning=%s" % [result, sim.t, sim.depth, sim.clock(), sim.reckoning.active])
+	if sim.act > 0:  # the act line (Act I prints none, so its summaries stay as they were)
+		var ar: Dictionary = ActData.ACTS[sim.act]
+		print("act: %s (%s, %s) stages=%s hp_x=%.2f damage_x=%.2f timeline=%s" % [ar["id"], ar["name"], ar["title"], ",".join(ar["stages"]),
+				float(sim.stage["hp_mult"]), float(sim.stage["damage_mult"]), String(ar["timeline"]).get_file()])
 	for e: Dictionary in sim.stage_log:  # one line per stage reached (times in s of that stage; -1 = never)
 		print("stage: %s entered=%.1f s boss_at=%.1f killed_at=%.1f portal_open=%.1f portal_at=%.1f kills=%d reckoning=%.1f s" % [e["stage"], e["entered"],
 				e["boss_at"], e["killed_at"], e["portal_open"], e["portal_at"], e["kills"] if e["portal_at"] >= 0.0 else sim.kills - sim.stage_kills0, e["reckoning"] if e["portal_at"] >= 0.0 else sim.reckoning.lasted(sim)])
@@ -230,6 +239,8 @@ static func run(seed_value: int, seconds: float, weapons: PackedStringArray, tom
 	var kl := PackedStringArray()
 	var spawned: int = 0
 	for k in E.KINDS.size():
+		if not _tallied(sim, k):
+			continue
 		spawned += sim.spawner.spawned[k]
 		kl.append("%s %d/%d" % [E.KINDS[k]["id"], sim.spawner.killed[k], sim.spawner.spawned[k]])
 	print("enemies: spawned=%d killed=%d peak_alive=%d alive_end=%d killed/spawned: %s" % [spawned, sim.kills, sim.peak_alive, sim.swarm.count, ", ".join(kl)])
@@ -290,8 +301,10 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 		kinds[r["kind"]] = int(kinds.get(r["kind"], 0)) + 1
 		tallest = maxf(tallest, float(r.get("height", 0.0)))
 	var mix := PackedStringArray()
-	for k: String in MD.FEATURE_ORDER:
-		mix.append("%s=%d" % [k, int(kinds.get(k, 0))])
+	for n_k in MD.FEATURE_ORDER.size():
+		var k: String = MD.FEATURE_ORDER[n_k]
+		if n_k < 8 or int(kinds.get(k, 0)) > 0:  # the eight first kinds always (Act I's summaries), later kinds where placed
+			mix.append("%s=%d" % [k, int(kinds.get(k, 0))])
 	var shape: float = 0.0  # a checksum of the ground: different seeds give different maps
 	for zi in 15:
 		for xi in 15:
@@ -312,7 +325,7 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 			n[5] += 1
 		elif o is BossGate:
 			var g := o as BossGate
-			gate = "opened@%.1f s" % g.opened_at if g.opened_at >= 0.0 else "shut (%.0f m from start)" % Vector2(g.pos.x, g.pos.z).length()
+			gate = "opened@%.1f s" % g.opened_at if g.opened_at >= 0.0 else "shut (%.0f m from start)" % Vector2(g.pos.x, g.pos.z).distance_to(sim.ground.start)
 	print("objects: fonts=%d/%d coffins=%d/%d next_coffin=%d gold mounds=%d/%d gate=%s boss_requested=%s bot_poi=%.0f s" % [n[0], n[1], n[2], n[3], Coffin.price(sim), n[4], n[5], gate, sim.boss_requested, bot.poi_ticks * MovementData.TICK])
 	var skulls: int = 0
 	for o: MapObject in sim.objects:
@@ -371,7 +384,7 @@ static func _enemy_lines(sim: Sim) -> void:
 	var ek: int = 0
 	for k in E.KINDS.size():
 		var row: Dictionary = E.KINDS[k]
-		if row.get("elite", false) or row.get("miniboss", false):
+		if (row.get("elite", false) or row.get("miniboss", false)) and _tallied(sim, k):
 			el.append("%s %d/%d" % [row["id"], sim.spawner.killed[k], sim.spawner.spawned[k]])
 			if row.get("elite", false):
 				es += sim.spawner.spawned[k]
@@ -386,21 +399,22 @@ static func _enemy_lines(sim: Sim) -> void:
 	var zl := "none"
 	var bl := "none"
 	for b: EnemyBehavior in sim.spawner.behaviours:
-		if b is HolyGroundKit:
+		if b is HolyGroundKit and E.KINDS[b.kind]["id"] == "radiant_inquisitor":
 			zl = "zones=%d dmg=%.1f burning_end=%d" % [(b as HolyGroundKit).zones, (b as HolyGroundKit).dealt, (b as HolyGroundKit).zone_x.size()]
-		elif b is BannerKit:
+		elif b is BannerKit and E.KINDS[b.kind]["id"] == "banner_bearer":
 			bl = "hurried_enemy_s=%.0f peak=%d" % [float((b as BannerKit).hurried_ticks) * MovementData.TICK, (b as BannerKit).hurried_peak]
 	var wk := PackedStringArray()  # the Dec 7, 2026 kinds' own counts (GDD §15.0 "World content: four enemy kinds")
 	for b: EnemyBehavior in sim.spawner.behaviours:
-		if b is FlierKit:
+		if b is FlierKit and E.KINDS[b.kind]["id"] == "censer_angel":
 			wk.append("censer_angel swoops=%d swoop_dmg=%.0f" % [(b as FlierKit).charges, (b as FlierKit).dealt])
-		elif b is ShieldKit:
+		elif b is ShieldKit and E.KINDS[b.kind]["id"] == "shieldbearer":
 			wk.append("shieldbearer blocked=%d flanked=%d" % [(b as ShieldKit).blocked, (b as ShieldKit).flanked])
 		elif b is CovenantKit and E.KINDS[b.kind]["id"] == "acolyte":
 			wk.append("acolyte bursts=%d" % (b as CovenantKit).volleys)
 	print("world_kinds: air_misses=%d %s" % [sim.air_misses, " | ".join(wk)])
 	print("holy_ground: %s" % zl)
 	print("banners: %s" % bl)
+	_tide_kinds(sim)
 	if sim.reckoning.active:
 		print("reckoning: started_at=%.1f s lasted=%.1f s spawned=%d mult_end=%.1f" % [sim.reckoning.started_at, sim.reckoning.lasted(sim), sim.reckoning.spawned, sim.reckoning.mult])
 	else:
@@ -421,7 +435,7 @@ static func _unlock_line(sim: Sim) -> void:
 			n += 1 if Unlocks.offerable(sim.blocked, row["id"]) else 0
 	var would := PackedStringArray()
 	if not sim.cheated:
-		for row: Dictionary in Unlocks.newly_met(UD.ROWS, Unlocks.counters(sim), {}):
+		for row: Dictionary in Unlocks.newly_met(UD.ROWS, _unlock_counters(sim), {}):
 			would.append(row["id"])
 	print("unlocks: offerable=%d/%d locked_on_fresh_save=%d would_earn=%s counters=%s" % [n, all, Unlocks.blocked_set(UD.ROWS, {}, {}).size(),
 			",".join(would) if not would.is_empty() else "none", Unlocks.counters(sim)])
@@ -448,3 +462,52 @@ static func _meta_line(sim: Sim) -> void:
 	print("meta: character=%s innate=%s ash=%d (%s) quests_done=%d/%d [%s] quests_advanced=%d charges_used=%s" % [sim.character,
 			sim.innate if sim.innate != "" else "none", SoulAsh.total(lines), ", ".join(parts), done.size(), Quests.all().size(),
 			",".join(done), advanced, sim.level_ups.charges_used])
+
+
+## The Black Tide kinds' own counts (GDD §15.0 "Black Tide kinds"), printed only when one of them spawned (Act I's
+## summary stays as it was): each kind's kit counters, by kind id.
+static func _tide_kinds(sim: Sim) -> void:
+	var any: bool = false
+	var tl := PackedStringArray()
+	for k in E.KINDS.size():
+		var row: Dictionary = E.KINDS[k]
+		if String(row.get("act", "")) != "black_tide" or row.get("boss", false):
+			continue
+		any = any or sim.spawner.spawned[k] > 0
+		var b: EnemyBehavior = sim.spawner.behaviours[k]
+		var c: String = ""
+		if b is KegKit:
+			c = " lit=%d blasts=%d dmg=%.0f crowd_dmg=%.0f" % [(b as KegKit).lit, (b as KegKit).blasts, (b as KegKit).dealt, (b as KegKit).crowd_dealt]
+		elif b is TideMinibossKit:
+			c = " " + (b as TideMinibossKit).counts()
+		elif b is FlierKit:
+			c = " swoops=%d dmg=%.0f" % [(b as FlierKit).charges, (b as FlierKit).dealt]
+		elif b is ShieldKit:
+			c = " blocked=%d flanked=%d" % [(b as ShieldKit).blocked, (b as ShieldKit).flanked]
+		elif b is HolyGroundKit:
+			c = " zones=%d dmg=%.1f" % [(b as HolyGroundKit).zones, (b as HolyGroundKit).dealt]
+		elif b is BannerKit:
+			c = " hurried_enemy_s=%.0f" % (float((b as BannerKit).hurried_ticks) * MovementData.TICK)
+		elif b is CovenantKit:
+			var ck := b as CovenantKit
+			c = " v%d c%d s%d dmg=%.0f" % [ck.volleys, ck.charges, ck.slams, ck.dealt]
+		tl.append("%s %d/%d%s" % [row["id"], sim.spawner.killed[k], sim.spawner.spawned[k], c])
+	if any:
+		print("tide_kinds: %s" % " | ".join(tl))
+
+
+## True if kind k belongs in the summary's tallies: Act I's kinds always (their summaries stay as they were), another
+## act's kinds (EnemyData "act") when that act is played or when any of them spawned.
+static func _tallied(sim: Sim, k: int) -> bool:
+	var a: String = String(E.KINDS[k].get("act", ""))
+	return a == "" or a == String(ActData.ACTS[sim.act]["id"]) or sim.spawner.spawned[k] > 0
+
+
+## Unlocks.counters() plus each stage boss's own kill count ("kill_<id>", as Quests.counters() has it): what the
+## lock rows read since "Defeat Sir Alaric" names its boss (ach_alaric's "kill_alaric").
+static func _unlock_counters(sim: Sim) -> Dictionary:
+	var c: Dictionary = Unlocks.counters(sim)
+	for k in E.KINDS.size():
+		if E.KINDS[k].get("boss", false):
+			c["kill_" + String(E.KINDS[k]["id"])] = sim.spawner.killed[k]
+	return c

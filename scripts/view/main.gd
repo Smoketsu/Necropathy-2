@@ -93,6 +93,13 @@ var boss_at: float = -1.0
 var mouse_was_captured: bool = false
 ## Seed of the next run after a Restart (-1 = take it from the command line).
 static var restart_seed: int = -1
+## The act and stage the next run starts on after a reload (the debug menu's act / stage buttons), ActData index and
+## 1-based position (-1 = the save's act, stage 1).
+static var restart_act: int = -1
+## See restart_act.
+static var restart_stage: int = -1
+## The act a Web page's `?act=N` asks for (1-based in the URL; ActData index here, -1 = none; testing).
+var web_act: int = -1
 ## True: the next scene load goes straight into a run (Restart); false: it shows the title screen.
 static var skip_title: bool = false
 ## The save (achievements, best counters, weapon switches); loaded at startup, written only through SaveGame.
@@ -176,6 +183,12 @@ func _ready() -> void:
 	start_tomes = tomes
 	start_gold_arg = start_gold
 	var web_bot: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("bot")
+	if OS.has_feature("web"):  # `?act=N` (testing): the run plays act N and starts at once
+		var q: String = str(JavaScriptBridge.eval("location.search"))
+		var at: int = q.find("act=")
+		if at >= 0:
+			web_act = clampi(int(q.substr(at + 4, 2)) - 1, 0, ActData.ACTS.size() - 1)
+			skip_title = true
 	var want_bot: bool = args.has("--bot") or web_bot
 	var shot_menu: String = ""  # `--shot-menu=title|characters|ossuary|quests|codex|cards|results` (with --shot=FILE): a meta screen's screenshot
 	for a: String in args:
@@ -202,17 +215,26 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 		title_layer.queue_free()
 		title_layer = null
 	run_seed = seed_value
-	var start_stage: int = 1  # `--stage=N` (testing): the view's run starts on stage N
+	var act: int = save.act_index()  # the chosen act (a locked one plays Act I); `--act=N` (testing, 1-based) overrides it
+	var start_stage: int = 1  # `--stage=N` (testing): the view's run starts on stage N of the act
 	for a: String in OS.get_cmdline_user_args():
-		if a.begins_with("--stage="):
-			start_stage = clampi(int(a.get_slice("=", 1)), 1, StageData.STAGES.size())
+		if a.begins_with("--act="):
+			act = clampi(int(a.get_slice("=", 1)) - 1, 0, ActData.ACTS.size() - 1)
+		elif a.begins_with("--stage="):
+			start_stage = clampi(int(a.get_slice("=", 1)), 1, 3)
+	if web_act >= 0:
+		act = web_act
+	if restart_act >= 0:  # the debug menu's act / stage buttons
+		act = restart_act
+		start_stage = restart_stage
+		restart_act = -1
 	var character: String = save.character  # the remembered choice; `--character=ID` (testing) overrides it
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--character="):
 			character = a.get_slice("=", 1)
 	if not Quests.character_open(character, save.earned) and not a_flag("--character="):
 		character = CharacterData.DEFAULT  # a locked one (e.g. after a reset): the baseline
-	sim = Sim.new(seed_value, start_stage, Loadout.build(character, save.upgrades))  # the loadout: plain data fixed here
+	sim = Sim.new(seed_value, start_stage, Loadout.build(character, save.upgrades), act)  # the loadout: plain data fixed here
 	sim.blocked = save.blocked()
 	if with_bot:
 		bot = Bot.new()
@@ -312,6 +334,8 @@ func _shot_menu(which: String, seed_value: int) -> void:
 	save.best = {"kills": 3400, "level": 41, "top_speed": 38, "hop_chain": 22, "coffins": 6, "curses": 2, "lv_bone_hounds": 5}
 	save.totals = {"runs": 7, "kills": 12000, "coffins": 21, "jars": 80}
 	save.character = "bone_oracle"
+	save.earned["q_victory"] = true  # Act I cleared: Act II open and chosen on the act row
+	save.act = "black_tide"
 	for k: String in ["weapon:shadow_bolt", "weapon:bone_spear", "weapon:skeleton_warrior", "evo:shadow_bolt", "tome:damage", "tome:area",
 			"relic:martyrs_nail", "enemy:recruit", "enemy:footman", "enemy:purifier", "enemy:alaric", "enemy:cathedral_guardian", "poi:coffin", "poi:font"]:
 		save.codex[k] = 12
@@ -701,6 +725,8 @@ func _build_terrain() -> void:
 	clutter_swapped = Clutter.build(terrain_root, g, load("res://shaders/billboard.gdshader"), prop_clutter, sim.stage["clutter"])
 	for swapped: Node3D in clutter_swapped:
 		swapped.visible = false
+	FeatureProps.build(terrain_root, g, load("res://shaders/billboard.gdshader"), sim.stage.get("lip_props", []))  # Act II's hull ribs, crater lips
+	atmo.build_water_wall(terrain_root, g)  # the Maelstrom's wall of standing water
 	print("world: terrain %d triangles, terrain + clutter built in %d ms" % [idx.size() / 3, (Time.get_ticks_usec() - t0) / 1000])
 
 
@@ -744,6 +770,12 @@ func _build_hud() -> void:
 	debug.save = save
 	debug.restart_requested.connect(func(seed_value: int) -> void:
 		restart_seed = seed_value
+		skip_title = true
+		get_tree().reload_current_scene())
+	debug.stage_requested.connect(func(act_i: int, pos: int) -> void:
+		restart_seed = run_seed
+		restart_act = act_i
+		restart_stage = pos
 		skip_title = true
 		get_tree().reload_current_scene())
 	debug.settings_requested.connect(func() -> void:

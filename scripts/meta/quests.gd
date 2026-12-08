@@ -89,6 +89,8 @@ static func counters(sim: Sim) -> Dictionary:
 	c["won"] = 1 if won else 0
 	c["won_" + sim.character] = 1 if won else 0
 	c["won_curses"] = sim.curses if won else 0
+	c["won_" + String(ActData.ACTS[sim.act]["id"])] = 1 if won else 0
+	c["act_n"] = sim.act + 1
 	c["runs"] = 1
 	return c
 
@@ -142,6 +144,12 @@ static func character_open(id: String, earned: Dictionary) -> bool:
 		if q["kind"] == "character" and q["target"] == id:
 			return earned.has(q["id"])
 	return true
+
+
+## True if act `act_i` (ActData.ACTS index) may be chosen: it has no unlock quest, or that quest is earned.
+static func act_open(act_i: int, earned: Dictionary) -> bool:
+	var q: String = ActData.ACTS[act_i]["unlock"]
+	return q == "" or earned.has(q)
 
 
 ## The quest that unlocks character `id` ({} if none).

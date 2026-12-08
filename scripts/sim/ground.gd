@@ -35,6 +35,8 @@ var rim_curve: float = 1.0
 var rim_grade: float = 1.0
 ## Radius of the rim's top, m: nothing on the map goes past it (EDGE_MARGIN inside it).
 var edge_radius: float = 0.0
+## Where the necromancer starts on this stage, m (the row's optional "start", else WorldData.START).
+var start: Vector2 = WorldData.START
 ## Feature indices per index square (row-major, index_side × index_side squares over ±HALF_SIZE).
 var index: Array[PackedInt32Array] = []
 ## Index squares per side.
@@ -59,6 +61,7 @@ func set_stage(row: Dictionary) -> void:
 	rim_height = row["rim_height"]
 	rim_curve = row["rim_curve"]
 	rim_grade = row["rim_grade"]
+	start = row.get("start", WorldData.START)
 	edge_radius = rim_start + Features.transition_run(rim_curve, rim_grade, rim_height)
 
 

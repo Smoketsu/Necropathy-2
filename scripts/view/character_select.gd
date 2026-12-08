@@ -3,7 +3,9 @@
 ## row (portrait, name, starting weapon, innate, line), and picking an open one starts the run with
 ## it and remembers it in the save. A locked character shows its quest and progress instead and
 ## cannot be picked. The remembered character has focus when the screen opens (keyboard, mouse and
-## gamepad focus move along the cards). View only.
+## gamepad focus move along the cards). Above the cards, the act choice (GDD §15.0 "Acts: Act II, the Black
+## Tide"): a button per ActData act, the chosen one pressed and remembered in the save; a locked act shows its
+## unlock quest's condition and progress and cannot be chosen. View only.
 class_name CharacterSelect
 extends MetaScreen
 
@@ -14,7 +16,8 @@ signal chosen(id: String)
 
 
 func _build() -> void:
-	heading.text = "Choose your necromancer"
+	heading.text = "Choose your act and necromancer"
+	_acts()
 	var centre := CenterContainer.new()
 	centre.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(centre)
@@ -27,6 +30,38 @@ func _build() -> void:
 		if focus == null or (row["id"] == save.character and not b.disabled):
 			focus = b
 	focus.call_deferred("grab_focus")
+
+
+## The act row: one toggle button per act (pressing an open one chooses it and saves).
+func _acts() -> void:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 16)
+	body.add_child(h)
+	var group := ButtonGroup.new()
+	var chosen_i: int = save.act_index()
+	for i in ActData.ACTS.size():
+		var ar: Dictionary = ActData.ACTS[i]
+		var open: bool = Quests.act_open(i, save.earned)
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = group
+		b.custom_minimum_size = U.ACT_BUTTON
+		b.disabled = not open
+		b.button_pressed = i == chosen_i
+		b.add_theme_font_size_override("font_size", U.SIZE_SMALL)
+		var lines := PackedStringArray(["%s: %s" % [ar["name"], ar["title"]]])
+		if open:
+			lines.append(String(ar["faction"]))
+		else:
+			var q: Dictionary = Quests.row(ar["unlock"])
+			lines.append("Locked: %s  %d / %d" % [q["text"], Quests.progress(q, {}, save.best, save.totals), int(q["value"])])
+		b.text = "\n".join(lines)
+		var id: String = ar["id"]
+		b.pressed.connect(func() -> void:
+			save.act = id
+			save.save())
+		h.add_child(b)
 
 
 func _card(parent: Control, row: Dictionary) -> Button:

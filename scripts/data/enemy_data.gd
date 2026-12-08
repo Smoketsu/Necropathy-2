@@ -50,9 +50,21 @@
 ##   shield    Dictionary  ShieldKit (the Shieldbearer): arc (half-angle of the shield's front, rad), block
 ##                         (share of a hit's damage that gets through the front, 0..1), turn (how fast the
 ##                         shield turns to face the necromancer, rad/s);
+##   keg       Dictionary  KegKit (the Powder Runner): fuse_range (m from the necromancer it lights its fuse), fuse (s
+##                         until the blast), fuse_slow (share of walking speed kept while lit, 0..1), radius (blast, m),
+##                         damage (HP to the necromancer), enemy_damage (HP to every other enemy in it), clear (feet this
+##                         high above the ground pass over it, m);
+##   barrage   Dictionary  TideMinibossKit (the Black Tide's minibosses): range (m, it throws within it), interval (s),
+##                         warn (s each mark shows), shape ("ring" or "lane"), damage (HP, once per mark), clear (feet
+##                         this high pass over it, m), stand (bool: it stops while the marks show); "ring": count (discs:
+##                         one on the necromancer, the rest around), spread (m from his spot to the ring), radius (disc,
+##                         m), optional spawn (kind id raised on each disc) and spawn_count; "lane": length, width (m);
 ##   elite     bool        an elite (GDD §7: a tougher variant, gold outline, always drops gold);
 ##   miniboss  bool        the depth's miniboss (the HUD shows its health bar);
-##   boss      bool        a depth boss (spawned by the Boss Gate, never by the timeline).
+##   boss      bool        a depth boss (spawned by the Boss Gate, never by the timeline);
+##   act       String      optional: the ActData id of the act the kind belongs to (absent = Act I's Covenant); the
+##                         autotest leaves another act's kinds out of its tallies while none spawned, the Codex
+##                         names the act.
 class_name EnemyData
 extends RefCounted
 
@@ -208,5 +220,187 @@ const KINDS: Array[Dictionary] = [
 		# Its shield takes 80% off hits from its front 126° (it turns at 1.5 rad/s to face the necromancer): flank it at
 		# speed, hit it from behind with ghosts, or use blasts and other hits that carry no direction.
 		"shield": {"arc": 1.1, "block": 0.2, "turn": 1.5},  # TUNING (not in GDD)
+	},
+	# --- Act II, the Black Tide (GDD §15.0 "Acts: Act II, the Black Tide") -------------------------------------
+	# PLACEHOLDERS: the three bosses run Sir Alaric's kit under a temporary name (PlaceholderBossKit) and the three
+	# minibosses the Cathedral Guardian's charge and slam, so the act plays end to end; the bosses agent replaces each
+	# row's "behaviour" (and numbers), keeping the ids, which the stage rows name.
+	{
+		"id": "crow", "name": "Captain Crow",  # N1's Smuggler's Cutter boss; the Smugglers' Cove's boss
+		"hp": 22000.0, "speed": 5.0, "contact_dps": 0.0, "xp": 150.0, "gold_chance": 1.0, "gold": 100,  # TUNING (not in GDD) PLACEHOLDER: Sir Alaric's
+		"radius": 1.4, "centre": 1.6, "sprite": "res://assets/sprites/tide/crow.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/placeholder_boss_kit.gd",  # TEMPORARY
+		"boss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD) PLACEHOLDER: Sir Alaric's
+		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD) PLACEHOLDER
+	},
+	{
+		"id": "marrec", "name": "Admiral Marrec",  # N1's Treasure Galleon boss; the Wrecked Fleet's boss
+		"hp": 22000.0, "speed": 4.5, "contact_dps": 0.0, "xp": 200.0, "gold_chance": 1.0, "gold": 150,  # TUNING (not in GDD) PLACEHOLDER: Marshal Vael's base
+		"radius": 1.4, "centre": 1.7, "sprite": "res://assets/sprites/tide/marrec.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/placeholder_boss_kit.gd",  # TEMPORARY
+		"boss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD) PLACEHOLDER
+		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD) PLACEHOLDER
+	},
+	{
+		"id": "vandermere", "name": "Captain Vandermere",  # N1's Maelstrom boss, the act's last
+		"hp": 30000.0, "speed": 3.5, "contact_dps": 0.0, "xp": 300.0, "gold_chance": 1.0, "gold": 200,  # TUNING (not in GDD) PLACEHOLDER: Seraphine's base
+		"radius": 1.4, "centre": 1.8, "sprite": "res://assets/sprites/tide/vandermere.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/placeholder_boss_kit.gd",  # TEMPORARY
+		"boss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD) PLACEHOLDER
+		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD) PLACEHOLDER
+	},
+	{
+		"id": "gorran", "name": "Bosun Gorran",  # N1's Cutter event boss; the Smugglers' Cove's miniboss
+		"hp": 1500.0, "speed": 4.2, "contact_dps": 14.0, "xp": 80.0, "gold_chance": 1.0, "gold": 8,  # TUNING (not in GDD) PLACEHOLDER: the Cathedral Guardian's
+		"radius": 0.9, "centre": 1.1, "sprite": "res://assets/sprites/tide/bosun_gorran.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/tide_miniboss_kit.gd",  # TUNING (not in GDD): its charge or slam and one move of its own
+		"miniboss": true, "act": "black_tide",
+		# The Ram: N1's ram longboat as his own charge down a wide lane.
+		"charge": {"min": 6.0, "max": 20.0, "telegraph": 1.0, "speed": 18.0, "length": 22.0, "width": 3.0, "damage": 14.0, "cooldown": 9.0},  # TUNING (not in GDD), the Cathedral Guardian's
+		# Keg Toss: five kegs land on and around the necromancer's spot after 1.2 s; keep moving and none is under him.
+		"barrage": {"range": 22.0, "interval": 7.0, "warn": 1.2, "shape": "ring", "count": 5, "spread": 4.5, "radius": 2.2, "damage": 12.0, "clear": 1.0, "stand": false},  # TUNING (not in GDD)
+	},
+	{
+		"id": "hollow_eye", "name": "Old Hollow-Eye",  # N1's Galleon miniboss; the Wrecked Fleet's
+		"hp": 1500.0, "speed": 4.2, "contact_dps": 14.0, "xp": 80.0, "gold_chance": 1.0, "gold": 8,  # TUNING (not in GDD) PLACEHOLDER
+		"radius": 1.0, "centre": 1.3, "sprite": "res://assets/sprites/tide/old_hollow_eye.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/tide_miniboss_kit.gd",  # TUNING (not in GDD): its charge or slam and one move of its own
+		"miniboss": true, "act": "black_tide",
+		# The Kraken's Wake: his slam's ring runs out along the ground (jump it).
+		"slam": {"range": 9.0, "windup": 1.0, "speed": 12.0, "max_radius": 18.0, "width": 1.0, "damage": 12.0, "jump_clear": 0.5, "cooldown": 8.0},  # TUNING (not in GDD), the Cathedral Guardian's
+		# Tentacle Lash: he stops, a 28 m lane runs from him through the necromancer for 1.2 s, then a tentacle slams down
+		# all of it (a hop does not clear it): step sideways out of the strip.
+		"barrage": {"range": 24.0, "interval": 6.5, "warn": 1.2, "shape": "lane", "length": 28.0, "width": 3.0, "damage": 16.0, "clear": 99.0, "stand": true},  # TUNING (not in GDD)
+	},
+	{
+		"id": "ghost_bosun", "name": "The Ghost Bosun",  # N1's Maelstrom miniboss
+		"hp": 1500.0, "speed": 4.2, "contact_dps": 14.0, "xp": 80.0, "gold_chance": 1.0, "gold": 8,  # TUNING (not in GDD) PLACEHOLDER
+		"radius": 0.7, "centre": 1.0, "sprite": "res://assets/sprites/tide/ghost_bosun.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/tide_miniboss_kit.gd",  # TUNING (not in GDD): its charge or slam and one move of its own
+		"miniboss": true, "act": "black_tide",
+		"charge": {"min": 6.0, "max": 20.0, "telegraph": 1.0, "speed": 18.0, "length": 22.0, "width": 3.0, "damage": 14.0, "cooldown": 9.0},  # TUNING (not in GDD), the Cathedral Guardian's
+		# The Whistle (N1: "whose whistle summons a spectral longboat"): six marks ring the necromancer at 7 m for 1.2 s,
+		# then a drowned deckhand climbs out of each (a light blow to one standing on a mark): his crew closes from all sides.
+		"barrage": {"range": 26.0, "interval": 11.0, "warn": 1.2, "shape": "ring", "count": 7, "spread": 7.0, "radius": 1.4, "damage": 6.0, "clear": 1.0, "stand": true, "spawn": "deckhand", "spawn_count": 1},  # TUNING (not in GDD)
+	},
+	# --- Act II's crew (GDD §15.0 "Black Tide kinds"): N1's Black Tide kinds and sprites, one per role of
+	# spawn_tide_data.gd, each set beside the Act I kind whose role it takes (the act's own +15% HP / +10% damage
+	# and the stage positions multiply them as they do the Covenant's).
+	{
+		"id": "deckhand", "name": "Deckhand",  # N1's Deckhand: the crew, cutlass and boots (fodder; the recruit's role)
+		"hp": 20.0, "speed": 4.6, "contact_dps": 8.0, "xp": 1.0, "gold_chance": 0.04, "gold": 1,  # TUNING (not in GDD), the recruit's, a touch faster
+		"radius": 0.45, "centre": 0.72, "sprite": "res://assets/sprites/tide/deckhand.png", "behaviour": "",  # TUNING (not in GDD), N1's sprite (40 px: 1.4 m)
+		"act": "black_tide",
+	},
+	{
+		"id": "reef_shark", "name": "Reef Shark",  # N1's Reef Shark (fast pack fodder; the zealot's role)
+		# The fastest fodder of the act (6 m/s), frail, in dense packs: a wall to cut through or outrun.
+		"hp": 12.0, "speed": 6.0, "contact_dps": 6.0, "xp": 0.7, "gold_chance": 0.03, "gold": 1,  # TUNING (not in GDD), the zealot's but faster
+		"radius": 0.4, "centre": 0.85, "sprite": "res://assets/sprites/tide/reef_shark.png", "behaviour": "",  # TUNING (not in GDD), N1's sprite (48 px: 1.7 m)
+		"act": "black_tide",
+	},
+	{
+		"id": "powder_runner", "name": "Powder Runner",  # N1's Powder Runner: a lit keg that blasts both sides
+		"hp": 14.0, "speed": 6.2, "contact_dps": 4.0, "xp": 1.0, "gold_chance": 0.05, "gold": 1,  # TUNING (not in GDD)
+		"radius": 0.45, "centre": 0.72, "sprite": "res://assets/sprites/tide/powder_runner.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/keg_kit.gd",
+		"act": "black_tide",
+		# It lights its fuse 2.5 m from the necromancer, slows to a quarter and blows 1 s later (3 m): at running pace he is
+		# 6+ m away by then. Hurts the necromancer about a crossbow bolt and a half; 30 to each enemy in it (a footman's third).
+		"keg": {"fuse_range": 2.5, "fuse": 1.0, "fuse_slow": 0.25, "radius": 3.0, "damage": 8.0, "enemy_damage": 30.0, "clear": 1.2},  # TUNING (not in GDD), N1 1 s fuse
+	},
+	{
+		"id": "musketeer", "name": "Musketeer",  # N1's Musketeer: ranged fodder, ordinary shots (the acolyte's role)
+		"hp": 28.0, "speed": 4.0, "contact_dps": 5.0, "xp": 3.0, "gold_chance": 0.08, "gold": 1,  # TUNING (not in GDD)
+		"radius": 0.45, "centre": 0.75, "sprite": "res://assets/sprites/tide/musketeer.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",
+		"act": "black_tide",
+		# One musket ball, fast (18 m/s) but after a long 1 s aim line that slows it to 30%: be moving across the line when it
+		# fires (no lead); chest high, so a slide passes under it.
+		"shot": {"range": 26.0, "interval": 4.0, "windup": 1.0, "aim_slow": 0.3, "speed": 18.0, "life": 2.0, "damage": 6.0, "radius": 0.3, "count": 1, "spread": 0.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "gunnery_mate", "name": "Gunnery Mate",  # N1's Gunnery Mate with a swivel gun (heavy ranged; the crossbowman's role)
+		"hp": 50.0, "speed": 3.6, "contact_dps": 6.0, "xp": 5.0, "gold_chance": 0.12, "gold": 2,  # TUNING (not in GDD)
+		"radius": 0.45, "centre": 0.75, "sprite": "res://assets/sprites/tide/gunnery_mate.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",
+		"act": "black_tide",
+		# Grapeshot: a fan of five slow balls (12 m/s, 8° apart) after a 1.1 s aim, short reach (~22 m): close in fast and
+		# pass to one side, or keep away; at 20 m the fan is ~11 m wide, so a step aside is not enough: run across it.
+		"shot": {"range": 18.0, "interval": 5.0, "windup": 1.1, "aim_slow": 0.2, "speed": 12.0, "life": 1.8, "damage": 4.0, "radius": 0.3, "count": 5, "spread": 0.14},  # TUNING (not in GDD)
+	},
+	{
+		"id": "boarding_bruiser", "name": "Boarding Bruiser",  # N1's Boarding Bruiser: slow, tough (the footman's role; the Reckoning's crowd)
+		"hp": 90.0, "speed": 3.6, "contact_dps": 15.0, "xp": 3.0, "gold_chance": 0.10, "gold": 2,  # TUNING (not in GDD), the footman's, a little tougher
+		"radius": 0.6, "centre": 1.0, "sprite": "res://assets/sprites/tide/boarding_bruiser.png", "behaviour": "",  # TUNING (not in GDD), N1's sprite (56 px: 2 m)
+		"act": "black_tide",
+	},
+	{
+		"id": "swashbuckler", "name": "Swashbuckler",  # N1's Swashbuckler: the duellist's rapier lunge (the templar's role)
+		"hp": 120.0, "speed": 4.4, "contact_dps": 12.0, "xp": 6.0, "gold_chance": 0.15, "gold": 2,  # TUNING (not in GDD)
+		"radius": 0.5, "centre": 0.8, "sprite": "res://assets/sprites/tide/swashbuckler.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",
+		"act": "black_tide",
+		# The Lunge: from 3-10 m she stops, shows a narrow 12 m lane for 0.8 s and lunges down it at 26 m/s, every 4.5 s:
+		# shorter, quicker and more often than a Templar's charge; a step sideways (or a hop: it is chest high) clears it.
+		"charge": {"min": 3.0, "max": 10.0, "telegraph": 0.8, "speed": 26.0, "length": 12.0, "width": 1.4, "damage": 10.0, "cooldown": 4.5},  # TUNING (not in GDD)
+	},
+	{
+		"id": "ghost_longboat", "name": "Ghost Longboat",  # N1's spectral longboat (the Ghost Bosun's), as the act's flier
+		"hp": 60.0, "speed": 4.2, "contact_dps": 10.0, "xp": 5.0, "gold_chance": 0.15, "gold": 2,  # TUNING (not in GDD)
+		"radius": 0.9, "centre": 0.75, "sprite": "res://assets/sprites/tide/ghost_longboat.png",  # TUNING (not in GDD), N1's sprite (74 px: 2.7 m long)
+		"behaviour": "res://scripts/sim/enemies/flier_kit.gd",
+		"act": "black_tide",
+		# It sails 4 m up, then shows a wide 24 m lane through the necromancer for 1.2 s and swoops down it: step out of it.
+		"charge": {"min": 5.0, "max": 18.0, "telegraph": 1.2, "speed": 14.0, "length": 24.0, "width": 2.4, "damage": 12.0, "cooldown": 7.0},  # TUNING (not in GDD)
+		"fly": {"height": 4.0, "low": 0.3, "dive": 12.0, "climb": 2.5, "shadow": 1.2},  # TUNING (not in GDD)
+	},
+	{
+		"id": "hull_crab", "name": "Hull Crab",  # N1's Hull Crab: an armoured front (the shieldbearer's role)
+		"hp": 160.0, "speed": 2.8, "contact_dps": 14.0, "xp": 6.0, "gold_chance": 0.2, "gold": 3,  # TUNING (not in GDD)
+		"radius": 0.8, "centre": 0.8, "sprite": "res://assets/sprites/tide/hull_crab.png",  # TUNING (not in GDD), N1's sprite (56 px wide: 2 m)
+		"behaviour": "res://scripts/sim/enemies/shield_kit.gd",
+		"act": "black_tide",
+		# Its shell takes 85% off hits from its front 150°, but it turns slowly (1 rad/s): circle it at speed.
+		"shield": {"arc": 1.3, "block": 0.15, "turn": 1.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "boatswain", "name": "Boatswain",  # N1's Boatswain: the bellow that drives the crew (the banner bearer's role)
+		"hp": 110.0, "speed": 3.8, "contact_dps": 8.0, "xp": 6.0, "gold_chance": 0.25, "gold": 3,  # TUNING (not in GDD)
+		"radius": 0.5, "centre": 0.75, "sprite": "res://assets/sprites/tide/boatswain.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/banner_kit.gd",
+		"act": "black_tide",
+		# Every other enemy within 8 m closes 35% faster while he lives (a wider, milder push than the Banner Bearer's).
+		"aura": {"radius": 8.0, "haste": 0.35, "pulse": 1.6},  # TUNING (not in GDD)
+	},
+	{
+		"id": "voodoo_navigator", "name": "Voodoo Navigator",  # N1's Voodoo Navigator: curses the ground (the inquisitor's role)
+		"hp": 40.0, "speed": 3.8, "contact_dps": 6.0, "xp": 4.0, "gold_chance": 0.10, "gold": 2,  # TUNING (not in GDD)
+		"radius": 0.45, "centre": 0.8, "sprite": "res://assets/sprites/tide/voodoo_navigator.png",  # TUNING (not in GDD), N1's sprite
+		"behaviour": "res://scripts/sim/enemies/holy_ground_kit.gd",
+		"act": "black_tide",
+		# A cursed circle where the necromancer stood fills for 1.5 s (N1's mark), then festers for 4 s: hop it or go around.
+		"zone": {"range": 18.0, "interval": 6.0, "windup": 1.5, "aim_slow": 0.3, "radius": 2.8, "life": 4.0, "dps": 12.0, "jump_clear": 0.5, "cap": 10},  # TUNING (not in GDD), N1 1.5 s
+	},
+	{
+		"id": "elite_bruiser", "name": "Iron-Shod Bruiser",  # GDD §7 elite: a boarding bruiser that stamps the deck (the shielded footman's slot)
+		"hp": 400.0, "speed": 3.6, "contact_dps": 16.0, "xp": 15.0, "gold_chance": 1.0, "gold": 8,  # TUNING (not in GDD); elites always drop gold (GDD §7)
+		"radius": 0.65, "centre": 1.0, "sprite": "res://assets/sprites/tide/elite_bruiser.png",  # TUNING (not in GDD), N1's sprite with a gold outline (GDD §7)
+		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",
+		"elite": true, "act": "black_tide",
+		# The Stamp: within 7 m it stops for 1 s, then a ring runs out 14 m along the ground: jump it.
+		"slam": {"range": 7.0, "windup": 1.0, "speed": 11.0, "max_radius": 14.0, "width": 1.0, "damage": 12.0, "jump_clear": 0.5, "cooldown": 7.0},  # TUNING (not in GDD)
+	},
+	{
+		"id": "elite_runner", "name": "Powder Hauler",  # GDD §7 elite: a fast runner with the "splitting" modifier (the splitting purifier's slot)
+		"hp": 140.0, "speed": 6.8, "contact_dps": 12.0, "xp": 12.0, "gold_chance": 1.0, "gold": 6,  # TUNING (not in GDD); elites always drop gold (GDD §7)
+		"radius": 0.5, "centre": 0.75, "sprite": "res://assets/sprites/tide/elite_runner.png",  # TUNING (not in GDD), N1's Powder Runner with a gold outline (GDD §7)
+		"behaviour": "res://scripts/sim/enemies/covenant_kit.gd",
+		"elite": true, "act": "black_tide",
+		# Killed, it spills four Powder Runners, each with its own lit-on-contact keg: kill it far from you, or run.
+		"split": {"kind": "powder_runner", "count": 4},  # TUNING (not in GDD)
 	},
 ]

@@ -17,19 +17,22 @@ const S := preload("res://scripts/data/stat_data.gd")
 const RIDE_GRADE: float = 0.55  # TUNING (not in GDD), owner Dec 4, 2026: walls are not ground
 ## Landmark kinds placed first, anywhere on the floor (everything else keeps clear of them; the long
 ## slide lines go first, or the scattered flow chains leave them no straight run).
-const LANDMARKS: Array[String] = ["line", "hill"]  # TUNING (not in GDD)
+## A whirlpool is the first landmark and stands on the Boss Gate (its centre), not anywhere (MapGen._landmarks()).
+const LANDMARKS: Array[String] = ["whirlpool", "line", "hill"]  # TUNING (not in GDD), "whirlpool" added for Act II (none in Act I: no draw)
 ## Flow kinds, placed in chains: each one's entry lies FLOW_GAP past the last one's exit, turned by
 ## up to FLOW_TURN, so a run through the park leads from feature to feature.
 ## Listed largest first (MapGen takes them round-robin in this order, so the big ones find room).
-const FLOW_KINDS: Array[String] = ["halfpipe", "rollers", "ramp", "gap", "bowl", "quarter"]  # TUNING (not in GDD)
-## Every kind MapGen knows, in the order the autotest prints them.
-const FEATURE_ORDER: Array[String] = ["hill", "line", "halfpipe", "quarter", "bowl", "rollers", "gap", "ramp"]  # TUNING (not in GDD)
+const FLOW_KINDS: Array[String] = ["halfpipe", "rollers", "ramp", "gap", "bowl", "quarter", "trench"]  # TUNING (not in GDD), "trench" added last for Act II (none in Act I: same order)
+## Every kind MapGen knows, in the order the autotest prints them (the kinds after the first eight print only where placed).
+const FEATURE_ORDER: Array[String] = ["hill", "line", "halfpipe", "quarter", "bowl", "rollers", "gap", "ramp", "trench", "whirlpool"]  # TUNING (not in GDD)
 ## Distance from one flow feature's exit to the next one's entry, m (min, max).
 const FLOW_GAP: Vector2 = Vector2(14.0, 34.0)  # TUNING (not in GDD)
 ## Most a flow chain turns from one feature to the next, rad.
 const FLOW_TURN: float = 0.7  # TUNING (not in GDD)
 ## Tries to continue a chain before the next feature starts a new chain at a random spot, count.
 const FLOW_TRIES: int = 60  # TUNING (not in GDD)
+## Most an "inward" landmark (a line down from the cliffs) turns away from heading straight at the centre, rad.
+const INWARD_TURN: float = 0.35  # TUNING (not in GDD)
 ## Flat arena around the start where no feature stands and the hills are flattened, m (radius).
 const START_ARENA: float = 34.0  # TUNING (not in GDD)
 ## Flat arena around the Boss Gate, m (radius).
@@ -69,6 +72,14 @@ const SHAPES: Dictionary = {
 	# An ordinary ramp: under the M0 range (14-20 m tall, 50-85 m long), its back now at least
 	# 1.5 × height / RIDE_GRADE long (was 16-25 m).
 	"ramp": {"height": Vector2(10.0, 15.0), "length": Vector2(45.0, 70.0), "back": Vector2(28.0, 40.0), "width": Vector2(20.0, 30.0), "edge": 7.0},  # TUNING (not in GDD)
+	# A trench dug into the floor (Act II: tide channels, a split hull): a wide curve (radius 12 m) so a 2.5-3.5 m deep
+	# channel's walls stay near riding grade at the lip (~0.8 at 3.5 m), ends ramped at RIDE_GRADE or gentler.
+	"trench": {"depth": Vector2(2.5, 3.5), "length": Vector2(60.0, 90.0), "floor": Vector2(3.0, 5.0), "curve": 12.0, "grade": 2.2, "ramp": 14.0},  # TUNING (not in GDD)
+	# The Maelstrom's basin (one, on the Boss Gate): 17 m deep over ~110 m (the basin's own grade at most ~0.23), two
+	# spiral ridges 1.5 m high winding three times (their radial grade ~0.26, 3 m crest to trough: the troughs hold
+	# mist and read as a spiral; ridden round they are banked turns down), three exit lanes.
+	"whirlpool": {"radius": 135.0, "depth": 17.0, "floor": 24.0, "arms": 2.0, "ridge": 1.5, "turns": 3.0, "ridge_in": 14.0, "ridge_out": 18.0,
+		"lanes": 3.0, "lane_width": 0.32},  # TUNING (not in GDD)
 }
 ## The first ordinary ramp's top lies this far from the start, m (min, max): a slide close to where
 ## the run begins, as on the M0 map (far ramps pulled the bot away from its kills).

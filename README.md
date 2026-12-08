@@ -14,7 +14,8 @@ Bells, the Ferryman, the Boss Gate and 40 relics, a compass strip and a full map
 the Covenant's enemy kinds on a spawn timeline (fodder in dense Zealot packs, ranged with the Acolyte's bursts, the
 flying Censer Angel, the Shieldbearer's front, heavy, the Radiant Inquisitor's holy ground, the
 Banner Bearer's aura, elites, the Cathedral Guardian miniboss),
-Sir Alaric, the Reckoning, the HUD and the bot. More content plugs in as described in
+Sir Alaric, the Reckoning, the HUD and the bot, and a second act, **Act II, the Black Tide** (the Smugglers' Cove,
+the Wrecked Fleet, the Maelstrom; unlocked by clearing Act I, chosen on the character screen; see "Acts" below). More content plugs in as described in
 [`docs/m1/EXTENDING.md`](docs/m1/EXTENDING.md).
 
 ![The HUD in the Web build](docs/m1/hud.png)
@@ -55,7 +56,7 @@ godot                                              # play (opens scenes/main.tsc
 godot -- --bot                                     # watch the autotest bot play in the 3D view
 godot --headless -- --selfcheck                    # movement asserts; exit code 1 on any failure
 godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=600] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T]
-godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god] [--stages=3] [--stage=N] [--curses=N] [--character=ID]
+godot --headless --fixed-fps 60 -- --autotest --seed=1 [--seconds=840] [--weapons=a,b] [--tomes=a,b] [--evolve-at=T] [--boss-at=T] [--god] [--stages=3] [--stage=N] [--act=N] [--curses=N] [--character=ID]
 ```
 
 The game opens on a small **title screen** (Play, Arsenal, Ossuary, Quests, Codex, Settings, the Soul Ash held, the seed
@@ -74,9 +75,41 @@ panel (the stage reached, time, level, kills, gold, any quests completed and unl
 the quests advanced); Restart (or R) starts a new run on the next
 seed, Title goes back to the title screen. `--boss-at=T` opens each stage's gate T s into it, `--stage=N` starts the
 view's run on stage N and `--portal` opens its portal at once (testing). Stages get harder through one path
-(`stage_data.gd`): enemy and boss HP ×1 / ×2.5 / ×6 (GDD §8), all damage to the necromancer ×1 / ×1.3 / ×1.6, spawn
+(`act_data.gd` `POSITIONS`, composed into the played row by `Sim.stage_row()`): enemy and boss HP ×1 / ×2.5 / ×6 (GDD §8), all damage to the necromancer ×1 / ×1.3 / ×1.6, spawn
 rates ×1 / ×1.15 / ×1.3, and the spawn timeline read 0 / 2:00 / 3:30 further on (a harder mix, earlier elites and
 miniboss); the Curse stacks on top through its own path.
+
+### Acts (GDD §15.0 "Acts: Act II, the Black Tide")
+
+A run plays one **act**: three stages, its own spawn timeline and bosses (`scripts/data/act_data.gd`). **Act I, the
+Crimson Covenant** (the Graveyard, the Crimson March, the Sanctum) is always open; **Act II, the Black Tide** opens
+once "Act I Ended" is earned (the Sanctum's portal) and is a step tougher at each position (HP ×1.15, damage ×1.1)
+and pays Soul Ash ×1.25. The act is chosen with the buttons above the character cards and remembered in the save.
+Act II's three maps reimagine the first game's ship decks as open places to ride:
+
+- **The Smugglers' Cove**: dusk on a beach ringed by 55 m sea cliffs; dunes (low hills and wide rollers), the beached
+  hull (a short deep half-pipe with its ribs along the lips), three tide channels (shallow trenches) and two long
+  slide lines coming down from the cliffs' foot; sea fog, lanterns, barrels, nets, anchors, a rowboat.
+- **The Wrecked Fleet**: a storm-dark shore of broken galleons; tilted decks as wide crisp-sided ramps and
+  quarter-pipes (guns and plating along them), the split hull as one long deep trench lined with ribs, cannon
+  craters as small deep bowls; rain, lightning in the sky and on the ground, gold glinting on the sand (view only).
+- **The Maelstrom**: the sea floor laid bare round a whirlpool 270 m across and 17 m deep, its two spiral banks to
+  ride round and down (straight down they are rollers) and three clear lanes up its sides; the Boss Gate stands at
+  its heart and the run starts on the outer ring; a wall of standing water on the rim, a vortex sky.
+
+Act II's timeline (`spawn_tide_data.gd`) fields the Black Tide's own kinds, one per role, each set beside the Act I kind
+whose role it takes (GDD §15.0 "Black Tide kinds"): Deckhands (fodder), packs of Reef Sharks (fast fodder), Powder
+Runners (`KegKit`: a keg lit 2.5 m from the necromancer blows 1 s later on him and its own crowd; keep moving),
+Musketeers (one fast ball after a long aim), Gunnery Mates (a short-range grapeshot fan), Boarding Bruisers (the heavy,
+and the Reckoning's crowd with Deckhands and Powder Runners), Swashbucklers (a short quick lunge), Ghost Longboats
+(the flier: sails 4 m up, swoops down a lane), Hull Crabs (a slow-turning armoured front: circle them), Boatswains
+(a haste aura), Voodoo Navigators (cursed ground) and two gold-outlined elites, the Iron-Shod Bruiser (a stamp ring to
+jump) and the Powder Hauler (spills four Powder Runners). The minibosses (`TideMinibossKit`) each add one telegraphed
+move to the Cathedral Guardian's charge or slam: Bosun Gorran's Keg Toss (five discs on and around the necromancer),
+Old Hollow-Eye's Tentacle Lash (a 28 m lane from him through the necromancer) and the Ghost Bosun's Whistle (seven
+marks round the necromancer, a drowned deckhand climbing out of each). Captain Crow, Admiral Marrec and Captain
+Vandermere fight with Sir Alaric's kit (`PlaceholderBossKit`) until their own kits land. `--act=2` plays Act II in the autotest and the view (`--stage=` /
+`--stages=` are positions in the act); the debug menu has a row of stage buttons per act; the Web page takes `?act=2`.
 
 ## Sound
 
@@ -116,7 +149,8 @@ Sci-Fi Sounds, Interface Sounds, RPG Audio, Digital Audio, Foley Sounds, Music J
 `player_death`, `player_hurt` (+`_2`), `priest_ward`, `reckoning`, `rogue_dash` (+`_2`), `shadow_blast`, `siphon_hit`
 (+`_2`), `spear_cast` (+`_2`), `spear_hit` (+`_2`, `_3`), `ui_back`, `ui_confirm`, `ui_hover`, `ult_decree`,
 `warrior_bash` (+`_2`), `xp_pickup` (+`_2`, `_3`). The songs in `assets/audio/music/` (`graveyard.ogg`,
-`crimson_march.ogg`, `barrow_fields.ogg`) were composed by N1's `tools/audio/compose.py` and rendered with the
+`crimson_march.ogg`, `barrow_fields.ogg`, and Act II's `cutter.ogg` "Fog on the Cutter", `galleon.ogg` "Broadside",
+`maelstrom.ogg` "Dead Men's Oath", one per Act II stage through `SoundData.STAGE_MUSIC`) were composed by N1's `tools/audio/compose.py` and rendered with the
 GeneralUser GS soundfont (free licence, as in N1). Loop points from N1's `SongData.LOOPS`.
 
 ## Settings
@@ -305,6 +339,8 @@ scripts/data/                       every tunable number, no logic
   combat_data.gd                    enemy pool and contact, spawn ring, shot pool, stuck check
   world_data.gd                     the hill waves, the bounding square, flat arenas, the terrain mesh's resolution
   stage_data.gd                     one row per stage: the disc and rim, feature counts, ground colours
+  act_data.gd                       the acts: three stages each, timeline, unlock quest, per-position and per-act multipliers
+  spawn_tide_data.gd                Act II's spawn timeline (the Black Tide's kinds, one row per role)
   atmosphere_data.gd                one row per stage id: fog, sky, light, ground tones, hollow mist, motes (view only)
   map_data.gd                       map generation (feature shapes, flow chains, placement) and the points of interest's numbers
   relic_data.gd                     the 40 relics: one row each, rarity odds, triggered-relic numbers
@@ -358,7 +394,11 @@ scripts/sim/                        the simulation (headless)
   map_object.gd                     the base of points of interest
   portal.gd                         the portal the stage's boss leaves: walk in for the next stage (or victory)
   map_gen.gd                        the seeded layout: hill phases, arenas, landmarks, flow chains, point-of-interest placement
-  features.gd                       the height of one terrain feature (ramp, line, half-pipe, rollers, quarter, bowl, gap, hill)
+  features.gd                       the height of one terrain feature (ramp, line, half-pipe, rollers, quarter, bowl, gap, hill,
+                                    trench, whirlpool)
+  enemies/placeholder_boss_kit.gd   TEMPORARY: Act II's three bosses on Sir Alaric's kit until their own kits land
+  enemies/keg_kit.gd                the Powder Runner: a fuse lit near the necromancer, a blast on him and the crowd
+  enemies/tide_miniboss_kit.gd      the Black Tide minibosses: CovenantKit plus one barrage (ring of discs or a lane)
   soul_font.gd, coffin.gd, grave_mound.gd, boss_gate.gd   the points of interest
   poi_gen.gd                        places the later points of interest from its own seeded stream (MapGen's _spot() rules)
   evo_altar.gd                      Evolution Altar: E with a Ready weapon starts the challenge; a win evolves one
@@ -428,6 +468,8 @@ scripts/view/card_screen.gd         the level-up cards
 scripts/view/results_panel.gd       the end-of-run panel
 scripts/view/clutter.gd             hashed ground clutter (one MultiMesh per sprite), decoration only; its gravestones, standing
                                     stones and dead trees also as 3D props (one MultiMesh per model and 50 m square)
+scripts/view/feature_props.gd       billboards along a feature kind's lips (StageData "lip_props": hull ribs, crater lips); Atmosphere also
+                                    builds the Maelstrom's wall of standing water (shaders/water_wall.gdshader)
 scripts/view/speed_streaks.gd       additive wind lines at the screen edges
 scripts/view/input_setup.gd         the input map, added at startup
 shaders/                            upright billboard, additive soul-teal ghost, ghost model (teal rim), crowd model / corpse
@@ -475,8 +517,19 @@ assets/sprites/, assets/icons/      N1 sprites (necromancer, the summons, the Co
                                     spawn_of_the_deep, leviathan, powder_wraith, magazine_lord, bound_succubus,
                                     lilim_matriarch, mender; and the Profane Bishop, `summons/bishop.png` copied as
                                     `sprites/profane_bishop.png` (its icon `icons/profane_bishop.png`, same name)
+                                    Act II (Dec 7), unchanged from N1 (`Vampire-Survivors-Clone-Lol/assets/sprites/`):
+                                    `sprites/tide/` crow, marrec, vandermere, bosun_gorran, old_hollow_eye, ghost_bosun,
+                                    deckhand, reef_shark, powder_runner, musketeer, gunnery_mate, boarding_bruiser,
+                                    swashbuckler, ghost_longboat, hull_crab, boatswain, voodoo_navigator (corsair/);
+                                    `tide/elite_bruiser.png` and `tide/elite_runner.png` are boarding_bruiser and
+                                    powder_runner with a 2 px gold outline added (as Act I's elites); `sprites/clutter/tide_<name>.png` from obstacles/ (deck_barrels_s,
+                                    crates_s, net_pile_s, anchor_monument_s, deck_cannon_l,
+                                    wreck_plate_s, crate_stack_s, wreck_ribs_s, wreck_ribs_l,
+                                    coral_pillar_s, crater_rim_s, sea_rock_l, stone_lantern_lit,
+                                    barnacle_pillar_s, drowned_idol_s, skull_pillar_s), structures/
+                                    smuggler_cache, decals/harbour_mudflats_kelp, harbour_mudflats_shells
 assets/fonts/                       Jersey 10 (OFL, licence beside it)
-assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and three of its songs (see Sound)
+assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and six of its songs (see Sound)
 ```
 
 ### The run (M1)
@@ -700,7 +753,9 @@ walked under 1 m in 3 s, or the necromancer itself moving under 1 m of path in 3
 early if the necromancer dies or the last stage's portal is taken. It plays stage 1 only unless
 `--stages=N` (N stages from the start one; the default length becomes N × 14:00; the bot walks into each portal);
 `--stage=N` starts on stage N with a mid-run build (22 levels and 120 gold per earlier stage, the bot picking the
-cards). `--boss-at=T` opens each stage's Boss Gate T s into the stage (the bot then fights the boss: it circles
+cards). `--act=N` plays act N (1 = Act I, the default; 2 = Act II, the Black Tide), with `--stage` / `--stages` as
+positions within it; an Act II summary has an `act:` line and its kinds in the tallies (Act I's summaries are as
+before: they print no act line and leave Act II's kinds out). `--boss-at=T` opens each stage's Boss Gate T s into the stage (the bot then fights the boss: it circles
 it, steps out of charge lanes and out of any strike mark it stands in, toward the nearest uncovered point or a
 Judgment's safe disc). `--stage=2 --boss-at=30 --seconds=240` and `--stage=3 --boss-at=30 --seconds=300` exercise
 Marshal Vael's and Seraphine's fights. One `stage:` line per stage reached: `stage: <id> entered=… boss_at=…
@@ -722,7 +777,10 @@ activates N of them (map order), the first at 60 s and then every 45 s (`curses:
 visited (no walk; the bot shops his offer: whatever it can afford, then Leave), the crash checks of the new points of
 interest (`world_pois:` line). The `world_kinds:` line counts the Dec 7 kinds' own moves (ground strikes that passed
 under a high Censer Angel, its swoops and their damage, the Shieldbearer's blocked and flanked hits, the Acolyte's
-bursts); `relics2:` the Dec 7 relics' effects.
+bursts); `relics2:` the Dec 7 relics' effects. `tide_kinds:` (printed once any Black Tide kind spawned, so never in an
+Act I summary) gives each Black Tide kind killed/spawned and its kit's counts: kegs lit and blown with their damage to
+the necromancer and the crowd, swoops, blocked hits, cursed zones, hurried enemy-seconds, volleys / charges / slams, and
+each miniboss's barrages and the crew it raised.
 
 The bot commits to a build: it fills its weapon slots, takes only the held weapons' paired tomes
 (another tome only into a slot no paired tome will need), then levels the held weapons (the highest

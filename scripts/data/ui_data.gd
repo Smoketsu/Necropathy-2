@@ -137,6 +137,8 @@ const META_ICON: float = 40.0  # TUNING (not in GDD)
 const META_NAME_WIDTH: float = 300.0  # TUNING (not in GDD)
 ## Width of a quest's progress bar, px.
 const QUEST_BAR_WIDTH: float = 180.0  # TUNING (not in GDD)
+## Size of one act button on the character screen (the act choice above the cards), px.
+const ACT_BUTTON: Vector2 = Vector2(380, 56)  # TUNING (not in GDD)
 ## Size of one character card on the character screen, px.
 const CHARACTER_CARD: Vector2 = Vector2(240, 340)  # TUNING (not in GDD)
 ## Portrait height on a character card, px (the sprite scaled with nearest filtering).

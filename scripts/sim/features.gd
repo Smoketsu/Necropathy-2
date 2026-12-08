@@ -26,7 +26,14 @@ extends RefCounted
 ##     lane toward heading (`notch` half-angle rad, `exit` length) so nothing is trapped inside;
 ##   GAP: a kicker (`kick`, `kick_len`), a `gap` with a pit `pit` deep, then a landing `land` high
 ##     whose descent runs `land_len`; `width`, `edge`;
-##   HILL: a landmark: a smooth bump `height` high, radius `length` along heading, `width` / 2 across.
+##   HILL: a landmark: a smooth bump `height` high, radius `length` along heading, `width` / 2 across;
+##   TRENCH: a channel dug `depth` into the ground along heading for `length`, a flat `floor` half-width,
+##     curved walls (`curve`, `grade`) back up to the ground on both sides, and end ramps `ramp` long
+##     (rideable in and out; a tide channel, a split hull);
+##   WHIRLPOOL: a great basin around `top`: a flat `floor` radius at `depth` below the ground, rising to it at
+##     `radius`, cut by `arms` spiral ridges `ridge` high winding `turns` times from the floor to the lip (banked
+##     turns to ride round and down; ridden straight down they are rollers), broken by `lanes` straight radial
+##     exit lanes `lane_width` rad wide where the ridges fade out (the lines up its sides).
 enum Kind {
 	RAMP,  ## an ordinary ramp
 	LINE,  ## a long slide line ending in a kicker
@@ -36,6 +43,8 @@ enum Kind {
 	BOWL,  ## a dug bowl with an exit lane
 	GAP,  ## a kicker, a gap, a landing
 	HILL,  ## a landmark hill or ridge
+	TRENCH,  ## a dug channel with curved walls and ramped ends
+	WHIRLPOOL,  ## a great spiralling basin (the Maelstrom)
 }
 
 const MD := preload("res://scripts/data/map_data.gd")
@@ -56,6 +65,10 @@ static func height(f: Dictionary, x: float, z: float) -> float:
 			return _bowl(f, along, -dx * dir.y + dz * dir.x)
 		Kind.GAP:
 			return _gap(f, along, across)
+		Kind.TRENCH:
+			return _trench(f, along, across)
+		Kind.WHIRLPOOL:
+			return _whirlpool(f, dx, dz)
 		Kind.HILL:
 			var q: float = Vector2(along / float(f["length"]), across / (float(f["width"]) * 0.5)).length()
 			return float(f["height"]) * (1.0 + cos(PI * q)) * 0.5 if q < 1.0 else 0.0
@@ -127,6 +140,38 @@ static func _bowl(f: Dictionary, along: float, side: float) -> float:
 	var angle: float = absf(atan2(side, along))
 	var lane: float = 1.0 - smoothstep(float(f["notch"]), float(f["notch"]) + float(f["notch_blend"]), angle)
 	return lerpf(steep, gentle, lane)
+
+
+## A trench: dug `depth` along 0..length, its walls curving back up to the ground, its ends ramped.
+static func _trench(f: Dictionary, along: float, across: float) -> float:
+	var length: float = f["length"]
+	if along <= 0.0 or along >= length:
+		return 0.0
+	var depth: float = f["depth"]
+	var s: float = across - float(f["floor"])
+	if s >= transition_run(f["curve"], f["grade"], depth):
+		return 0.0
+	var ramp: float = f["ramp"]
+	var e: float = smoothstep(0.0, ramp, along) * (1.0 - smoothstep(length - ramp, length, along))
+	return (transition(s, f["curve"], f["grade"], depth) - depth) * e
+
+
+## A whirlpool basin around its anchor (dx, dz from it): the bowl, its spiral ridges and its clear exit lanes.
+static func _whirlpool(f: Dictionary, dx: float, dz: float) -> float:
+	var r: float = sqrt(dx * dx + dz * dz)
+	var rad: float = f["radius"]
+	if r >= rad:
+		return 0.0
+	var fl: float = f["floor"]
+	var h: float = -float(f["depth"]) * (1.0 - smoothstep(fl, rad, r))
+	var band: float = smoothstep(fl, fl + float(f["ridge_in"]), r) * (1.0 - smoothstep(rad - float(f["ridge_out"]), rad, r))
+	if band <= 0.0:
+		return h
+	var theta: float = atan2(dz, dx)
+	var phase: float = float(f["arms"]) * theta + TAU * float(f["turns"]) * (r - fl) / (rad - fl)
+	var lanes: float = f["lanes"]
+	var clear: float = 1.0 - smoothstep(cos(float(f["lane_width"]) * lanes * 0.5), 1.0, cos(lanes * (theta - float(f["heading"]))))
+	return h + float(f["ridge"]) * sin(phase) * band * clear
 
 
 ## A gap: kicker, pit, landing.
