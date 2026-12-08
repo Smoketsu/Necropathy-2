@@ -55,7 +55,8 @@
 ##   boss      bool        a depth boss (spawned by the Boss Gate, never by the timeline);
 ##   act       String      optional: the ActData id of the act the kind belongs to (absent = Act I's Covenant); the
 ##                         autotest leaves another act's kinds out of its tallies while none spawned, the Codex
-##                         names the act.
+##                         names the act;
+##   codex     String      optional: one line of what it does, shown after its place on its Codex entry.
 class_name EnemyData
 extends RefCounted
 
@@ -213,35 +214,47 @@ const KINDS: Array[Dictionary] = [
 		"shield": {"arc": 1.1, "block": 0.2, "turn": 1.5},  # TUNING (not in GDD)
 	},
 	# --- Act II, the Black Tide (GDD §15.0 "Acts: Act II, the Black Tide") -------------------------------------
-	# PLACEHOLDERS: the three bosses run Sir Alaric's kit under a temporary name (PlaceholderBossKit) and the three
-	# minibosses the Cathedral Guardian's charge and slam, so the act plays end to end; the bosses agent replaces each
-	# row's "behaviour" (and numbers), keeping the ids, which the stage rows name.
+	# The three bosses have their own kits (CrowKit, MarrecKit, VandermereKit). PLACEHOLDERS: the three minibosses run the
+	# Cathedral Guardian's charge and slam, so the act plays end to end.
 	{
-		"id": "crow", "name": "Captain Crow",  # N1's Smuggler's Cutter boss; the Smugglers' Cove's boss
-		"hp": 22000.0, "speed": 5.0, "contact_dps": 0.0, "xp": 150.0, "gold_chance": 1.0, "gold": 100,  # TUNING (not in GDD) PLACEHOLDER: Sir Alaric's
+		"id": "crow", "name": "Captain Crow",  # N1's Smuggler's Cutter boss (the Gull King); the Smugglers' Cove's boss
+		# HP is the base before the stage's hp_mult (×1.15 at Act II's first position: 25,300), Sir Alaric's base: the act's
+		# own ×1.15 makes him the step tougher. Contact damage 0: his cutlass is his own (CrowKit). Kit numbers: CrowData.
+		"hp": 22000.0, "speed": 5.4, "contact_dps": 0.0, "xp": 150.0, "gold_chance": 1.0, "gold": 100,  # TUNING (not in GDD); a quicker walk than Sir Alaric's 5.0 (a duelist)
 		"radius": 1.4, "centre": 1.6, "sprite": "res://assets/sprites/tide/crow.png",  # TUNING (not in GDD), N1's sprite
-		"behaviour": "res://scripts/sim/enemies/placeholder_boss_kit.gd",  # TEMPORARY
+		"behaviour": "res://scripts/sim/enemies/crow_kit.gd",
 		"boss": true, "act": "black_tide",
-		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD) PLACEHOLDER: Sir Alaric's
-		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD) PLACEHOLDER
+		"codex": "A fast duelist: lunges, leaps onto you, strings of powder barrels; below half his Fire Ship burns lines across the beach.",  # TUNING (not in GDD)
+		# Cutlass Lunge: a short-warned lane, then a fast dash; step out of it sideways.
+		"charge": {"min": 5.0, "max": 24.0, "telegraph": 0.9, "speed": 30.0, "length": 26.0, "width": 2.6, "damage": 18.0, "cooldown": 5.0},  # TUNING (not in GDD)
+		# His leap's landing shockwave (CrowKit starts it): jump it. Range -1: he never slams on his own.
+		"slam": {"range": -1.0, "windup": 0.0, "speed": 14.0, "max_radius": 20.0, "width": 1.0, "damage": 14.0, "jump_clear": 0.5, "cooldown": 0.0},  # TUNING (not in GDD)
+		# His pistol: one ball at the chest every 4 s within 24 m (slide under it or step aside).
+		"shot": {"range": 24.0, "interval": 4.0, "windup": 0.7, "aim_slow": 0.6, "speed": 20.0, "life": 2.0, "damage": 10.0, "radius": 0.35, "count": 1, "spread": 0.0},  # TUNING (not in GDD)
 	},
 	{
-		"id": "marrec", "name": "Admiral Marrec",  # N1's Treasure Galleon boss; the Wrecked Fleet's boss
-		"hp": 22000.0, "speed": 4.5, "contact_dps": 0.0, "xp": 200.0, "gold_chance": 1.0, "gold": 150,  # TUNING (not in GDD) PLACEHOLDER: Marshal Vael's base
+		"id": "marrec", "name": "Admiral Marrec",  # N1's Treasure Galleon boss (the Sea Wolf); the Wrecked Fleet's boss
+		# HP is the base before the stage's hp_mult (×2.875 at Act II's second position: 63,250), Marshal Vael's base.
+		# Contact damage 0: her cutlass is her own (MarrecKit). Kit numbers: MarrecData.
+		"hp": 22000.0, "speed": 4.5, "contact_dps": 0.0, "xp": 200.0, "gold_chance": 1.0, "gold": 150,  # TUNING (not in GDD)
 		"radius": 1.4, "centre": 1.7, "sprite": "res://assets/sprites/tide/marrec.png",  # TUNING (not in GDD), N1's sprite
-		"behaviour": "res://scripts/sim/enemies/placeholder_boss_kit.gd",  # TEMPORARY
+		"behaviour": "res://scripts/sim/enemies/marrec_kit.gd",
 		"boss": true, "act": "black_tide",
-		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD) PLACEHOLDER
-		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD) PLACEHOLDER
+		"codex": "Commands the guns: broadsides in lanes (stand in the gaps), mortar barrages, a low chain shot to hop; Gold Fever brings her marines.",  # TUNING (not in GDD)
+		# Rapier Lunge: a lane, then a dash; step out of it.
+		"charge": {"min": 6.0, "max": 22.0, "telegraph": 1.0, "speed": 24.0, "length": 28.0, "width": 2.4, "damage": 20.0, "cooldown": 7.0},  # TUNING (not in GDD)
 	},
 	{
 		"id": "vandermere", "name": "Captain Vandermere",  # N1's Maelstrom boss, the act's last
-		"hp": 30000.0, "speed": 3.5, "contact_dps": 0.0, "xp": 300.0, "gold_chance": 1.0, "gold": 200,  # TUNING (not in GDD) PLACEHOLDER: Seraphine's base
+		# HP is the base before the stage's hp_mult (×6.9 at Act II's third position: 207,000), Seraphine's base; his Oath halves
+		# hits while his crew stands. Contact damage 0: his melee is his own (VandermereKit). Kit numbers: VandermereData.
+		"hp": 30000.0, "speed": 3.5, "contact_dps": 0.0, "xp": 300.0, "gold_chance": 1.0, "gold": 200,  # TUNING (not in GDD)
 		"radius": 1.4, "centre": 1.8, "sprite": "res://assets/sprites/tide/vandermere.png",  # TUNING (not in GDD), N1's sprite
-		"behaviour": "res://scripts/sim/enemies/placeholder_boss_kit.gd",  # TEMPORARY
+		"behaviour": "res://scripts/sim/enemies/vandermere_kit.gd",
 		"boss": true, "act": "black_tide",
-		"charge": {"min": 6.0, "max": 30.0, "telegraph": 1.0, "speed": 26.0, "length": 32.0, "width": 3.0, "damage": 20.0, "cooldown": 6.0},  # TUNING (not in GDD) PLACEHOLDER
-		"slam": {"range": 14.0, "windup": 0.9, "speed": 14.0, "max_radius": 26.0, "width": 1.0, "damage": 15.0, "jump_clear": 0.5, "cooldown": 5.0},  # TUNING (not in GDD) PLACEHOLDER
+		"codex": "His drowned crew holds his Oath (cut it down to hurt him); the Heave rolls waves round the whirlpool, anchors fall where you stand, and at the last the Maelstrom closes.",  # TUNING (not in GDD)
+		# Lantern Volley: a fan of five slow spectral shots every 5 s within 26 m; step through a gap.
+		"shot": {"range": 26.0, "interval": 5.0, "windup": 0.8, "aim_slow": 0.5, "speed": 11.0, "life": 3.0, "damage": 9.0, "radius": 0.4, "count": 5, "spread": 0.22},  # TUNING (not in GDD)
 	},
 	{
 		"id": "gorran", "name": "Bosun Gorran",  # N1's Cutter event boss; the Smugglers' Cove's miniboss

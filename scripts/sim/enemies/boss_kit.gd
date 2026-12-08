@@ -213,6 +213,29 @@ func _flash(sim: Sim, s: Dictionary) -> void:
 			sim.fx.add(FxEvents.Kind.BLAST, Vector3(x, sim.ground.height(x, z) + 0.3, z), float(s["r"]), s["tag"])
 
 
+## Spawns [kind id, count] groups evenly round ground point c at `radius` m (a boss's adds); returns the slots
+## with their gens interleaved (slot, gen, slot, gen ...) so a kit can tell later whether they still stand.
+func spawn_adds(sim: Sim, groups: Array, c: Vector2, radius: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var total: int = 0
+	for g: Array in groups:
+		total += int(g[1])
+	var a0: float = sim.rng.randf() * TAU
+	var n: int = 0
+	for g: Array in groups:
+		var k: int = sim.spawner.kind_index(g[0])
+		for _c in int(g[1]):
+			var a: float = a0 + TAU * float(n) / float(maxi(1, total))
+			n += 1
+			if k < 0:
+				continue
+			var j: int = sim.spawner.spawn_at(sim, k, sim.ground.clamp_inside(c + Vector2(cos(a), sin(a)) * radius, WorldData.EDGE_MARGIN))
+			if j >= 0:
+				out.append(j)
+				out.append(sim.swarm.gen[j])
+	return out
+
+
 ## True if feet at p (ground height gy under them) are in strike s's area (see the static tests).
 static func covers(s: Dictionary, p: Vector3, gy: float) -> bool:
 	var clear: float = s["clear"]

@@ -146,6 +146,9 @@ const BLAST_SOUNDS: Dictionary = {  # TUNING (not in GDD)
 	"soul_bell": "soul_bell", "challenge_cairn": "cairn", "ferryman": "ferry", "relic_gravel_heel": "stomp", "relic_drummers_femur": "shroud",
 	"banshee": "wail", "spawn_of_the_deep": "grab", "powder_wraith": "powder_burst", "bound_succubus": "charm", "grave_mender": "mend",
 	"corpse_explosion": "corpse_burst", "bone_mines": "mine_burst", "wheel_of_eyes": "wheel_out", "bone_wall": "wall_fall", "heros_fist": "fist_land",
+	"crow_leap": "stomp", "crow_barrel": "powder_burst", "crow_fire": "meteor_impact",
+	"marrec_broadside": "meteor_impact", "marrec_mortar": "blast", "marrec_chain": "chain_arc",
+	"vandermere_heave": "wave_roll", "vandermere_anchor": "stomp",
 }
 ## See BLAST_SOUNDS.
 const BLAST_DEFAULT: String = "blast_misc"  # TUNING (not in GDD)

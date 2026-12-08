@@ -187,6 +187,7 @@ static func run() -> int:
 	_act_rides()
 	_knockback()
 	_shield_origins()
+	_tide_bosses()
 	print("selfcheck: %s (%d failed)" % ["PASS" if failures == 0 else "FAIL", failures])
 	return 0 if failures == 0 else 1
 
@@ -2497,8 +2498,8 @@ static func _act_rows() -> void:
 	var timeline_ok: bool = one.spawner.streams == SpawnData.STREAMS and tide.spawner.streams == SpawnTideData.STREAMS \
 			and tide.spawner.reckoning_streams == SpawnTideData.RECKONING_STREAMS and tide.stage["id"] == "fleet" and tide.last_stage == 3
 	var mini_ok: bool = Spawner.row_kind(tide, {"kind": SpawnData.MINIBOSS_KIND}) == "hollow_eye" and Spawner.row_kind(one, {"kind": "recruit"}) == "recruit"
-	var boss_kit: bool = tide.stage_boss() is PlaceholderBossKit and one.stage_boss() is VaelKit
-	_check(ok and same_seed and timeline_ok and mini_ok and boss_kit, "acts: %d acts, rows and multipliers %s (unknown kinds: %s), Act I seeds kept / Act II its own %s, timelines %s, @miniboss %s, placeholder boss kit %s" % [
+	var boss_kit: bool = tide.stage_boss() is MarrecKit and one.stage_boss() is VaelKit
+	_check(ok and same_seed and timeline_ok and mini_ok and boss_kit, "acts: %d acts, rows and multipliers %s (unknown kinds: %s), Act I seeds kept / Act II its own %s, timelines %s, @miniboss %s, own boss kit %s" % [
 			ActData.ACTS.size(), ok, ",".join(bad) if not bad.is_empty() else "none", same_seed, timeline_ok, mini_ok, boss_kit])
 
 
@@ -2647,3 +2648,127 @@ static func _act_rides() -> void:
 	print("act rides: " + "; ".join(lines))
 	_check(along_ok and across_ok and down_ok and spiral_ok and out_ok, "the trench and the whirlpool ride: through and out of the trench, up its wall and back, down the basin fast, round its banks, out by a lane")
 
+
+
+## A stage-`pos` Act II Sim with its boss spawned (its kit's slot set).
+static func _tide_boss_sim(pos: int) -> Sim:
+	var sim := Sim.new(5, pos, {}, 1)
+	sim.stage_boss()._arrive(sim)
+	return sim
+
+
+## Act II's three bosses (GDD §15.0 "Act II bosses"): one check per move's hit test or rule.
+static func _tide_bosses() -> void:
+	var CB := preload("res://scripts/data/crow_data.gd")
+	var MB := preload("res://scripts/data/marrec_data.gd")
+	var VB := preload("res://scripts/data/vandermere_data.gd")
+	# --- Captain Crow ---
+	var sim: Sim = _tide_boss_sim(1)
+	var crow := sim.stage_boss() as CrowKit
+	var i: int = crow.boss_slot(sim)
+	var p: Vector3 = sim.motor.pos
+	var gy: float = sim.ground.height(p.x, p.z)
+	crow._leap(sim)
+	var hp0: float = sim.hp
+	var in_circle: bool = BossKit.covers(crow.strikes[0], p, gy)
+	for t in int(CB.LEAP_WARN / M.TICK) + 3:
+		crow._strikes(sim, M.TICK)
+	var landed: bool = Vector2(sim.swarm.xs[i] - p.x, sim.swarm.zs[i] - p.z).length() < 0.5 and crow.ring_r.size() == 1 and not crow.leaping
+	_check(in_circle and landed and is_equal_approx(hp0 - sim.hp, CB.LEAP_DAMAGE * float(sim.stage["damage_mult"])),
+			"Crow: the Leap's circle is where the necromancer stood; he lands in it, hurting once, and starts his shockwave")
+	sim = _tide_boss_sim(1)
+	crow = sim.stage_boss() as CrowKit
+	i = crow.boss_slot(sim)
+	p = sim.motor.pos
+	gy = sim.ground.height(p.x, p.z)
+	crow._barrels(sim, i)
+	var ax := Vector2(p.x - sim.swarm.xs[i], p.z - sim.swarm.zs[i]).normalized()
+	var side: Vector2 = ax.orthogonal() * (CB.BARREL_RADIUS + 1.5)
+	var on_line: bool = false
+	var beside: bool = false
+	for s: Dictionary in crow.strikes:
+		on_line = on_line or BossKit.covers(s, p, gy)
+		var q := Vector3(p.x + side.x, 0.0, p.z + side.y)
+		beside = beside or BossKit.covers(s, Vector3(q.x, sim.ground.height(q.x, q.z), q.z), sim.ground.height(q.x, q.z))
+	_check(crow.strings == 1 and crow.strikes.size() == int(CB.BARREL_COUNT[0]) and on_line and not beside,
+			"Crow: Powder Barrels cover his line through the necromancer and not the ground beside it")
+	crow.strikes.clear()
+	crow._fire_ship(sim)
+	var f: Dictionary = crow.strikes[0]
+	var on_fire: bool = BossKit.covers(f, p, gy)
+	var hop: bool = BossKit.covers(f, p + Vector3(0.0, CB.FIRE_CLEAR + 0.1, 0.0), gy)
+	_check(crow.strikes.size() == CB.FIRE_LINES and on_fire and not hop and float(f["burn"]) == CB.FIRE_BURN and float(f["dps"]) > 0.0,
+			"Crow: the Fire Ship's lines burn grounded feet at the necromancer's spot for a while; a hop clears them")
+	sim.swarm.hp[i] = sim.swarm.hp_max[i] * (CB.PHASE2_AT - 0.01)
+	crow.strikes.clear()
+	crow.fight(sim, i, M.TICK)
+	_check(crow.phase == 2 and crow.fire_ships == 2, "Crow: below half his HP the Fire Ship burns at once")
+	# --- Admiral Marrec ---
+	sim = _tide_boss_sim(2)
+	var mar := sim.stage_boss() as MarrecKit
+	i = mar.boss_slot(sim)
+	p = sim.motor.pos
+	gy = sim.ground.height(p.x, p.z)
+	var gap := Vector3(p.x + MB.BROADSIDE_SPACING * 0.5, p.y, p.z)
+	var ggy: float = sim.ground.height(gap.x, gap.z)
+	gap.y = ggy
+	mar.volley(sim, Vector2(p.x, p.z), Vector2(0.0, 1.0), 0.0, MB.BROADSIDE_WARN)
+	var hit_mid: bool = false
+	var hit_gap: bool = false
+	for s: Dictionary in mar.strikes:
+		hit_mid = hit_mid or BossKit.covers(s, p, gy)
+		hit_gap = hit_gap or BossKit.covers(s, gap, ggy)
+	mar.strikes.clear()
+	mar.volley(sim, Vector2(p.x, p.z), Vector2(0.0, 1.0), MB.BROADSIDE_SPACING * 0.5, MB.BROADSIDE_SECOND)
+	var second_gap: bool = false
+	for s: Dictionary in mar.strikes:
+		second_gap = second_gap or BossKit.covers(s, gap, ggy)
+	_check(hit_mid and not hit_gap and second_gap and mar.strikes.size() == MB.BROADSIDE_LANES,
+			"Marrec: a broadside's lanes hit the necromancer's lane, not the gap beside it; the phase-2 second volley covers the gaps")
+	mar.strikes.clear()
+	mar._mortars(sim)
+	_check(mar.strikes.size() == int(MB.MORTAR_SHELLS[0]) and BossKit.covers(mar.strikes[0], p, gy) and float(mar.strikes[1]["warn"]) > float(mar.strikes[0]["warn"]),
+			"Marrec: a mortar barrage's first shell falls at the necromancer's feet, the rest one after another")
+	mar.strikes.clear()
+	mar._chain(sim, i)
+	var ch: Dictionary = mar.strikes[0]
+	_check(BossKit.covers(ch, p, gy) and not BossKit.covers(ch, p + Vector3(0.0, MB.CHAIN_CLEAR + 0.1, 0.0), gy),
+			"Marrec: the chain shot hits grounded feet in its lane; a hop clears it")
+	sim.swarm.hp[i] = sim.swarm.hp_max[i] * (MB.PHASE2_AT - 0.01)
+	var alive0: int = sim.swarm.count
+	mar.fight(sim, i, M.TICK)
+	_check(mar.phase == 2 and mar.boardings == 1 and sim.swarm.count > alive0, "Marrec: Gold Fever brings her marines at once")
+	# --- Captain Vandermere ---
+	sim = _tide_boss_sim(3)
+	var van := sim.stage_boss() as VandermereKit
+	i = van.boss_slot(sim)
+	p = sim.motor.pos
+	var far_heart: bool = van.heart(sim, i) == Vector2(sim.swarm.xs[i], sim.swarm.zs[i])
+	sim.motor.pos = Vector3(10.0, sim.ground.height(10.0, 0.0), 0.0)
+	var near_heart: bool = van.heart(sim, i) == Vector2.ZERO
+	_check(far_heart and near_heart, "Vandermere: the Heave turns round the whirlpool's heart near it, round him far from it")
+	p = sim.motor.pos
+	gy = p.y
+	van._heave(sim, i)
+	var wv: Dictionary = van.strikes[0]
+	_check(van.strikes.size() == int(VB.HEAVE_WAVES[0]) and BossKit.covers(wv, p, gy) and not BossKit.covers(wv, p + Vector3(0.0, VB.HEAVE_CLEAR + 0.1, 0.0), gy)
+			and float(wv["spin"]) != 0.0, "Vandermere: the Heave's first wave runs through the necromancer and turns; a hop clears it")
+	van.strikes.clear()
+	van._anchor(sim)
+	sim.motor.pos = Vector3(20.0, sim.ground.height(20.0, 5.0), 5.0)
+	van._anchor(sim)
+	_check(Vector2(van.strikes[0]["x"], van.strikes[0]["z"]).distance_to(Vector2(10.0, 0.0)) < 0.5
+			and Vector2(van.strikes[1]["x"], van.strikes[1]["z"]).distance_to(Vector2(20.0, 5.0)) < 0.5, "Vandermere: each anchor falls where the necromancer stands when it is cast")
+	van.strikes.clear()
+	van._crew(sim)
+	var oath: bool = van.crewmen > 0 and is_equal_approx(van.damage_taken_mult(sim, i), VB.OATH_TAKEN)
+	for j in range(0, van.crew.size(), 2):
+		sim.damage_enemy(van.crew[j], 1.0e9, "test")
+	_check(oath and is_equal_approx(van.damage_taken_mult(sim, i), 1.0), "Vandermere: his Oath halves hits while his crew stands, and breaks when it is cut down")
+	sim.swarm.hp[i] = sim.swarm.hp_max[i] * (float(VB.PHASES[1]) - 0.01)
+	van.fight(sim, i, M.TICK)
+	var c := Vector2(van.wall["x"], van.wall["z"])
+	var out_p := Vector3(c.x + VB.WALL_START + 1.0, 0.0, c.y)
+	_check(van.phase == 3 and not van.wall.is_empty() and BossKit.outside_wall(out_p, 0.0, c.x, c.y, float(van.wall["r"]), VB.WALL_CLEAR)
+			and not BossKit.outside_wall(out_p + Vector3(0.0, VB.WALL_CLEAR + 0.1, 0.0), 0.0, c.x, c.y, float(van.wall["r"]), VB.WALL_CLEAR),
+			"Vandermere: the Maelstrom's wall rises in phase 3 and drowns grounded feet outside it; a hop clears its edge")

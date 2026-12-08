@@ -352,7 +352,9 @@ for every new system (between `summary begin` and `summary end`, deterministic).
   for its own song, a `SoundData.TRACKS` row and a `STAGE_MUSIC` entry.
 - **An act's kinds** (the Black Tide's: swap the ids in `spawn_tide_data.gd`): add EnemyData rows with `"act": "<id>"`
   so the autotest leaves them out of other acts' tallies; a boss row keeps the id its stage row names and points its
-  `behaviour` at its own `BossKit` (Act II's three still use the temporary `PlaceholderBossKit`).
+  `behaviour` at its own `BossKit` (Act II's three: `crow_kit.gd`, `marrec_kit.gd`, `vandermere_kit.gd`). A boss's adds:
+  `BossKit.spawn_adds()` (returns slots and gens, so a kit can test whether they still stand). An optional row key
+  `codex` is a line of what the kind does on its Codex entry.
 - **A feature kind**: a `Features.Kind` value and its height function in `features.gd`, a `MapData.SHAPES` row,
   its footprint in `MapGen._make()` (rideable faces at most `RIDE_GRADE`), the kind appended to `FEATURE_ORDER` and to
   `FLOW_KINDS` or `LANDMARKS` (at the end, so earlier stages draw the same), and a ride in the self-check (`_act_rides()`).
