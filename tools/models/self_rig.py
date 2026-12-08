@@ -52,7 +52,7 @@ ITEM_RADIUS: float = 0.06
 GATE_SLACK: float = 0.07
 GATE_FLOOR: float = 0.03
 # Weight smoothing: neighbour radius (m), blend with the neighbour mean, passes.
-SMOOTH_R: float = 0.022
+SMOOTH_R: float = float(os.environ.get("SMOOTH_R", "0.022"))  # env SMOOTH_R for big, sparse meshes (the 3.8 m guardian needs 0.06)
 SMOOTH_BLEND: float = 0.5
 SMOOTH_PASSES: int = 2
 # Chest band (fraction of body height) whose width sets the x spread of the fit; percentile span (low, high) of x in the band.
@@ -170,7 +170,7 @@ def main() -> None:
     P = world_verts(body_obj)
     D = world_verts(dmesh)
     # ---- 2. items
-    item, ic, idr = find_item(P)
+    item, ic, idr = (None, None, None) if os.environ.get("NOITEM") else find_item(P)  # env NOITEM=1: no tall held item (a pointed hood is not a spear)
     body = ~item if item is not None else np.ones(len(P), bool)
     # ---- 3. fit
     # donor body = everything not weighted mostly to a hand/finger (shield, spear are held; the body top is the head's)

@@ -14,6 +14,8 @@
 ## `--shot-spell=ID` (or `ID:evo`) stages weapon ID at Lv 8 (evolved with `:evo`), no XP, and a ring of tough
 ## footmen around the necromancer (the M2 spell shots; Bone Mines gets a trail of armed mines, Corpse Explosion a few
 ## ordinary footmen to kill).
+## `--shot-kinds=a,b` stages three of each enemy kind a, b (one for a boss) tough, nearly still and pulled in
+## to a few metres, spawns off, XP off, the necromancer unhurt (documentation shots of the models).
 ## `--shot-class=a,b` stages summon classes a, b at Lv 8 (`--shot-class-evo` evolves them), turns the spawn
 ## timeline off and XP off, keeps the necromancer alive and puts a ring of Crimson Footmen around him every
 ## CLASS_WAVE_EVERY s (documentation shots of the later classes and their synergies). `--shot-world=` stages the
@@ -54,6 +56,10 @@ var boss_hp_done: bool = false
 var god: bool = false
 ## `--shot-spell=`: the weapon id to stage at Lv 8 ("" = none), and whether to evolve it.
 var spell: String = ""
+## `--shot-kinds=`: enemy kind ids staged around the necromancer (empty = none).
+var kinds: PackedStringArray = PackedStringArray()
+## Share of its spawn distance a staged `--shot-kinds` enemy is pulled in to, 0..1 (testing only).
+const KINDS_PULL: float = 0.3
 ## See spell.
 var spell_evo: bool = false
 ## `--shot-class=`: summon class ids staged at Lv 8 (empty = none).
@@ -104,6 +110,8 @@ static func from_args(args: PackedStringArray) -> ShotTool:
 			s.evo = a.get_slice("=", 1)
 		elif a.begins_with("--shot-class="):
 			s.classes = a.get_slice("=", 1).split(",")
+		elif a.begins_with("--shot-kinds="):
+			s.kinds = a.get_slice("=", 1).split(",")
 		elif a.begins_with("--shot-world="):
 			s.world = a.get_slice("=", 1)
 		elif a == "--shot-class-evo":
@@ -158,6 +166,19 @@ func start(sim: Sim) -> void:
 		sim.god = true
 		DebugCheats.set_spawns_off(sim, true)
 		sim.stats.add(StatData.Stat.XP_GAIN, 0.0, -1.0)  # no XP while staged: no level-up screen covers the shot
+	if not kinds.is_empty():
+		sim.god = true
+		DebugCheats.set_spawns_off(sim, true)
+		sim.stats.add(StatData.Stat.XP_GAIN, 0.0, -1.0)
+		for id2: String in kinds:
+			DebugCheats.spawn(sim, id2, 3)
+		var m1: Vector3 = sim.motor.pos
+		for i in sim.swarm.hp.size():
+			if sim.swarm.alive[i] == 1:
+				sim.swarm.hp[i] *= 30.0
+				sim.swarm.speed[i] *= 0.03
+				sim.swarm.xs[i] = m1.x + (sim.swarm.xs[i] - m1.x) * KINDS_PULL
+				sim.swarm.zs[i] = m1.z + (sim.swarm.zs[i] - m1.z) * KINDS_PULL
 	if world != "":
 		_stage_world(sim)
 	if not ride:

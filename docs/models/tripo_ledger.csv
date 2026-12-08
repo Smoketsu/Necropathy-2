@@ -1,0 +1,24 @@
+unit,task_id,credits,result
+purifier,1357d17f-26a7-4b42-bda8-fef830b21ed6,40,ok
+crossbowman,9a289d8b-83ae-43e8-93f5-4beebe83c7bc,40.0,ok
+templar,8d3e19ad-ca54-405a-a7b3-8c4c7fd5d635,40.0,ok
+zealot,f1f56851-f4ab-4fcc-8f71-9b8d296d001e,40.0,ok
+acolyte,4dd8ef4d-1d11-4a50-ac28-914c2060a740,40.0,ok
+shieldbearer,ce26c49d-6a8a-4716-8b60-e3ce1d17c582,40.0,ok
+banner_bearer,cbb76861-1c05-47d0-a9da-f06a9a07d6ec,40.0,ok
+radiant_inquisitor,4f663344-e94f-4af6-adff-56a862630776,40.0,ok
+inquisitor,a8e18be1-48e9-45fd-9ae1-da859801c071,40.0,ok
+censer_angel,73aeb225-ddce-4162-bdbf-2990f6c32010,40.0,ok
+cathedral_guardian,5760c68e-66f4-49bf-b50d-36479e9d577d,40.0,ok
+vael,aa0a6557-3b5e-43be-a2e0-a58e443495f4,40.0,ok
+seraphine,40e3025a-0977-43bf-bf5c-dd6cad8367fe,40.0,ok
+archer,69a88edd-e9b9-4f76-a531-1cdff860e647,40.0,ok
+mage,9d2f0332-d534-4cac-939f-eed9902a5c2a,40.0,ok
+mender,482096e1-6ab8-43c7-be7f-ee8271009735,40.0,ok
+rogue,9c919d0d-dded-423b-91e7-f951508f44da,40.0,ok
+abomination,346b75be-5556-438b-9e06-f0f4f49048e2,40.0,ok
+gargoyle,4f63ea4c-6c98-4492-b0aa-86f87101b58d,40.0,ok
+frost_wraith,2d893488-b6e2-4a9c-be10-eeb853a15bf1,40.0,ok
+banshee,7dcecdf2-32ed-4d7f-9d1c-695b506cf9ba,40.0,ok
+powder_wraith,7fbf7145-f436-4880-b0d0-2ff00dcdda90,40.0,ok
+radiant_inquisitor,4f663344-e94f-4af6-adff-56a862630776,0,result unusable (decimated mesh in shards); not regenerated, Inquisitor model reused

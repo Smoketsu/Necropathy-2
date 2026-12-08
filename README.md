@@ -830,7 +830,7 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   props are grouped in 50 m squares and not drawn past 100 m (fog). In a start-of-run scene with 60 enemies and 150
   pickups (xvfb + llvmpipe, sim paused): 179k → 230k primitives, 88 → 122 draw calls, 84 → 71 ms/frame (the
   alpha-tested billboards cost llvmpipe more than the opaque props). The models switch in the debug menu covers them.
-- Only six figures are 3D models (the necromancer, the Covenant Recruit, the Crimson Footman and its Shielded elite,
+- Dec 2026: the Act I roster is mostly 3D models too (docs/GDD.md §15.0, Dec 8 row; `tools/models/README.md`). Earlier: only six figures were 3D models (the necromancer, the Covenant Recruit, the Crimson Footman and its Shielded elite,
   the Skeleton Warrior's ghosts and Death Knights, Sir Alaric; GDD §15.0); everything else is still a billboard. The models walk, idle and attack
   (GDD §15.0 "Attack and idle animations in the game"): the necromancer and Sir Alaric through an AnimationTree (idle /
   walk cross-faded over 0.12 s; the necromancer's cast on his upper body only, at most every 0.45 s, so his legs keep

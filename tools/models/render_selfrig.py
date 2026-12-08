@@ -134,4 +134,5 @@ def main() -> None:
         stack(r, os.path.join(OUT, "idle.png"))
 
 
-main()
+if __name__ == "__main__":
+    main()

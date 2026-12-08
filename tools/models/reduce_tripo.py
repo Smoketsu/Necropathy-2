@@ -24,7 +24,7 @@ TEX_PX: int = int(os.environ.get("TEX_PX", "512"))
 # Yaw applied after import (degrees, about Z, Blender): Tripo faces +X, the game wants the front on +Y.
 YAW_DEG: float = float(os.environ.get("YAW_DEG", "90"))
 # Vertex merge distance before decimating (metres).
-WELD_M: float = 0.0005
+WELD_M: float = float(os.environ.get("WELD_M", "0.0005"))
 
 
 def tris(ob) -> int:

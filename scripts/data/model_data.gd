@@ -20,6 +20,21 @@ const ENEMY_MODELS: Dictionary = {
 	# The Shielded Footman elite: the Footman's model, bigger and gilded (the billboard had a gold
 	# outline, GDD §7); it shares the Footman's baked crowd.
 	"elite_footman": ["res://assets/models/footman_rigged.glb", "baked", 1.2, Color(1.0, 0.88, 0.55), 1.0],  # GDD §7 gold outline, values TUNING
+	# Dec 2026 batch (Tripo concept -> free self-rig; GDD §15.0 "Models for the rest of the Act I roster"; sizes from tools/models/batch_units.py).
+	"purifier": ["res://assets/models/purifier_rigged.glb", "baked", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), 1.75 m
+	"elite_purifier": ["res://assets/models/purifier_rigged.glb", "baked", 1.2, Color(1.0, 0.88, 0.55), 1.0],  # GDD §7 gold outline, values TUNING (the Splitting Purifier: bigger and gilded)
+	"crossbowman": ["res://assets/models/crossbowman_rigged.glb", "baked", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), 1.8 m
+	"templar": ["res://assets/models/templar_rigged.glb", "baked", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), 2.6 m with the spear
+	"zealot": ["res://assets/models/zealot_rigged.glb", "baked", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), 1.8 m
+	"acolyte": ["res://assets/models/acolyte_rigged.glb", "baked", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), 1.7 m
+	"shieldbearer": ["res://assets/models/shieldbearer_rigged.glb", "baked", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), 2.0 m
+	"banner_bearer": ["res://assets/models/banner_bearer_rigged.glb", "baked", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), 3.0 m with the pole
+	"radiant_inquisitor": ["res://assets/models/inquisitor_rigged.glb", "baked", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), the Inquisitor's model reused (its own generation came out broken and was not paid for twice)
+	"executioner": ["res://assets/models/inquisitor_rigged.glb", "baked", 1.15, Color.WHITE, 0.0],  # TUNING (not in GDD), the Inquisitor of the End: 2.2 m x 1.15
+	"censer_angel": ["res://assets/models/censer_angel_rigged.glb", "baked", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), 1.8 m (it flies 4.5 m up: the sim lifts its feet)
+	"cathedral_guardian": ["res://assets/models/cathedral_guardian_rigged.glb", "skinned", 1.0, Color.WHITE, 0.0],  # TUNING (not in GDD), the miniboss: one at a time, 3.8 m
+	"vael": ["res://assets/models/vael_rigged.glb", "skinned", 1.4, Color.WHITE, 0.0],  # TUNING (not in GDD), 3.0 m x 1.4 = 4.2 m (his billboard was 4.3 m)
+	"seraphine": ["res://assets/models/seraphine_rigged.glb", "skinned", 1.4, Color.WHITE, 0.0],  # TUNING (not in GDD), 3.4 m x 1.4 = 4.8 m (her billboard was 4.7 m)
 	# 1.333 × Sir Alaric's 3.0 m model = 4.0 m, twice the necromancer's 2.0 m (owner request Dec 1,
 	# 2026: "a much exaggerated scale, maybe 2x what the necromancer is"; was BOSS_SCALE).
 	"alaric": ["res://assets/models/sir_alaric_rigged.glb", "skinned", 1.333, Color.WHITE, 0.0],  # TUNING (not in GDD)
@@ -30,6 +45,15 @@ const ENEMY_MODELS: Dictionary = {
 ## soul-teal. Always baked (up to ARMY_CAP ghosts).
 const GHOST_MODELS: Dictionary = {
 	"skeleton_warrior": ["res://assets/models/skeleton_warrior_rigged.glb", 1.25, Color(0.45, 0.62, 1.0)],  # TUNING (not in GDD); Death Knight cold blue, like its slash
+	"skeleton_archer": ["res://assets/models/archer_rigged.glb", 1.25, Color(0.72, 0.5, 1.0)],  # TUNING (not in GDD), the Gravebow: violet
+	"skeleton_mage": ["res://assets/models/mage_rigged.glb", 1.25, Color(0.78, 0.45, 1.0)],  # TUNING (not in GDD), the Lich: purple
+	"grave_mender": ["res://assets/models/mender_rigged.glb", 1.2, Color(1.0, 0.82, 0.45)],  # TUNING (not in GDD), the Profane Bishop: gold
+	"grave_rogue": ["res://assets/models/rogue_rigged.glb", 1.15, Color(0.62, 0.35, 0.95)],  # TUNING (not in GDD), the Shadow Reaper: dark violet
+	"corpse_abomination": ["res://assets/models/abomination_rigged.glb", 1.3, Color(0.95, 0.9, 0.6)],  # TUNING (not in GDD), the Bone Colossus: bone white (reuse, no own generation)
+	"crypt_gargoyle": ["res://assets/models/gargoyle_rigged.glb", 1.2, Color(0.6, 1.0, 0.75)],  # TUNING (not in GDD), the Cathedral Horror: green (reuse)
+	"frost_wraith": ["res://assets/models/frost_wraith_rigged.glb", 1.2, Color(0.75, 0.9, 1.0)],  # TUNING (not in GDD), the Winter Revenant: ice white
+	"banshee": ["res://assets/models/banshee_rigged.glb", 1.2, Color(0.85, 0.7, 1.0)],  # TUNING (not in GDD), the Keening Lady
+	"powder_wraith": ["res://assets/models/powder_wraith_rigged.glb", 1.2, Color(1.0, 0.7, 0.35)],  # TUNING (not in GDD), the Magazine Lord: ember orange
 }
 
 ## Scripted props (GDD §15.0 "Props in the game"; `assets/models/props/`, authored at the billboards'
@@ -115,6 +139,27 @@ const ATTACK_HIT: Dictionary = {  # TUNING (not in GDD), from the authored clips
 	"res://assets/models/covenant_recruit_rigged.glb": 0.208,
 	"res://assets/models/footman_rigged.glb": 0.208,
 	"res://assets/models/sir_alaric_rigged.glb": 0.708,
+	"res://assets/models/purifier_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py): swing keys at 0.25-0.65 of 0.42 s
+	"res://assets/models/crossbowman_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/templar_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/zealot_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/acolyte_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/shieldbearer_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/banner_bearer_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/inquisitor_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/censer_angel_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/cathedral_guardian_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/vael_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/seraphine_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/archer_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/mage_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/mender_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/rogue_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/abomination_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/gargoyle_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/frost_wraith_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/banshee_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
+	"res://assets/models/powder_wraith_rigged.glb": 0.2,  # the self-rigged attack (selfrig_anims.py), hit mid-swing
 }
 ## Cross-fade between a skinned figure's idle and walk, s.
 const ANIM_BLEND: float = 0.12  # TUNING (not in GDD), coordinator brief: about 0.1-0.15 s
