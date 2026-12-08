@@ -205,17 +205,17 @@ func finish() -> void:
 	seen_now.fill(0)
 	_corpses()
 	for key: String in props:
-		(props[key]["mm"] as MultiMesh).visible_instance_count = props[key]["used"]
+		_show(props[key]["mm"], props[key]["used"])
 	for key: String in crowds:
 		var c: Dictionary = crowds[key]
 		var used: Array = c["used"]
 		var frames: Array = c["frames"]
 		for f in frames.size():
-			(frames[f] as MultiMesh).visible_instance_count = used[f]
+			_show(frames[f], used[f])
 		var far_used: Array = c["far_used"]
 		var far: Array = c["far"]
 		for f in far.size():
-			(far[f] as MultiMesh).visible_instance_count = far_used[f]
+			_show(far[f], far_used[f])
 	for path: String in skinned:
 		var pool: Array = skinned[path]
 		var n: int = int(skinned_used.get(path, 0))
@@ -448,7 +448,7 @@ func _corpses() -> void:
 	for key: String in crowds:
 		var c2: Dictionary = crowds[key]
 		if c2.has("corpse"):
-			(c2["corpse"] as MultiMesh).visible_instance_count = c2["corpse_used"]
+			_show(c2["corpse"], c2["corpse_used"])
 	for path: String in boss_corpse:
 		var bc: Dictionary = boss_corpse[path]
 		var root: Node3D = bc["root"]
@@ -837,6 +837,14 @@ static func _mesh(arrays: Array, mat: Material) -> ArrayMesh:
 	return mesh
 
 
+## Shows `n` instances of MultiMesh `mm` and hides its node while n is 0. Every baked model keeps dozens of
+## MultiMeshes (one per pose, near and far) that are empty on most frames; left visible, a thousand-odd empty ones
+## made the Web build draw the whole world in the fog colour once enough models were baked (Dec 8, 2026).
+static func _show(mm: MultiMesh, n: int) -> void:
+	mm.visible_instance_count = n
+	(mm.get_meta("mmi") as MultiMeshInstance3D).visible = n > 0
+
+
 ## A MultiMesh of `cap` instances of `mesh` with per-instance colour and custom data, in its own
 ## MultiMeshInstance3D child (material `override` if not null), none shown yet.
 func _multimesh(mesh: Mesh, cap: int, override: Material) -> MultiMesh:
@@ -849,6 +857,8 @@ func _multimesh(mesh: Mesh, cap: int, override: Material) -> MultiMesh:
 	mm.visible_instance_count = 0
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
+	mmi.visible = false  # see _show(): an empty one stays out of the render list
+	mm.set_meta("mmi", mmi)
 	mmi.material_override = override
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # instances roam the whole map
