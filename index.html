@@ -78,7 +78,7 @@ body {
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-
+<script>/* Memory watch (testing): keeps the game's WebAssembly memory on window.__mem so the game can log its size. */(function(){var g=function(r){var i=r.instance||r;for(var k in i.exports)if(i.exports[k] instanceof WebAssembly.Memory)window.__mem=i.exports[k];return r;};var a=WebAssembly.instantiate,s=WebAssembly.instantiateStreaming;WebAssembly.instantiate=function(){return a.apply(this,arguments).then(g);};if(s)WebAssembly.instantiateStreaming=function(){return s.apply(this,arguments).then(g);};})();</script>
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -97,7 +97,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":39080128,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":39081680,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
