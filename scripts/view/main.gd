@@ -100,6 +100,10 @@ static var restart_act: int = -1
 static var restart_stage: int = -1
 ## The act a Web page's `?act=N` asks for (1-based in the URL; ActData index here, -1 = none; testing).
 var web_act: int = -1
+## Memory, MB, at the last "memory:" console line (_mem_watch), and the growth that prints the next one, MB.
+var mem_logged: int = -MEM_LOG_STEP_MB  # so the first reading prints
+## See mem_logged.
+const MEM_LOG_STEP_MB: int = 100
 ## The stage a Web page's `?stage=N` asks for (1..3 within the act, 0 = none; testing, like `--stage=N`).
 var web_stage: int = 0
 ## True: the next scene load goes straight into a run (Restart); false: it shows the title screen.
@@ -143,7 +147,7 @@ var shot: ShotTool
 
 
 func _ready() -> void:
-	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var args: PackedStringArray = user_args()
 	var seed_value: int = 1
 	var seconds: float = Autotest.RUN_SECONDS
 	var weapons := PackedStringArray()
@@ -225,7 +229,7 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	run_seed = seed_value
 	var act: int = save.act_index()  # the chosen act (a locked one plays Act I); `--act=N` (testing, 1-based) overrides it
 	var start_stage: int = 1  # `--stage=N` (testing): the view's run starts on stage N of the act
-	for a: String in OS.get_cmdline_user_args():
+	for a: String in user_args():
 		if a.begins_with("--act="):
 			act = clampi(int(a.get_slice("=", 1)) - 1, 0, ActData.ACTS.size() - 1)
 		elif a.begins_with("--stage="):
@@ -239,7 +243,7 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 		start_stage = restart_stage
 		restart_act = -1
 	var character: String = save.character  # the remembered choice; `--character=ID` (testing) overrides it
-	for a: String in OS.get_cmdline_user_args():
+	for a: String in user_args():
 		if a.begins_with("--character="):
 			character = a.get_slice("=", 1)
 	if not Quests.character_open(character, save.earned) and not a_flag("--character="):
@@ -276,7 +280,7 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	_apply_settings()
 	restart_seed = seed_value + 1
 	shot.start(sim)
-	if OS.get_cmdline_user_args().has("--portal"):
+	if user_args().has("--portal"):
 		DebugCheats.open_portal(sim)  # testing: the stage's portal opens on the first tick
 
 
@@ -378,7 +382,7 @@ func _shot_menu(which: String, seed_value: int) -> void:
 
 ## True if any command-line user argument begins with `prefix`.
 static func a_flag(prefix: String) -> bool:
-	for a: String in OS.get_cmdline_user_args():
+	for a: String in user_args():
 		if a.begins_with(prefix):
 			return true
 	return false
@@ -551,6 +555,7 @@ func _invert() -> float:
 
 
 func _process(delta: float) -> void:
+	_mem_watch()
 	if sim == null:
 		if sfx != null:  # null in the autotest and the self-check (they quit from _ready)
 			sfx.update(null, Vector3.ZERO, [], settings_menu != null, settings_menu != null, delta)
@@ -640,6 +645,35 @@ func _camera(m: NecroMotor, cam_right: Vector3, delta: float) -> void:
 	streaks.focus = streaks.focus.lerp(focus, k_fx) if streaks.strength > 0.01 else focus
 	streaks.strength = maxf(streak_fx, step_fx)
 	streaks.advance(delta)
+
+
+## Web only (diagnosis of the Dec 8, 2026 out-of-memory freeze): once a second reads the game's memory size from
+## the page (window.__mem, set by the export preset's head include) and prints one console line each time it has
+## grown another MEM_LOG_STEP_MB, with what the run is doing, so a player's console shows where the growth began.
+func _mem_watch() -> void:
+	if not OS.has_feature("web") or Engine.get_process_frames() % 60 != 0:
+		return
+	var mb: int = int(float(JavaScriptBridge.eval("window.__mem ? window.__mem.buffer.byteLength : 0")) / 1048576.0)
+	if mb < mem_logged + MEM_LOG_STEP_MB:
+		return
+	mem_logged = mb
+	var what: String = "menus"
+	if sim != null:
+		var ids := PackedStringArray()
+		for w: Weapon in sim.arsenal.weapons:
+			ids.append("%s Lv%d%s" % [w.id, w.level, " evo" if w.evolved else ""])
+		what = "stage %d t=%.0f s level %d enemies %d state %d weapons [%s]" % [sim.depth, sim.t, sim.level, sim.swarm.count, sim.state, ", ".join(ids)]
+	print("memory: %d MB  %s" % [mb, what])
+
+
+## The run's test flags: the command line's user arguments and, on the Web, the page's query as the same flags
+## (`?bot&stage=2&shot-class=bone_hounds` reads as `--bot --stage=2 --shot-class=bone_hounds`; testing only).
+static func user_args() -> PackedStringArray:
+	var out: PackedStringArray = OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		for part: String in str(JavaScriptBridge.eval("location.search")).trim_prefix("?").split("&", false):
+			out.append("--" + part)
+	return out
 
 
 func _build_world() -> void:
