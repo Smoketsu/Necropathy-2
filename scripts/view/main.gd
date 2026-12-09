@@ -282,6 +282,12 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	shot.start(sim)
 	if user_args().has("--portal"):
 		DebugCheats.open_portal(sim)  # testing: the stage's portal opens on the first tick
+	for arg: String in user_args():  # `--evolved=a,b` (testing): the run starts with weapons a, b at the Ready level, evolved
+		if arg.begins_with("--evolved="):
+			for id: String in arg.get_slice("=", 1).split(",", false):
+				DebugCheats.weapon_up(sim, id)
+				DebugCheats.weapon_up(sim, id, preload("res://scripts/data/run_data.gd").EVO_READY_WEAPON - 1)
+				DebugCheats.force_evolve(sim, id)
 
 
 ## Shows the title screen (and from it the Arsenal); Play starts a run on the seed in its field.
