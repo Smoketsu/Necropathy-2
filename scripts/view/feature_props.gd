@@ -4,10 +4,12 @@
 ## its ribs along both lips, a trench as a split hull, a bowl as a cannon crater, the whirlpool ringed with bone spires
 ## that also trace its spiral ridges).
 ## Positions come only from the feature rows and the Ground (no randomness); one MultiMesh per row (Clutter's
-## billboard layer). No collision; the simulation never reads it. View only.
+## billboard layer) with oriented 3D replacements while models are enabled. No collision; the simulation never reads it. View only.
 class_name FeatureProps
 extends RefCounted
 
+## Model batches shared by both scatter paths.
+const Detail := preload("res://scripts/view/clutter_models.gd")
 ## Reserved locations of the themed props.
 const Scenery := preload("res://scripts/view/landmarks.gd")
 
@@ -15,16 +17,28 @@ const Scenery := preload("res://scripts/view/landmarks.gd")
 const Trails := preload("res://scripts/view/trail_art.gd")
 
 
-## Builds the stage's lip props (`rows`: the stage row's "lip_props") as children of `parent` on `ground`.
-static func build(parent: Node3D, ground: Ground, shader: Shader, rows: Array, trails: Array[Dictionary] = [], scenery: Scenery = null) -> void:
+## Returns billboard layers to hide while their 3D replacements are enabled.
+static func build(parent: Node3D, ground: Ground, shader: Shader, rows: Array, trails: Array[Dictionary] = [], scenery: Scenery = null, detail: Detail = null) -> Array[Node3D]:
+	var swapped: Array[Node3D] = []
 	for row: Array in rows:
 		var spots := PackedVector3Array()
+		var picks := PackedVector2Array()
+		var kind: Array = [row[1], 0.0, row[3]]
 		for f: Dictionary in ground.features:
-			if String(f["kind"]) == String(row[0]):
-				for p: Vector2 in lip_points(f, float(row[2])):
-					if p.length() < ground.rim_start and not Trails.occupied(p, trails) and (scenery == null or not scenery.occupied(p)):
-						spots.append(Vector3(p.x, ground.height(p.x, p.y) - 0.05, p.y))
-		Clutter._layer(parent, [row[1], 0.0, row[3]], spots, shader)
+			if String(f["kind"]) != String(row[0]):
+				continue
+			for p: Vector2 in lip_points(f, float(row[2])):
+				if p.length() >= ground.rim_start or Trails.occupied(p, trails) or (scenery != null and scenery.occupied(p)):
+					continue
+				if detail != null and not detail.fits(kind, p, trails):
+					continue
+				spots.append(Vector3(p.x, ground.height(p.x, p.y) - 0.05, p.y))
+				picks.append(Vector2(Detail.facing(f, p, row[1]), 0.5))
+		var replaced: bool = detail != null and detail.add(kind, spots, picks, true)
+		var layer: Node3D = Clutter._layer(parent, kind, spots, shader)
+		if replaced:
+			swapped.append(layer)
+	return swapped
 
 
 ## Ground points along a whirlpool's spiral ridge crests (where Features._whirlpool()'s ridge is highest), about

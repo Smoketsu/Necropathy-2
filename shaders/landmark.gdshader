@@ -5,6 +5,8 @@ shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec2 player_xz;
 uniform float radius;
+// Metres. Landmarks stay on the horizon, clutter fades within each culling region.
+uniform float far_range = 0.0;
 varying float coverage;
 
 void vertex() {
@@ -13,7 +15,14 @@ void vertex() {
 	vec2 off = MODEL_MATRIX[3].xz - cam;
 	float t = clamp(dot(off, ray) / max(dot(ray, ray), 0.001), 0.0, 1.0);
 	float r = radius * length(MODEL_MATRIX[0].xyz);
-	coverage = smoothstep(r + 0.25, r + 2.4, length(off - t * ray));
+	coverage = r > 0.0 ? smoothstep(r + 0.25, r + 2.4, length(off - t * ray)) : 1.0;
+	if (far_range > 0.0) {
+		coverage *= 1.0 - smoothstep(far_range * 0.8, far_range, distance(CAMERA_POSITION_WORLD, MODEL_MATRIX[3].xyz));
+	}
+	// Fully faded instances in a partly visible batch need no rasterization.
+	if (coverage <= 0.0) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {

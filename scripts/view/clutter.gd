@@ -4,7 +4,7 @@
 ## chosen by a pure hash of the cell's integer coordinates, so the layout is the
 ## same every run and needs no saved data. One MultiMesh per sprite, built once at
 ## startup. No collision; the simulation never reads it.
-## Kinds with a prop in ModelData.CLUTTER_MODELS (gravestones, standing stones, dead trees) are
+## ClutterModels handles stage sets. Kinds with a prop in ModelData.CLUTTER_MODELS (gravestones, standing stones, dead trees) are
 ## also built as 3D props at the same spots (GDD §15.0 "Props in the game"): one MultiMesh per
 ## model under `props`, the model and a yaw picked by the same cell hash (never the sim RNG),
 ## set on the lowest ground under the footprint. Their billboard layers are returned so the
@@ -12,6 +12,8 @@
 class_name Clutter
 extends RefCounted
 
+## Model batches shared by both scatter paths.
+const Detail := preload("res://scripts/view/clutter_models.gd")
 ## Reserved locations of the themed props.
 const Scenery := preload("res://scripts/view/landmarks.gd")
 
@@ -25,7 +27,7 @@ const MD := preload("res://scripts/data/model_data.gd")
 ## Builds the clutter layers of `table` (rows as ViewData.CLUTTER_KINDS; the stage row's "clutter") as
 ## children of parent, standing on ground, and the props of the kinds that have one as children of
 ## `props`; returns the billboard layers those props replace.
-static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D, table: Array, trails: Array[Dictionary] = [], scenery: Scenery = null) -> Array[Node3D]:
+static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D, table: Array, trails: Array[Dictionary] = [], scenery: Scenery = null, detail: Detail = null) -> Array[Node3D]:
 	var kinds: int = table.size()
 	var spots: Array[PackedVector3Array] = []
 	var picks: Array[PackedVector2Array] = []  # per kind and spot: (yaw rad, model pick 0..1)
@@ -52,6 +54,8 @@ static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D,
 				continue
 			if Trails.occupied(Vector2(x, z), trails) or (scenery != null and scenery.occupied(Vector2(x, z))):
 				continue
+			if detail != null and not detail.fits(table[k], Vector2(x, z), trails):
+				continue
 			if ground.gradient(x, z).length() > V.CLUTTER_MAX_GRADE:
 				continue
 			if MD.CLUTTER_MODELS.has(String(table[k][0])) and absf(ground.feature_height(x, z, true)) > V.CLUTTER_PROP_MAX_FEATURE:
@@ -60,7 +64,11 @@ static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D,
 			picks[k].append(Vector2(hash01(ix, iz, 3) * TAU, hash01(ix, iz, 4)))
 	var swapped: Array[Node3D] = []
 	for k in kinds:
+		var replaced: bool = detail != null and detail.add(table[k], spots[k], picks[k], false)
 		var layer: Node3D = _layer(parent, table[k], spots[k], shader)
+		if replaced:
+			swapped.append(layer)
+			continue
 		var models: Array = MD.CLUTTER_MODELS.get(String(table[k][0]), [])
 		if models.is_empty() or layer == null:
 			continue

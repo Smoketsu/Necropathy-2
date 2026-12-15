@@ -97,6 +97,22 @@ needed to play. Adjust the stage sets in `scripts/data/landmark_data.gd`. After
 Godot import, run `godot --headless --script res://scripts/test/landmark_check.gd -- --extended`
 to check scene placement, clearance, mesh bounds, batching and seed isolation.
 
+### Small stage props
+
+Both scattered clutter and the rows around terrain features follow the Models
+setting. All 35 sprite types have 3D coverage. Four use the original grave and
+tree models. Six entries use existing landmark meshes, including the two hull
+sizes. The remaining 25 have their own meshes in `assets/models/landmarks/clutter.glb`.
+Rebuild that gallery with `python art_source/landmarks/clutter.py`.
+
+Tune size, tilt, clearance and draw distance in `scripts/data/clutter_data.gd`.
+The two placement passes use the same positions for models and sprites. Grass,
+bones and shells follow the ground. Larger pieces fade between camera and player.
+Each batch uses the distance to its farthest placement from the batch centre
+to keep the group visible until the last piece fades. The models have no
+collision. Run `godot --headless --script res://scripts/test/clutter_check.gd` after import to
+check all six stages, including the Models switch, across three seeds.
+
 ## Character and spell previews
 
 Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare summon pairs. The 27 summon meshes use broader color shapes and simpler outlines. The [four redesigns](docs/models/atelier/silhouettes.jpg) include a small-scale comparison. [Watch the motion reel](docs/models/atelier/motion.mp4) for all 34 rigged characters. Keys 1–3 switch between idle, movement and attack. Key 4 previews the four hero slides. The live cast is unchanged and the Web export omits the gallery.

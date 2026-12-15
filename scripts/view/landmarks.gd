@@ -13,7 +13,7 @@ const SURFACE := preload("res://shaders/landmark.gdshader")
 var sites: Array[Dictionary] = []
 ## Index for the much denser billboard pass. Each touched cell lists circular footprints.
 var cells: Dictionary = {}
-## Only three material parameters change each frame, independent of the number of props.
+## One material update per active scenery type, independent of the number of props.
 var materials: Array[ShaderMaterial] = []
 ## Stage's mesh names and dimensions from LandmarkData.
 var kit: Array = []

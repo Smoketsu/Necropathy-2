@@ -22,6 +22,8 @@
 ## through DebugCheats, between ticks.
 extends Node3D
 
+## Builds the models for small scatter and rims together.
+const Detail := preload("res://scripts/view/clutter_models.gd")
 ## Stage-specific scenery shared by the mesh and clutter passes.
 const Landmarks := preload("res://scripts/view/landmarks.gd")
 ## Instance locations and camera clearance for the current stage.
@@ -431,9 +433,7 @@ func _apply_settings() -> void:
 	atmo.terrain_params(terrain_mat, sim.ground.rim_start)
 	var on: bool = bool(st["models"])
 	models_node.visible = on
-	prop_clutter.visible = on
-	for swapped: Node3D in clutter_swapped:
-		swapped.visible = not on
+	Detail.toggle(prop_clutter, clutter_swapped, on)
 	sprites.models = models_node if on else null
 
 
@@ -790,14 +790,15 @@ func _build_terrain() -> void:
 	terrain_root.add_child(terrain)
 	Trails.build(terrain_root, g, trails, style)
 	landmarks.build(terrain_root)
-	landmarks.follow(sim.motor.pos)
 	atmo.build_mist(terrain_root, hs, hol, n, lo, q, g.rim_start)
 	prop_clutter = Node3D.new()  # the clutter kinds that are 3D props (shown while models are on)
 	terrain_root.add_child(prop_clutter)
-	clutter_swapped = Clutter.build(terrain_root, g, load("res://shaders/billboard.gdshader"), prop_clutter, sim.stage["clutter"], trails, landmarks)
-	for swapped: Node3D in clutter_swapped:
-		swapped.visible = false
-	FeatureProps.build(terrain_root, g, load("res://shaders/billboard.gdshader"), sim.stage.get("lip_props", []), trails, landmarks)  # Act II's hull ribs, crater lips
+	var detail := Detail.new(sim, prop_clutter, landmarks, hs)
+	var billboard: Shader = load("res://shaders/billboard.gdshader")
+	clutter_swapped = Clutter.build(terrain_root, g, billboard, prop_clutter, sim.stage["clutter"], trails, landmarks, detail)
+	clutter_swapped.append_array(FeatureProps.build(terrain_root, g, billboard, sim.stage.get("lip_props", []), trails, landmarks, detail))
+	landmarks.follow(sim.motor.pos)
+	Detail.toggle(prop_clutter, clutter_swapped, true)
 	atmo.build_water_wall(terrain_root, g)  # the Maelstrom's wall of standing water
 	print("world: terrain %d triangles, terrain + clutter built in %d ms" % [idx.size() / 3, (Time.get_ticks_usec() - t0) / 1000])
 

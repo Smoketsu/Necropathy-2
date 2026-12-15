@@ -120,7 +120,7 @@ def _shade(tris):
     return p,nn,linear
 
 
-def save():
+def save(filename='stages.glb', columns=3, spacing=(15, 16)):
     blob=bytearray()
     doc=dict(asset=dict(version="2.0",generator="Necropathy II scenery"),scene=0,
              scenes=[dict(nodes=[])],nodes=[],bufferViews=[],accessors=[],meshes=[],
@@ -140,12 +140,12 @@ def save():
         attrs=dict(POSITION=attr(p,'<f4','VEC3',5126,True),NORMAL=attr(n,'<f4','VEC3',5126),
                    COLOR_0=attr(np.rint(rgba*65535),'<u2','VEC4',5123))
         doc['meshes'].append(dict(name=name,primitives=[dict(attributes=attrs,material=0)]))
-        doc['nodes'].append(dict(name=name,mesh=i,translation=[(i%3)*15,0,(i//3)*16]))
+        doc['nodes'].append(dict(name=name,mesh=i,translation=[(i%columns)*spacing[0],0,(i//columns)*spacing[1]]))
         doc['scenes'][0]['nodes'].append(i)
         print(name,len(p)//3,round(np.linalg.norm(p[:,[0,2]],axis=1).max(),2),round(max(p[:,1]),2))
     doc['buffers']=[dict(byteLength=len(blob))]
     js=json.dumps(doc,separators=(',',':')).encode()
     js+=b' '*(-len(js)%4)
-    file=Path(__file__).resolve().parents[2]/'assets/models/landmarks/stages.glb'
+    file=Path(__file__).resolve().parents[2]/'assets/models/landmarks'/filename
     file.parent.mkdir(exist_ok=True,parents=True)
     file.write_bytes(struct.pack('<4sIIII',b'glTF',2,28+len(js)+len(blob),len(js),0x4e4f534a)+js+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
