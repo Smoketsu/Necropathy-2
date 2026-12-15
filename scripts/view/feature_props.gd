@@ -8,18 +8,21 @@
 class_name FeatureProps
 extends RefCounted
 
+## Reserved locations of the themed props.
+const Scenery := preload("res://scripts/view/landmarks.gd")
+
 ## Shared clearance test for the stage's marked riding routes.
 const Trails := preload("res://scripts/view/trail_art.gd")
 
 
 ## Builds the stage's lip props (`rows`: the stage row's "lip_props") as children of `parent` on `ground`.
-static func build(parent: Node3D, ground: Ground, shader: Shader, rows: Array, trails: Array[Dictionary] = []) -> void:
+static func build(parent: Node3D, ground: Ground, shader: Shader, rows: Array, trails: Array[Dictionary] = [], scenery: Scenery = null) -> void:
 	for row: Array in rows:
 		var spots := PackedVector3Array()
 		for f: Dictionary in ground.features:
 			if String(f["kind"]) == String(row[0]):
 				for p: Vector2 in lip_points(f, float(row[2])):
-					if p.length() < ground.rim_start and not Trails.occupied(p, trails):
+					if p.length() < ground.rim_start and not Trails.occupied(p, trails) and (scenery == null or not scenery.occupied(p)):
 						spots.append(Vector3(p.x, ground.height(p.x, p.y) - 0.05, p.y))
 		Clutter._layer(parent, [row[1], 0.0, row[3]], spots, shader)
 

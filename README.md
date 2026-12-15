@@ -73,6 +73,30 @@ Run `godot --headless --script res://scripts/test/relief_check.gd -- --extended`
 and holds slide without steering, jumping or dashing. It also checks the start and
 gate areas and the heights of placed objects.
 
+## Stage landmarks
+
+| Stage | Landmark | Smaller scenery |
+|---|---|---|
+| Desecrated Graveyard | Mausoleum | Headstones and grave crosses in rows |
+| Crimson March | Command pavilion | Supply carts and braziers |
+| Sanctum of Judgment | Sun arch | Broken columns and votive candles |
+| Smugglers’ Cove | Stilt house | Cargo and wooden skiffs |
+| Wrecked Fleet | Stranded stern | Ship wheels and exposed timbers |
+| Maelstrom | Leviathan skull | Swept ribs and coral |
+
+Each group is scenery. Walk or slide through it freely. Large silhouettes fade when
+they cross the camera’s view of the player. Each map draws the three mesh types
+in three MultiMesh batches. The generator uses an independent seed and avoids
+ride lines, arena floors, items and the entire vortex. Gameplay still uses the
+same terrain and object positions as the terrain update.
+
+Open `assets/models/landmarks/stages.glb` to inspect the 18 named meshes. Each row
+in the gallery contains a large landmark and its two companion meshes. Rebuild with
+`python art_source/landmarks/build.py` using NumPy and SciPy. No Python packages are
+needed to play. Adjust the stage sets in `scripts/data/landmark_data.gd`. After
+Godot import, run `godot --headless --script res://scripts/test/landmark_check.gd -- --extended`
+to check scene placement, clearance, mesh bounds, batching and seed isolation.
+
 ## Character and spell previews
 
 Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare summon pairs. The 27 summon meshes use broader color shapes and simpler outlines. The [four redesigns](docs/models/atelier/silhouettes.jpg) include a small-scale comparison. [Watch the motion reel](docs/models/atelier/motion.mp4) for all 34 rigged characters. Keys 1–3 switch between idle, movement and attack. Key 4 previews the four hero slides. The live cast is unchanged and the Web export omits the gallery.

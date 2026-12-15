@@ -22,6 +22,11 @@
 ## through DebugCheats, between ticks.
 extends Node3D
 
+## Stage-specific scenery shared by the mesh and clutter passes.
+const Landmarks := preload("res://scripts/view/landmarks.gd")
+## Instance locations and camera clearance for the current stage.
+var landmarks := Landmarks.new()
+
 ## Generated route geometry and stage-specific surface palettes.
 const Trails := preload("res://scripts/view/trail_art.gd")
 ## Colour and material choices keyed by stage ID.
@@ -584,6 +589,7 @@ func _process(delta: float) -> void:
 	beacon.update(sim, delta)
 	altar_beacons.update(sim)
 	_camera(m, cam_right, delta)
+	landmarks.follow(view_pos)
 	atmo.update(cam, delta)
 	if shot.path != "":
 		shot.update(self, cam, delta)
@@ -758,10 +764,12 @@ func _build_terrain() -> void:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var trails: Array[Dictionary] = Trails.routes(g)
 	var style: Array = TrailData.STYLES.get(sim.stage["id"], TrailData.STYLES["graveyard"])
+	landmarks.plan(sim, trails)
+	landmarks.shade(colors, n, lo, q)
+	arrays[Mesh.ARRAY_COLOR] = colors
 	Trails.paint(arrays, trails, n, lo, q)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -781,13 +789,15 @@ func _build_terrain() -> void:
 	terrain.material_override = mat
 	terrain_root.add_child(terrain)
 	Trails.build(terrain_root, g, trails, style)
+	landmarks.build(terrain_root)
+	landmarks.follow(sim.motor.pos)
 	atmo.build_mist(terrain_root, hs, hol, n, lo, q, g.rim_start)
 	prop_clutter = Node3D.new()  # the clutter kinds that are 3D props (shown while models are on)
 	terrain_root.add_child(prop_clutter)
-	clutter_swapped = Clutter.build(terrain_root, g, load("res://shaders/billboard.gdshader"), prop_clutter, sim.stage["clutter"], trails)
+	clutter_swapped = Clutter.build(terrain_root, g, load("res://shaders/billboard.gdshader"), prop_clutter, sim.stage["clutter"], trails, landmarks)
 	for swapped: Node3D in clutter_swapped:
 		swapped.visible = false
-	FeatureProps.build(terrain_root, g, load("res://shaders/billboard.gdshader"), sim.stage.get("lip_props", []), trails)  # Act II's hull ribs, crater lips
+	FeatureProps.build(terrain_root, g, load("res://shaders/billboard.gdshader"), sim.stage.get("lip_props", []), trails, landmarks)  # Act II's hull ribs, crater lips
 	atmo.build_water_wall(terrain_root, g)  # the Maelstrom's wall of standing water
 	print("world: terrain %d triangles, terrain + clutter built in %d ms" % [idx.size() / 3, (Time.get_ticks_usec() - t0) / 1000])
 
