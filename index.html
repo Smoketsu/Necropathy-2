@@ -97,9 +97,9 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.wasm":35376909,"maps-9bb7cec.pck":39714720},"focusCanvas":true,"gdextensionLibs":[],"mainPack":"maps-9bb7cec.pck"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":22584896,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
+
 
 (function () {
 	const statusOverlay = document.getElementById('status');
@@ -161,7 +161,7 @@ const engine = new Engine(GODOT_CONFIG);
 						return Promise.reject(new Error('Service worker already exists.'));
 					}
 					return registration;
-				}).then(() => engine.installServiceWorker()),
+				}).then(() => new Engine(GODOT_CONFIG).installServiceWorker()),
 				// For some reason, `getRegistration()` can stall
 				new Promise((resolve) => {
 					setTimeout(() => resolve(), 2000);
@@ -178,19 +178,39 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
+		// Load the same export as one virtual file, with cache-safe part names.
+		const parts = [["cast-75bac1214af0be0b.bin", 0, 11534336], ["cast-d36c4f2d584734b9.bin", 11534336, 11050560]];
+		const pack = new Uint8Array(GODOT_CONFIG.fileSizes['index.pck']);
+		const progress = parts.map(() => 0);
+		const wasmBytes = GODOT_CONFIG.fileSizes['index.wasm'];
+		let wasmLoaded = 0;
+		function report() {
+			statusProgress.max = pack.length + wasmBytes;
+			statusProgress.value = wasmLoaded + progress.reduce((a, b) => a + b, 0);
+		}
+		async function readPart([url, offset, size], i) {
+			const response = await fetch(url);
+			if (!response.ok) throw new Error('Could not load ' + url + '. Reload to retry.');
+			const reader = response.body.getReader();
+			while (true) {
+				const {value, done} = await reader.read();
+				if (done) break;
+				if (progress[i] + value.length > size) throw new Error('Invalid game data. Reload to retry.');
+				pack.set(value, offset + progress[i]);
+				progress[i] += value.length;
+				report();
+			}
+			if (progress[i] !== size) throw new Error('Incomplete download. Reload to retry.');
+		}
+		const game = new Engine({...GODOT_CONFIG, onProgress: current => {
+			wasmLoaded = current;
+			report();
+		}});
+		Promise.all([game.init('index'), ...parts.map(readPart)]).then(async () => {
+			await game.preloadFile(pack.buffer, 'index.pck');
+			await game.start({args: ['--main-pack', 'index.pck', ...GODOT_CONFIG.args]});
 			setStatusMode('hidden');
-		}, displayFailureNotice);
+		}).catch(displayFailureNotice);
 	}
 }());
 		</script>
