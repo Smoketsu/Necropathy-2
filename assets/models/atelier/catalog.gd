@@ -40,7 +40,7 @@ const PAGES: Array = [
 	["purifier"],
 ]
 
-## Each path points to a static GLB with embedded textures, authored facing +Z.
+## Each path points to a rigged GLB with embedded textures, authored facing +Z.
 const PATHS: Dictionary = {
 	"skeleton_warrior": "res://assets/models/atelier/summons/skeleton_warrior.glb",
 	"death_knight": "res://assets/models/atelier/summons/death_knight.glb",

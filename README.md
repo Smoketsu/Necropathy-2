@@ -47,7 +47,7 @@ the Wrecked Fleet, the Maelstrom; unlocked by clearing Act I, chosen on the char
 
 ## Character and spell previews
 
-Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare summon pairs. The 27 summon meshes use broader color shapes and simpler outlines. The [four redesigns](docs/models/atelier/silhouettes.jpg) include a small-scale comparison. These remain static review assets, excluded from Web exports.
+Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare summon pairs. The 27 summon meshes use broader color shapes and simpler outlines. The [four redesigns](docs/models/atelier/silhouettes.jpg) include a small-scale comparison. [Watch the motion reel](docs/models/atelier/motion.mp4) for all 34 rigged characters. Keys 1–3 switch between idle, movement and attack. Key 4 previews the four hero slides. The live cast is unchanged and the Web export omits the gallery.
 
 [Watch the spell comparison](docs/models/atelier/spells.mp4). The reel samples the shader on staged quads with an overlap study at the end. In combat, WorldFx uses the existing instance buffer for all 17 spells and their evolutions. The low three bits of the shape field retain the original quad type. Higher bits select a motif from `FxData.SPELL_MOTIFS`. Zero preserves the original rendering for other sources, including enemy attacks. Use `godot --headless --script res://scripts/test/spell_fx_check.gd` to check all 34 variants in simulated fights.
 

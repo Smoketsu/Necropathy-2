@@ -16,6 +16,12 @@ var spinning: bool = false
 var lens: Camera3D
 ## Instance pivots on the active page, one per character.
 var pivots: Array[Node3D] = []
+## Playback state persists between comparison pages.
+var motion: StringName = &"walk"
+## Freeze motion without disabling camera controls.
+var paused: bool = false
+## Imported players on the current comparison page.
+var players: Array[AnimationPlayer] = []
 ## Caption and controls in viewport space.
 var title: Label
 var hint: Label # Bottom row with control bindings.
@@ -34,8 +40,7 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	title = _caption(layer, 22, Color("ffe2b2"))
-	hint = _caption(layer, 14, Color("92d6ce"))
-	hint.text = "←  →   Browse     ·     Drag to turn     ·     Wheel to zoom     ·     Space to spin     ·     R to reset"
+	hint = _caption(layer, 13, Color("92d6ce"))
 	get_viewport().size_changed.connect(_fit)
 	_show_page(0)
 
@@ -53,6 +58,7 @@ func _fit() -> void:
 	var size: Vector2 = get_viewport().get_visible_rect().size
 	title.size.x = size.x
 	title.position.y = 12
+	hint.add_theme_font_size_override("font_size", clampi(int(size.x / 78.0), 9, 15))
 	hint.size.x = size.x
 	hint.position.y = size.y - 35
 	var across: float = 5.96 if pivots.size() == 2 else 3.5
@@ -82,6 +88,7 @@ func _show_page(index: int) -> void:
 	for old: Node3D in pivots:
 		old.free()
 	pivots.clear()
+	players.clear()
 	page = posmod(index, Catalog.PAGES.size())
 	var ids: Array = Catalog.PAGES[page]
 	var names := PackedStringArray()
@@ -92,14 +99,47 @@ func _show_page(index: int) -> void:
 		pivot.position.x = (pivots.size() - 0.5 * (ids.size() - 1)) * 2.84
 		pivot.add_child(actor)
 		_paint(actor)
+		for node: Node in actor.find_children("*", "AnimationPlayer", true, false):
+			players.append(node as AnimationPlayer)
 		pivots.append(pivot)
 		names.append(id.capitalize().replace(" Of The ", " of the "))
 	title.text = "%02d   /   %02d      %s" % [page + 1, Catalog.PAGES.size(), "      ·      ".join(names)]
+	_play(motion if _available(motion) else &"walk")
 	_fit()
 	_process(0.0)
 
 
+func _available(clip: StringName) -> bool:
+	for player: AnimationPlayer in players:
+		if not player.has_animation(clip):
+			return false
+	return not players.is_empty()
+
+
+func _play(clip: StringName) -> void:
+	if not _available(clip):
+		return
+	motion = clip
+	for player: AnimationPlayer in players:
+		player.play(motion, 0.12)
+		player.seek(0.0, true)
+	_update_controls()
+
+
+func _update_controls() -> void:
+	for player: AnimationPlayer in players:
+		player.speed_scale = 0.0 if paused else 1.0
+	var slide: String = "   4 Slide" if _available(&"slide") else ""
+	var state: String = "paused" if paused else "playing"
+	hint.text = "%s (%s)    ·    1 Idle   2 Walk   3 Attack%s   P Pause    ·    ← → Browse    Drag Turn    Wheel Zoom    Space Spin    R Reset" % [String(motion).capitalize(), state, slide]
+
+
 func _process(delta: float) -> void:
+	# Replay one-shot clips here without changing the imported animation resources.
+	for player: AnimationPlayer in players:
+		if not paused and not player.is_playing() and player.has_animation(motion):
+			player.play(motion)
+			player.seek(0.0, true)
 	if spinning:
 		yaw += 0.58 * delta
 	for pivot: Node3D in pivots:
@@ -109,6 +149,13 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_1: _play(&"idle")
+			KEY_2: _play(&"walk")
+			KEY_3: _play(&"attack")
+			KEY_4: _play(&"slide")
+			KEY_P:
+				paused = not paused
+				_update_controls()
 			KEY_RIGHT: _show_page(page + 1)
 			KEY_LEFT: _show_page(page - 1)
 			KEY_SPACE: spinning = not spinning
