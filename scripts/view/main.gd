@@ -117,6 +117,8 @@ var mem_logged: int = -MEM_LOG_STEP_MB  # so the first reading prints
 const MEM_LOG_STEP_MB: int = 100
 ## The stage a Web page's `?stage=N` asks for (1..3 within the act, 0 = none; testing, like `--stage=N`).
 var web_stage: int = 0
+## Per-launch reduced rendering for slower browsers. Does not change the player's save.
+var web_lite: bool = false
 ## True: the next scene load goes straight into a run (Restart); false: it shows the title screen.
 static var skip_title: bool = false
 ## The save (achievements, best counters, weapon switches); loaded at startup, written only through SaveGame.
@@ -201,6 +203,9 @@ func _ready() -> void:
 	start_gold_arg = start_gold
 	var web_bot: bool = OS.has_feature("web") and str(JavaScriptBridge.eval("location.search")).contains("bot")
 	if OS.has_feature("web"):  # `?act=N` (testing): the run plays act N and starts at once
+		web_lite = args.has("--lite")
+		get_window().size_changed.connect(_web_resolution)
+		_web_resolution()
 		var q: String = str(JavaScriptBridge.eval("location.search"))
 		var at: int = q.find("act=")
 		if at >= 0:
@@ -428,8 +433,8 @@ func _apply_settings() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if bool(st["fullscreen"]) else DisplayServer.WINDOW_MODE_WINDOWED)
 	if sim == null or fx == null:
 		return
-	fx.visible = bool(st["effects"])
-	atmo.apply(sim.stage, _atmo_full(), shot.no_fog)
+	fx.effects_enabled = bool(st["effects"])
+	atmo.apply(sim.stage, _atmo_full(), shot.no_fog or web_lite)
 	atmo.terrain_params(terrain_mat, sim.ground.rim_start)
 	var on: bool = bool(st["models"])
 	models_node.visible = on
@@ -559,9 +564,16 @@ func _physics_process(delta: float) -> void:
 	_check_unlocks()
 
 
+## Limit the 3D pixel count on high-DPI displays without shrinking the HUD or moving input.
+func _web_resolution() -> void:
+	var size: Vector2i = get_window().size
+	var budget: float = V.WEB_LITE_PIXELS if web_lite else V.WEB_PIXELS
+	get_viewport().scaling_3d_scale = clampf(sqrt(budget / maxf(1.0, size.x * size.y)), V.WEB_MIN_SCALE, 1.0)
+
+
 ## True with the Atmosphere setting on Full (motes, mist, shadows), false on Low.
 func _atmo_full() -> bool:
-	return bool(save.settings["atmosphere"])
+	return not web_lite and bool(save.settings["atmosphere"])
 
 
 ## -1 with Invert look set, else 1 (multiplies the vertical look).
@@ -609,7 +621,7 @@ func _process(delta: float) -> void:
 	debug.update(delta)
 	if OS.has_feature("web") and Engine.get_process_frames() % 5 == 0:
 		# Test hook for browser checks (Playwright): the run state and level, read-only.
-		JavaScriptBridge.eval("window.necroState=%d;window.necroLevel=%d;window.necroTime=%.1f" % [sim.state, sim.level, sim.t])
+		JavaScriptBridge.eval("window.necroState=%d;window.necroLevel=%d;window.necroTime=%.1f;window.necroArrival=%d;window.necroScale=%.3f" % [sim.state, sim.level, sim.t, int(atmo.arrival_layer.visible), get_viewport().scaling_3d_scale])
 
 
 ## A card was picked on the card screen: hand it to the sim, recapture the mouse if it was captured.
@@ -695,6 +707,9 @@ static func user_args() -> PackedStringArray:
 func _build_world() -> void:
 	atmo = Atmosphere.new()
 	add_child(atmo)
+	if web_lite:
+		atmo.env.background_mode = Environment.BG_COLOR
+
 	cam = Camera3D.new()
 	cam.fov = V.CAM_FOV
 	cam.far = 400.0
@@ -711,7 +726,9 @@ func _build_terrain() -> void:
 	terrain_root = Node3D.new()
 	add_child(terrain_root)
 	shown_stage = sim.depth
-	atmo.apply(sim.stage, _atmo_full(), shot.no_fog)
+	atmo.apply(sim.stage, _atmo_full(), shot.no_fog or web_lite)
+	if web_lite:
+		atmo.env.background_color = atmo.row.fog_color
 	atmo.arrive(sim.stage["name"])
 	# Terrain: a grid mesh sampled from the same Ground function the sim uses.
 	var t0: int = Time.get_ticks_usec()  # startup cost, printed below (view only)
@@ -774,7 +791,7 @@ func _build_terrain() -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/terrain.gdshader")
+	mat.shader = load("res://shaders/terrain_lite.gdshader" if web_lite else "res://shaders/terrain.gdshader")
 	mat.set_shader_parameter("ground_style", style[0])
 	mat.set_shader_parameter("inlay", style[4])
 	mat.set_shader_parameter("checker_size", V.CHECKER_SIZE)
@@ -790,7 +807,8 @@ func _build_terrain() -> void:
 	terrain_root.add_child(terrain)
 	Trails.build(terrain_root, g, trails, style)
 	landmarks.build(terrain_root)
-	atmo.build_mist(terrain_root, hs, hol, n, lo, q, g.rim_start)
+	if not web_lite:
+		atmo.build_mist(terrain_root, hs, hol, n, lo, q, g.rim_start)
 	prop_clutter = Node3D.new()  # the clutter kinds that are 3D props (shown while models are on)
 	terrain_root.add_child(prop_clutter)
 	var detail := Detail.new(sim, prop_clutter, landmarks, hs)

@@ -166,8 +166,11 @@ func _init() -> void:
 	c_born.resize(FX.CORPSE_CAP)
 
 
-## Bakes every crowd model up front, so the first recruit or ghost on screen does not hitch.
+## Desktop prewarms every pose. Web uses _crowd's first-use cache so the single browser
+## thread can display the world before baking units that may never appear in this run.
 func _ready() -> void:
+	if OS.has_feature("web"):
+		return
 	for km: Array in MD.ENEMY_MODELS.values():
 		if km[1] == "baked" and not crowds.has(km[0]):
 			crowds[km[0]] = _bake(km[0], false, C.ALIVE_CAP)

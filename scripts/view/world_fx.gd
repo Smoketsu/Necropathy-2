@@ -38,6 +38,8 @@ var buf: PackedFloat32Array = PackedFloat32Array()
 var n: int = 0
 ## The batch's MultiMesh.
 var mm: MultiMesh
+## User preference, separate from whether this frame has any geometry to draw.
+var effects_enabled: bool = true
 ## View time, s (drives the pooled effects; never read by the Sim).
 var view_t: float = 0.0
 ## Shared batch shader. Its clock advances only during a visible view update.
@@ -97,6 +99,7 @@ func _ready() -> void:
 	mm.use_custom_data = true
 	mm.mesh = quad
 	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.TRAIL_CAP + FX.HOSTILE_TRAIL_CAP + FX.BODY_FX_CAP + FX.SPELL_FX_CAP + FX.CLASS_FX_CAP
+	visible = false
 	mm.visible_instance_count = 0
 	multimesh = mm
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -124,7 +127,9 @@ func _ready() -> void:
 func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
 	if sim.fx == null:
 		sim.fx = FxEvents.new()
-	if not visible:
+	if not effects_enabled:
+		visible = false
+		drawn = 0
 		sim.fx.clear()  # effects switched off: drop the events, draw nothing
 		return
 	view_t += delta
@@ -145,6 +150,7 @@ func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
 	if n > 0:
 		mm.buffer = buf
 	mm.visible_instance_count = n
+	visible = n > 0
 	drawn = n
 
 
