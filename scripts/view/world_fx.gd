@@ -23,7 +23,10 @@ const C := preload("res://scripts/data/combat_data.gd")
 const HD := preload("res://scripts/data/hostile_data.gd")
 const S := preload("res://scripts/data/stat_data.gd")
 
-## Shape ids of the shader (INSTANCE_CUSTOM.x).
+## Low three bits of INSTANCE_CUSTOM.x. Higher bits select a player spell motif.
+const SHAPE_BITS: int = 3
+
+## Quad types shared with fx.gdshader.
 enum Shape { DOT, RING, CRESCENT, STREAK, BOLT, BEAM }
 
 ## Floats per instance in the MultiMesh buffer: a 3 × 4 transform, a colour, custom data.
@@ -37,6 +40,8 @@ var n: int = 0
 var mm: MultiMesh
 ## View time, s (drives the pooled effects; never read by the Sim).
 var view_t: float = 0.0
+## Shared batch shader. Its clock advances only during a visible view update.
+var fx_material: ShaderMaterial
 ## The camera's basis this frame (billboards face it).
 var cam_basis: Basis = Basis.IDENTITY
 ## The camera's position this frame, m (trails turn their flat side to it).
@@ -82,6 +87,7 @@ func _ready() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)  # unit half-extents: an instance's basis carries its size
 	var mat := ShaderMaterial.new()
+	fx_material = mat
 	mat.shader = load("res://shaders/fx.gdshader")
 	mat.set_shader_parameter("sweep_share", FX.SLASH_SWEEP_SHARE)
 	quad.material = mat
@@ -122,6 +128,7 @@ func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
 		sim.fx.clear()  # effects switched off: drop the events, draw nothing
 		return
 	view_t += delta
+	fx_material.set_shader_parameter("phase_seconds", fmod(view_t, TAU * 60.0))
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam != null:
 		cam_basis = cam.global_transform.basis
@@ -141,14 +148,22 @@ func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
 	drawn = n
 
 
-## The colour and size factor of effects from weapon `id` in its current form.
+## Colour, size factor and current motif of effects from weapon `id` in its current form.
 func _look(sim: Sim, id: String) -> Array:
 	var cols: Array = FX.WEAPON_COLORS.get(id, [])
 	if cols.is_empty():
-		return [FX.DEFAULT_COLOR, 1.0]
+		return [FX.DEFAULT_COLOR, 1.0, 0]
 	var w: Weapon = sim.arsenal.weapon(id)
 	var evo: bool = w != null and w.evolved
-	return [cols[1] if evo else cols[0], FX.EVOLVED_SCALE if evo else 1.0]
+	var motif: int = FX.SPELL_MOTIFS.get(id, 0)
+	if evo and motif != 0:
+		motif += 1
+	return [cols[1] if evo else cols[0], FX.EVOLVED_SCALE if evo else 1.0, motif]
+
+
+## Pack the motif at creation so a pooled blast retains its original form across an evolution.
+static func _styled(shape: int, look: Array) -> int:
+	return shape | (int(look[2]) << SHAPE_BITS)
 
 
 ## Turns the sim's events since the last frame into pooled effects, then empties the list.
@@ -174,7 +189,7 @@ func _take_events(sim: Sim) -> void:
 					var ang: float = TAU * float(j) / float(FX.RING_SAMPLES)
 					gy = maxf(gy, sim.ground.height(at.x + cos(ang) * r2, at.z + sin(ang) * r2))
 				var ground := Vector3(at.x, gy + FX.RING_LIFT, at.z)
-				_spawn(Shape.RING, ground, Vector3.ZERO, 0.0, r2, FX.RING_GROW_SHARE, FX.RING_TIME, look2[0])
+				_spawn(_styled(Shape.RING, look2), ground, Vector3.ZERO, 0.0, r2, FX.RING_GROW_SHARE, FX.RING_TIME, look2[0])
 				_spawn(Shape.DOT, at, Vector3.ZERO, r2 * FX.FLASH_SHARE, r2 * FX.FLASH_SHARE * 0.6, 1.0, FX.FLASH_TIME, look2[0])
 			FxEvents.Kind.CAST:
 				var look3: Array = _look(sim, ev.src[e])
@@ -189,7 +204,7 @@ func _take_events(sim: Sim) -> void:
 					var f2: Vector2 = sim.motor.facing  # the first link leaves from the staff's head
 					from = at + Vector3(f2.x * FX.CAST_AHEAD, FX.CAST_UP, f2.y * FX.CAST_AHEAD)
 				arc_seed += 1
-				_spawn(Shape.BOLT, from, ev.to[e] - from, FX.ARC_WIDTH * float(look4[1]), 0.0, 1.0, FX.ARC_TIME, look4[0], float(arc_seed % 97))
+				_spawn(_styled(Shape.BOLT, look4), from, ev.to[e] - from, FX.ARC_WIDTH * float(look4[1]), 0.0, 1.0, FX.ARC_TIME, look4[0], float(arc_seed % 97))
 	ev.clear()
 
 
@@ -222,17 +237,18 @@ func _pool() -> void:
 		var size: float = lerpf(p_size0[i], p_size1[i], minf(1.0, u / p_grow[i]))
 		var col: Color = p_col[i]
 		col.a *= 1.0 - u * u
-		if p_shape[i] == Shape.BOLT:
+		var kind: int = p_shape[i] & ((1 << SHAPE_BITS) - 1)
+		if kind == Shape.BOLT:
 			var v: Vector3 = p_drift[i] * 0.5
 			var mid: Vector3 = p_pos[i] + v
 			var side: Vector3 = v.cross(cam_pos - mid)
 			if side.length_squared() > 0.0001 and v.length_squared() > 0.0001:
 				side = side.normalized() * p_size0[i]
-				emit(Shape.BOLT, mid, v, side, v.cross(side).normalized() * 0.01, col, u, p_aux[i], 0.0)
+				emit(p_shape[i], mid, v, side, v.cross(side).normalized() * 0.01, col, u, p_aux[i], 0.0)
 			continue
 		var at: Vector3 = p_pos[i] + p_drift[i] * u
-		if p_shape[i] == Shape.RING:
-			emit(Shape.RING, at, Vector3(size, 0.0, 0.0), Vector3(0.0, 0.0, -size), Vector3(0.0, size, 0.0), col, u, FX.RING_WIDTH, 0.0)
+		if kind == Shape.RING:
+			emit(p_shape[i], at, Vector3(size, 0.0, 0.0), Vector3(0.0, 0.0, -size), Vector3(0.0, size, 0.0), col, u, FX.RING_WIDTH, 0.0)
 		else:
 			emit(p_shape[i], at, cam_basis.x * size, cam_basis.y * size, cam_basis.z * size, col, u, 0.0, 0.0)
 
@@ -261,7 +277,7 @@ func _trails(sim: Sim) -> void:
 		side = side.normalized() * FX.TRAIL_WIDTH * k
 		var col: Color = look[0]
 		col.a *= FX.TRAIL_ALPHA
-		emit(Shape.STREAK, shots.pos[b] - d * half, d * half, side, d.cross(side).normalized() * 0.01, col, 0.0, 0.0, 0.0)
+		emit(_styled(Shape.STREAK, look), shots.pos[b] - d * half, d * half, side, d.cross(side).normalized() * 0.01, col, 0.0, 0.0, 0.0)
 
 
 ## A crimson-gold streak behind every enemy bolt (as long as HOSTILE_TRAIL_TIME of its flight,
@@ -304,7 +320,7 @@ func _bodies(sim: Sim, sprites: WorldSprites) -> void:
 		var col: Color = look[0]
 		col.a *= FX.ORB_GLOW_ALPHA
 		var g: float = FX.ORB_GLOW_SIZE * k
-		emit(Shape.DOT, at, cam_basis.x * g, cam_basis.y * g, cam_basis.z * g, col, 0.0, 0.0, 0.0)
+		emit(_styled(Shape.DOT, look), at, cam_basis.x * g, cam_basis.y * g, cam_basis.z * g, col, 0.0, 0.0, 0.0)
 		var off: Vector3 = at - sprites.player_pos
 		var tangent := Vector3(-off.z, 0.0, off.x)
 		if tangent.length_squared() < 0.0001:
@@ -317,7 +333,7 @@ func _bodies(sim: Sim, sprites: WorldSprites) -> void:
 		side = side.normalized() * FX.ORB_TRAIL_WIDTH * k
 		var tc: Color = look[0]
 		tc.a *= FX.ORB_TRAIL_ALPHA
-		emit(Shape.STREAK, at - d * half, d * half, side, d.cross(side).normalized() * 0.01, tc, 0.0, 0.0, 0.0)
+		emit(_styled(Shape.STREAK, look), at - d * half, d * half, side, d.cross(side).normalized() * 0.01, tc, 0.0, 0.0, 0.0)
 
 
 ## One crescent per warrior ghost that slashed within SLASH_TIME, at its drawn position,
@@ -370,7 +386,7 @@ func _weapon_marks(sim: Sim, sprites: WorldSprites) -> void:
 					var r: float = m["r"]
 					var fwd := Vector3(cos(yaw), 0.0, sin(yaw))
 					var right := Vector3(-fwd.z, 0.0, fwd.x) * (-1.0 if m.get("flip", false) else 1.0)
-					emit(Shape.CRESCENT, at, right * r, fwd * r, Vector3.UP * r, col, float(m.get("u", 0.5)), FX.SPELL_ARC_INNER, float(m["half"]))
+					emit(_styled(Shape.CRESCENT, look), at, right * r, fwd * r, Vector3.UP * r, col, float(m.get("u", 0.5)), FX.SPELL_ARC_INNER, float(m["half"]))
 				"ring", "disc":
 					var r2: float = m["r"]
 					var gy: float = sim.ground.height(at.x, at.z)
@@ -379,12 +395,16 @@ func _weapon_marks(sim: Sim, sprites: WorldSprites) -> void:
 						gy = maxf(gy, sim.ground.height(at.x + cos(ang) * r2, at.z + sin(ang) * r2))
 					var g := Vector3(at.x, gy + FX.RING_LIFT, at.z)
 					if m["type"] == "ring":
-						emit(Shape.RING, g, Vector3(r2, 0.0, 0.0), Vector3(0.0, 0.0, -r2), Vector3(0.0, r2, 0.0), col, 0.0, float(m.get("w", FX.RING_WIDTH)), 0.0)
+						emit(_styled(Shape.RING, look), g, Vector3(r2, 0.0, 0.0), Vector3(0.0, 0.0, -r2), Vector3(0.0, r2, 0.0), col, 0.0, float(m.get("w", FX.RING_WIDTH)), 0.0)
 					else:
-						emit(Shape.DOT, g, Vector3(r2, 0.0, 0.0), Vector3(0.0, 0.0, -r2), Vector3(0.0, r2, 0.0), col, 0.0, 0.0, 0.0)
+						emit(_styled(Shape.DOT, look), g, Vector3(r2, 0.0, 0.0), Vector3(0.0, 0.0, -r2), Vector3(0.0, r2, 0.0), col, 0.0, 0.0, 0.0)
 				"glow":
 					var r3: float = m["r"]
-					emit(Shape.DOT, at, cam_basis.x * r3, cam_basis.y * r3, cam_basis.z * r3, col, 0.0, 0.0, 0.0)
+					# Only the wheel hub carries the eye. The fainter trail stays soft.
+					var mark_shape: int = _styled(Shape.DOT, look)
+					if w.id == "wheel_of_eyes" and float(m.get("k", 1.0)) < FX.WHEEL_HUB_STRENGTH:
+						mark_shape = Shape.DOT
+					emit(mark_shape, at, cam_basis.x * r3, cam_basis.y * r3, cam_basis.z * r3, col, 0.0, 0.0, 0.0)
 				"beam", "tether":
 					var to: Vector3 = m["to"] + off
 					var v: Vector3 = (to - at) * 0.5
@@ -394,7 +414,7 @@ func _weapon_marks(sim: Sim, sprites: WorldSprites) -> void:
 						continue
 					side = side.normalized() * float(m["w"])
 					var bolt: bool = m["type"] == "tether"
-					emit(Shape.BOLT if bolt else Shape.BEAM, mid, v, side, v.cross(side).normalized() * 0.01, col, 0.25 if bolt else 0.0, float(m.get("seed", 0.0)), 0.0)
+					emit(_styled(Shape.BOLT if bolt else Shape.BEAM, look), mid, v, side, v.cross(side).normalized() * 0.01, col, 0.25 if bolt else 0.0, float(m.get("seed", 0.0)), 0.0)
 
 
 ## Writes one instance: shape, centre, the quad's x / y / z axes (half-extents, m), colour,
@@ -493,3 +513,4 @@ func _classes(sim: Sim, sprites: WorldSprites) -> void:
 				continue  # dead, reused, or a boss only slowed: no ice
 			var s2: float = sim.swarm.radius[i] * FX.ICE_SIZE
 			emit(Shape.DOT, sim.swarm.centre(i), cam_basis.x * s2, cam_basis.y * s2, cam_basis.z * s2, ic, 0.0, 0.0, 0.0)
+

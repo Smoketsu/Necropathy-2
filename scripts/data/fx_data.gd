@@ -364,3 +364,30 @@ const WARD_RING: float = 1.1  # TUNING (not in GDD)
 const WARD_RING_WIDTH: float = 0.15  # TUNING (not in GDD)
 ## Strength of that ring against the weapon colour's alpha, ×.
 const WARD_ALPHA: float = 0.6  # TUNING (not in GDD)
+
+
+
+## Spell motif IDs shared with fx.gdshader. Zero keeps the common shapes for other sources.
+## Add one for the evolved motif. These are visual IDs, independent of arsenal order.
+const SPELL_MOTIFS: Dictionary = {
+	"shadow_bolt": 1,  # void_barrage
+	"bone_spear": 3,  # ossuary_lance
+	"shadow_blast": 5,  # abyssal_detonation
+	"orb_shield": 7,  # eclipse_ward
+	"soul_chains": 9,  # chains_of_the_damned
+	"flaming_sword": 11,  # sword_at_the_gate
+	"death_ray": 13,  # event_horizon
+	"meteor_call": 15,  # extinction_event
+	"plague_cloud": 17,  # pestilence
+	"wither": 19,  # necrotic_blight
+	"soul_siphon": 21,  # soul_rapture
+	"corpse_explosion": 23,  # grave_eruption
+	"undertow": 25,  # maelstrom
+	"bone_mines": 27,  # killing_ground
+	"wheel_of_eyes": 29,  # ophanim
+	"bone_wall": 31,  # charnel_bastion
+	"heros_fist": 33,  # doomsday
+}
+
+## Minimum brightness factor of a wheel hub. Its three trailing glows are 0.50 or below.
+const WHEEL_HUB_STRENGTH: float = 0.55  # TUNING (not in GDD), WheelOfEyes.marks()

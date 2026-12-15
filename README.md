@@ -45,6 +45,12 @@ the Wrecked Fleet, the Maelstrom; unlocked by clearing Act I, chosen on the char
 ![A Lilim Matriarch's charmed enemies and the line to a victim](docs/models/class2_lilim_matriarch.png)
 ![The Profane Bishop's gold pulse](docs/models/class2_profane_bishop.png)
 
+## Character and spell previews
+
+Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare summon pairs. The 27 summon meshes use broader color shapes and simpler outlines. The [four redesigns](docs/models/atelier/silhouettes.jpg) include a small-scale comparison. These remain static review assets, excluded from Web exports.
+
+[Watch the spell comparison](docs/models/atelier/spells.mp4). The reel samples the shader on staged quads with an overlap study at the end. In combat, WorldFx uses the existing instance buffer for all 17 spells and their evolutions. The low three bits of the shape field retain the original quad type. Higher bits select a motif from `FxData.SPELL_MOTIFS`. Zero preserves the original rendering for other sources, including enemy attacks. Use `godot --headless --script res://scripts/test/spell_fx_check.gd` to check all 34 variants in simulated fights.
+
 ## Running
 
 Godot 4.3-stable is expected at `godot` on the path (cloud sessions:

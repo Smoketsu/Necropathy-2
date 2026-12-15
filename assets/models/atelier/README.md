@@ -30,7 +30,7 @@ func _ready() -> void:
 These are static review meshes with embedded materials. The gallery adds a cel shader to its own instances. The existing player and crowd models, simulation, spawns and animation tables are unchanged. The Web preset omits this preview folder.
 
 1. Use the chosen GLB as the art source. Check height, pivot, facing and silhouette against the corresponding live figure. The gallery looks toward the models from +Z. Preserve the ground gap on hovering forms.
-2. Create a separate gameplay mesh at the existing unit's triangle budget. Most summons have about 15–18k triangles. Bound Succubus and Lilim Matriarch have about 111k and 128k, respectively. The heroes also need reduction. The Bone Oracle has 14 mesh nodes.
+2. Create a separate gameplay mesh at the existing unit's triangle budget. Most summons have about 13–18k triangles. Bound Succubus and Lilim Matriarch have about 72k each. The heroes also need reduction. The Bone Oracle has 14 mesh nodes.
 3. Rig and author the required clips using [the model pipeline](../../../tools/models/README.md). Match the attack contact frame, walk cycle and idle. Verify the rig before baking crowd frames. Use custom skeletons for quadrupeds and tentacles.
 4. Put approved gameplay exports outside the preview folder. Map them in the view layer and preserve billboard fallback. The current ghost table uses a tint for an evolution. Selecting a distinct evolved mesh in combat also requires a view change.
 5. Run the project self-check, deterministic autotest, visual checks and Web performance test before switching live models.
