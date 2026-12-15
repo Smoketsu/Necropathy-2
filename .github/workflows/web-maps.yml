@@ -1,0 +1,39 @@
+name: Verify and stage Web export
+on:
+  push:
+    branches: [build/web-maps-fea5326]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the same engine as the published single-thread build
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          url=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          exe=Godot_v4.3-stable_linux.x86_64
+          curl -fL --retry 2 "$url/$exe.zip" -o "$exe.zip"
+          unzip -q "$exe.zip"
+          mv "$exe" godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Check the map scenes and export for the existing Web runtime
+        run: |
+          set -eo pipefail
+          mkdir -p build/web
+          godot --headless --import > "$RUNNER_TEMP/import.log" 2>&1
+          godot --headless --script res://scripts/test/clutter_check.gd 2>&1 | tee "$RUNNER_TEMP/test.log"
+          grep '101500 instances, 31 replacement kinds, 0 failures' "$RUNNER_TEMP/test.log" || grep -E 'Clutter checks [0-9]+ instances, 31 replacement kinds, 0 failures' "$RUNNER_TEMP/test.log"
+          godot --headless --export-pack Web build/web/index.pck
+          test -s build/web/index.pck
+          sha256sum build/web/index.pck
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-pack
+          path: build/web/index.pck
+          retention-days: 3
