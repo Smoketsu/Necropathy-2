@@ -51,7 +51,7 @@ static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D,
 				continue
 			if ground.gradient(x, z).length() > V.CLUTTER_MAX_GRADE:
 				continue
-			if MD.CLUTTER_MODELS.has(String(table[k][0])) and absf(ground.feature_height(x, z)) > V.CLUTTER_PROP_MAX_FEATURE:
+			if MD.CLUTTER_MODELS.has(String(table[k][0])) and absf(ground.feature_height(x, z, true)) > V.CLUTTER_PROP_MAX_FEATURE:
 				continue
 			spots[k].append(Vector3(x, ground.height(x, z) - 0.03, z))  # sunk a hair so it sits in the grass
 			picks[k].append(Vector2(hash01(ix, iz, 3) * TAU, hash01(ix, iz, 4)))

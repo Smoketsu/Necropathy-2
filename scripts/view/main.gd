@@ -728,8 +728,10 @@ func _build_terrain() -> void:
 			var z: float = lo + q * float(zi)
 			if Vector2(x, z).length() > ext + 2.0 * q:
 				continue
-			var fh: float = g.feature_height(x, z) + g.rim_height_at(Vector2(x, z).length())
-			hs[zi * (n + 1) + xi] = g.hill_height(x, z) + fh
+			# Use the complete route for its surface colour, even where the hillside now
+			# supplies most of the rise. Mesh vertices follow the motor's exact ground.
+			var fh: float = g.feature_height(x, z, true) + g.rim_height_at(Vector2(x, z).length())
+			hs[zi * (n + 1) + xi] = g.height(x, z)
 			colors[zi * (n + 1) + xi] = ground_col.lerp(feature_col, clampf(absf(fh) / 2.0, 0.0, 1.0))
 	var hol: PackedFloat32Array = Atmosphere.hollows(hs, n)  # hollow depth per vertex, 0..1 (colour alpha)
 	for i in hol.size():

@@ -51,7 +51,7 @@ const MD := preload("res://scripts/data/map_data.gd")
 
 
 ## Height feature f adds at (x, z), m.
-static func height(f: Dictionary, x: float, z: float) -> float:
+static func height(f: Dictionary, x: float, z: float, full_profile: bool = false) -> float:
 	var top: Vector2 = f["top"]
 	var dir: Vector2 = f["dir"]
 	var dx: float = x - top.x
@@ -72,23 +72,25 @@ static func height(f: Dictionary, x: float, z: float) -> float:
 		Kind.HILL:
 			var q: float = Vector2(along / float(f["length"]), across / (float(f["width"]) * 0.5)).length()
 			return float(f["height"]) * (1.0 + cos(PI * q)) * 0.5 if q < 1.0 else 0.0
-	return _channel(f, along, across)
+	return _channel(f, along, across, full_profile)
+
+
+## Normalized climb and descent, shared by the broad hillside and the precise crown.
+static func descent(along: float, back: float, length: float) -> float:
+	return smoothstep(-back, 0.0, along) if along < 0.0 else 1.0 - smoothstep(0.0, length, along)
 
 
 ## A ramp-shaped feature: climb, top, descent (with rollers, a kicker and pipe walls if the row
 ## has them), faded out at the sides.
-static func _channel(f: Dictionary, along: float, across: float) -> float:
+static func _channel(f: Dictionary, along: float, across: float, full_profile: bool) -> float:
 	var half_w: float = float(f["width"]) * 0.5
 	if across >= half_w:
 		return 0.0
 	var length: float = f["length"]
 	var back: float = f["back"]
-	var p: float
-	if along < 0.0:
-		p = smoothstep(-back, 0.0, along)
-	else:
-		p = 1.0 - smoothstep(0.0, length, along)
-	var h: float = float(f["height"]) * p
+	# The shoulder carries part of the rise. Keep the old footprint for object placement.
+	var share: float = 0.0 if full_profile else float(f.get("bed_share", 0.0))
+	var h: float = float(f["height"]) * descent(along, back, length) * (1.0 - share)
 	var bump: float = f.get("bump", 0.0)
 	if bump > 0.0 and along >= 0.0 and along <= length:
 		h += bump * (1.0 - cos(TAU * along * float(f["bumps"]) / length)) * 0.5

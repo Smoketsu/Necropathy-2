@@ -5,11 +5,12 @@
 ## outer rim that curves up like a bowl's edge (sizes from the stage row), and the terrain
 ## `features` (Features rows) that MapGen places from the run seed, once, before anything reads the
 ## ground. A coarse index (INDEX_CELL squares) lists the features that reach each square, so a
-## height costs the hills, the rim and only the one or two features near the point.
+## height costs one lookup of the baked relief, the rim and only nearby precise features.
 ## A Ground made with plane() is a flat or tilted test plane for the self-check.
 class_name Ground
 extends RefCounted
 
+const Relief := preload("res://scripts/sim/relief.gd")
 const SD := preload("res://scripts/data/stage_data.gd")
 
 ## Step for the central-difference slope, m.
@@ -21,6 +22,8 @@ var is_world: bool = true
 var plane_grad: Vector2 = Vector2.ZERO
 ## Rolling hills, rows as WorldData.HILLS ([amplitude m, x freq rad/m, z freq rad/m, phase rad]).
 var hills: Array[Vector4] = WorldData.HILLS.duplicate()
+## Baked slopes in generated stages only. Test grounds and early gate placement use the waves.
+var relief: Relief
 ## Terrain features (Features rows), placed by MapGen.
 var features: Array[Dictionary] = []
 ## Flat arenas: (x m, z m, radius m) where the hills are flattened (the start, the Boss Gate).
@@ -57,6 +60,7 @@ static func plane(grad: Vector2) -> Ground:
 
 ## Takes the disc's size and rim from a StageData row.
 func set_stage(row: Dictionary) -> void:
+	relief = null
 	rim_start = row["rim_start"]
 	rim_height = row["rim_height"]
 	rim_curve = row["rim_curve"]
@@ -74,6 +78,13 @@ func height(x: float, z: float) -> float:
 
 ## The hills' share of the height at (x, z), flattened inside the arenas, m.
 func hill_height(x: float, z: float) -> float:
+	if relief != null:
+		return relief.sample(x, z)
+	return wave_height(x, z)
+
+
+## Original seeded waves, also used for small undulations during the relief bake.
+func wave_height(x: float, z: float) -> float:
 	var h: float = 0.0
 	for w: Vector4 in hills:
 		h += w.x * sin(w.y * x + w.z * z + w.w)
@@ -89,13 +100,13 @@ func rim_height_at(r: float) -> float:
 	return Features.transition(r - rim_start, rim_curve, rim_grade, rim_height)
 
 
-## The features' share of the height at (x, z), m.
-func feature_height(x: float, z: float) -> float:
+## The features' share, m. Use full_profile for placement checks including the hillside share.
+func feature_height(x: float, z: float, full_profile: bool = false) -> float:
 	if index_side == 0:
 		return 0.0
 	var h: float = 0.0
 	for i: int in index[_cell(x, z)]:
-		h += Features.height(features[i], x, z)
+		h += Features.height(features[i], x, z, full_profile)
 	return h
 
 

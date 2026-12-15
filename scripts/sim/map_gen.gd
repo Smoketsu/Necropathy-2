@@ -39,6 +39,8 @@ static func generate(sim: Sim, rng: RandomNumberGenerator) -> void:
 	g.arenas = [Vector3(g.start.x, g.start.y, MD.START_ARENA), Vector3(gate.x, gate.y, MD.GATE_ARENA)]
 	g.features = _features(g, rng, sim.stage["features"], sim.stage["shapes"])
 	g.build_index()
+	g.relief = Ground.Relief.new()
+	g.relief.build(g, sim.stage["id"])
 
 	# Placement hook: every map object goes in below, each kind through _spot() (gentle ground off the features).
 	sim.objects.append(BossGate.new(Vector3(gate.x, g.height(gate.x, gate.y), gate.y)))
@@ -177,6 +179,9 @@ static func _make(kind: String, over: Dictionary, rng: RandomNumberGenerator, to
 		_:  # the channels: ramp, line, halfpipe, rollers
 			k = {"line": Features.Kind.LINE, "halfpipe": Features.Kind.HALFPIPE, "rollers": Features.Kind.ROLLERS}.get(kind, Features.Kind.RAMP)
 			sz["back"] = maxf(sz["back"], 1.5 * float(sz["height"]) / MD.RIDE_GRADE)
+			# Short descents on the outer shelf need the same grade limit as the climb.
+			if kind == "ramp":
+				sz["height"] = minf(sz.height, MD.RIDE_GRADE * float(sz.length) / 1.5)
 			if sz.has("bumps"):
 				sz["bumps"] = roundf(sz["bumps"])
 			if sz.has("wall"):
@@ -236,7 +241,7 @@ static func _spot_xz(sim: Sim, spots: Array[Vector2], min_start: float) -> Vecto
 		p = _disc_point(sim.map_rng, lim)
 		if p.distance_to(g.start) < min_start:
 			continue
-		if g.gradient(p.x, p.y).length() > MD.POI_MAX_GRADE or absf(g.feature_height(p.x, p.y)) > MD.POI_MAX_RAMP_HEIGHT:
+		if g.gradient(p.x, p.y).length() > MD.POI_MAX_GRADE or absf(g.feature_height(p.x, p.y, true)) > MD.POI_MAX_RAMP_HEIGHT:
 			continue
 		var spaced: bool = true
 		for q: Vector2 in spots:

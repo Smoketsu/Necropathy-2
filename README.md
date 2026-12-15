@@ -57,6 +57,22 @@ The view derives these cues from the seeded terrain in `scripts/view/trail_art.g
 Stage colours and widths live in `scripts/data/trail_data.gd`. After import, run
 `godot --headless --script res://scripts/test/trail_check.gd` to check both acts on three seeds.
 
+## Riding the reshaped terrain
+
+Slide down a marked line from a running start. The road now sits on a broader slope,
+so you can turn off toward nearby hills. The Graveyard has rounded mounds, the March
+has earthworks and the Sanctum has terraces. The Cove has crescent dunes, the Fleet
+has diagonal sandbars and the Maelstrom has rolling banks around the spiral basin.
+
+The ground, Tab map and terrain mesh share the same elevations. Each seed keeps its
+landmark layout. A different slope can change where objects settle and how a fight unfolds.
+Movement values, enemy settings and the outer rim are unchanged.
+
+Run `godot --headless --script res://scripts/test/relief_check.gd -- --extended` for
+17 seeds across both acts. The check starts each downhill run at normal running speed
+and holds slide without steering, jumping or dashing. It also checks the start and
+gate areas and the heights of placed objects.
+
 ## Character and spell previews
 
 Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare summon pairs. The 27 summon meshes use broader color shapes and simpler outlines. The [four redesigns](docs/models/atelier/silhouettes.jpg) include a small-scale comparison. [Watch the motion reel](docs/models/atelier/motion.mp4) for all 34 rigged characters. Keys 1–3 switch between idle, movement and attack. Key 4 previews the four hero slides. The live cast is unchanged and the Web export omits the gallery.
@@ -365,6 +381,7 @@ scripts/data/                       every tunable number, no logic
   act_data.gd                       the acts: three stages each, timeline, unlock quest, per-position and per-act multipliers
   spawn_tide_data.gd                Act II's spawn timeline (the Black Tide's kinds, one row per role)
   atmosphere_data.gd                one row per stage id: fog, sky, light, ground tones, hollow mist, motes (view only)
+  relief_data.gd                    stage landforms, slope widths and interpolation settings
   map_data.gd                       map generation (feature shapes, flow chains, placement) and the points of interest's numbers
   relic_data.gd                     the 40 relics: one row each, rarity odds, triggered-relic numbers
   view_data.gd, ui_data.gd          camera, sprite scale, colours; HUD fonts, sizes, colours
@@ -416,6 +433,7 @@ scripts/sim/                        the simulation (headless)
   level_ups.gd                      card offers: draw, rarity, apply, queue
   map_object.gd                     the base of points of interest
   portal.gd                         the portal the stage's boss leaves: walk in for the next stage (or victory)
+  relief.gd                         builds the physical slopes between seeded features before placing objects
   map_gen.gd                        the seeded layout: hill phases, arenas, landmarks, flow chains, point-of-interest placement
   features.gd                       the height of one terrain feature (ramp, line, half-pipe, rollers, quarter, bowl, gap, hill,
                                     trench, whirlpool)
@@ -467,6 +485,7 @@ scripts/data/settings_data.gd       settings defaults, ranges, labels, version
 scripts/view/arsenal_menu.gd        the Arsenal: Weapons / Tomes / Relics, originals, switches, locked rows with progress
 scripts/view/unlock_banner.gd       the in-run "Unlocked: ..." line
 scripts/test/autotest.gd            full-depth headless run, summary lines, exit code
+scripts/test/relief_check.gd        checks crouch slides on the generated stages
 scripts/test/selfcheck.gd           asserts the GDD §3 movement claims
 scripts/test/evolution_check.gd     asserts the evolution rule (run by the autotest before its run)
 scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
@@ -673,7 +692,7 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and six 
   `(base + flat) × (1 + pct) × mult`. Move Speed multiplies `RUN_SPEED` only.
 - **Map:** a disc (owner, Dec 4, 2026): a 436 m floor inside a rim that curves up like a bowl's edge to 40 m
   at ~503 m across; size, rim and feature counts are a `stage_data.gd` row. Generated from the seed
-  (`map_gen.gd`, `features.gd`, `map_data.gd`): the hill waves with seeded phases, flattened in arenas around
+  (`map_gen.gd`, `features.gd`, `map_data.gd`): broad slopes from `relief.gd` with seeded waves, levelled around
   the start (34 m) and the Boss Gate (28 m); landmarks first (2 slide lines 26-30 m tall ending in a kicker, a
   hill), then flow chains of half-pipes (down a descent, ending in a kicker), roller lines, ramps, gaps
   (kicker, pit, landing), bowls (dug, with an exit lane) and quarter-pipes, each entry 14-34 m past the
@@ -685,7 +704,7 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and six 
   fully one from 0.95 (43.5°). There the necromancer slides whatever is held (gravity pulls back down,
   nothing holds him), cannot jump, re-jump or coyote-jump, and rising speed above 12 m/s bleeds off as in
   the air: carried speed rides up as far as that allows. Every face meant to be ridden up stays under
-  grade 0.55; the upper half of pipe and quarter walls, ramp sides and the rim are walls. The rim stops
+  grade 0.55. The upper sections of pipes, steep banks and the rim use wall physics. The rim stops
   even a 48 m/s slide at ~24 m of its 40 (a clamp at its top is only a safety net and never acts).
 - **Points of interest:** the **Boss Gate** (E opens it and the stage's boss arrives; a crimson marker shows where it is), 12 **Soul Fonts** (E wakes one, then stay 8 s in its 4 m
   circle, drawn on the ground in soul-teal and filling as it charges; 1 of 3 small stat boosts), 18
