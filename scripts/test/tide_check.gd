@@ -67,7 +67,7 @@ func _run() -> void:
 	var gun := CovenantKit.new()
 	gun.mode[0] = CovenantKit.AIM
 	gun.timer[0] = 0.2
-	_check(is_equal_approx(WorldSprites._tide_hit(gun, 0), 0.2), "aim warning")
+	_check(is_equal_approx(WorldSprites.strike_time(gun, 0), 0.2), "aim warning")
 	while slots.size() < C.ALIVE_CAP:
 		slots.append(swarm.spawn(crew[slots.size() % crew.size()], 0, 0, 10, 1, 1, 0.5, 1.0, ground))
 	var started: int = Time.get_ticks_usec()

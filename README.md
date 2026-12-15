@@ -981,15 +981,31 @@ The option applies only to the current URL. Combine it with a stage as `?lite&st
 `?bot` in the URL lets the bot play (it picks its own cards). The desktop view also takes `-- --bot`,
 `--seed=N`, `--weapons=` / `--tomes=`, `--boss-at=T` and `--gold=N` (start with N gold), for testing. `build/` is git-ignored; the playable
 build can be served directly. For this Pages release, run `python3 tools/pages.py build/web ../web`
-from the project root with the Pages checkout at `../web`. Publish the generated HTML and both
+from the project root with the Pages checkout at `../web`. Publish the generated HTML and all
 content-addressed parts together. The loader assembles the original pack in memory.
 Keep the engine files in sync with the export if the Godot version or Web template changes.
 
+## Combat, menus and the two remaining landmarks
+
+The title and the character picker use portraits rendered from the gameplay cast. Begin run opens act and hero selection. The upgrade panel supports pointer, number keys and focus navigation. Unlock messages wait while a choice is open. During combat the teal caret identifies the player in a large army. Recent hits leave a short trail on health bars. Up to five overhead cues show at once, with attack warnings first. Enemy bolts have diamond tips. The ground tells still show when spell effects are disabled.
+
+- **Pact Altar** — Approach the floating red seal and press E to accept two curse stacks. Each site is single-use. Future spawns gain 24% health and 16% contact damage, and spawn rate rises by 20 percentage points. Gain 30% more XP and gold from pickups and 10% more base Soul Ash on settlement. All increments add to the existing curse bonuses. The pact lasts through portals for the rest of the run.
+- **Rib Vault** — Approach down the marked side of the gap with speed and hold slide up the ivory ramp. Follow the arrow on Tab. The existing launch surface provides lift. The ribs are visual guides and have no blocking collision. Crossing a lip in the intended direction records that vault once. Both kinds of site have individual Codex discoveries.
+
+### Repeating the checks with Godot 4.3
+
+Run the self-check and autotests above. For targeted checks run `godot --headless --script res://scripts/test/NAME.gd` with one of the following names.
+
+- `roadmap_check` tests signing, rewards, portal carryover and slide launches on seed 51 in both acts.
+- `card_layout_check` measures 130 cards at normal and shop widths.
+- `late_run_check` simulates two evolved builds for 180 warm frames each against 400 shielded enemies, including a 40-summon host. Timings cover simulation, model submission, effects, warnings and cues. They exclude GPU work, browser overhead, loading and the rest of the scene.
+- `projectile_check`, `spell_fx_check`, `cast_check` and `tide_check` cover projectile ownership, the 34 spell motifs and the animated rosters. The autotest also runs the evolution damage checks.
+
+To inspect the new sites in a test run, open the Web build with `?stage=1&shot-world=vault` or `?stage=2&shot-world=pact`. These staged runs disable normal spawns and rewards. Use the plain URL for progression.
+
 ## Known limitations (M1)
 
-- Of the GDD §8 points of interest the Pact Altar and the Rib Vault do not exist yet (the Soul Font, coffin, grave mound,
-  Curse Skull, Coin Jar, Evolution Altar, Challenge Cairn, Soul Bell, the Ferryman and the Boss Gate do). The full map
-  opens on Tab, not rebindable yet. The bot ignores the cairns, bells and the Ferryman. Every directional hit carries its origin (for the
+- The full map opens on Tab and cannot yet be rebound. The bot ignores the cairns, bells, Pact Altars and the Ferryman. Every directional hit carries its origin (for the
   Shieldbearer's front): shots, ghosts' bites, bursts and blasts, waves, walls, mines, chains, the Death Ray, the Flaming
   Sword and the relics' pulses; only hits from above or below and damage over time are directionless (unblocked).
   Relics are granted at once (no relic pickup). Marshal Vael and Seraphine are billboards with one pose each (N1's walk,

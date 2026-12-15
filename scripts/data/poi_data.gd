@@ -163,3 +163,17 @@ const FERRY_DISTINCT_TRIES: int = 6  # TUNING (not in GDD)
 ## Radius of the violet pulse when he leaves, m (view only, FxEvents BLAST).
 const FERRY_PULSE_RADIUS: float = 5.0  # TUNING (not in GDD)
 
+
+## Profane Pact sites per stage, generated after the Ferryman.
+const PACTS_PER_DEPTH: int = 2  # TUNING (not in GDD)
+## Curse stacks per accepted pact. Applies to future spawns and rewards.
+const PACT_STACKS: int = 2  # TUNING (not in GDD)
+## Distance for an explicit altar interaction, m.
+const PACT_RADIUS: float = 3.6  # TUNING (not in GDD)
+## Map badges for the pact and the launch ramp.
+const PACT_ICON: String = "res://assets/icons/profane_pact.png"  # GDD §8
+const RIB_ICON: String = "res://assets/icons/relic_sled_ribs.png"  # GDD §8
+## Vertical tolerance for crossing a launch lip, m.
+const LIP_CLEARANCE: float = 2.5  # TUNING (not in GDD)
+## Approach distance for showing the riding hint, m.
+const RIB_HINT: float = 14.0  # TUNING (not in GDD)

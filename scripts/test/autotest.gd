@@ -327,6 +327,10 @@ static func _map_lines(sim: Sim, bot: Bot) -> void:
 			var g := o as BossGate
 			gate = "opened@%.1f s" % g.opened_at if g.opened_at >= 0.0 else "shut (%.0f m from start)" % Vector2(g.pos.x, g.pos.z).distance_to(sim.ground.start)
 	print("objects: fonts=%d/%d coffins=%d/%d next_coffin=%d gold mounds=%d/%d gate=%s boss_requested=%s bot_poi=%.0f s" % [n[0], n[1], n[2], n[3], Coffin.price(sim), n[4], n[5], gate, sim.boss_requested, bot.poi_ticks * MovementData.TICK])
+	var vault_count: int = 0
+	for obj: MapObject in sim.objects:
+		vault_count += int(obj is RibVault)
+	print("landmarks: pacts_signed=%d vaults_ridden=%d stage_vaults=%d" % [sim.pacts, sim.vaults, vault_count])
 	var skulls: int = 0
 	for o: MapObject in sim.objects:
 		skulls += 1 if o is CurseSkull else 0

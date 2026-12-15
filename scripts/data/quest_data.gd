@@ -51,7 +51,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "q_relics2", "name": "Collector", "kind": "ash", "target": "", "ash": 30, "type": "relics", "value": 2, "text": "Hold 2 relics"},  # TUNING (not in GDD)
 	{"id": "q_survive5", "name": "Five Minutes", "kind": "ash", "target": "", "ash": 40, "type": "survive_s", "value": 300, "text": "Survive 5:00"},  # TUNING (not in GDD)
 	{"id": "q_weapons4", "name": "Full Arsenal", "kind": "ash", "target": "", "ash": 40, "type": "weapons_held", "value": 4, "text": "Fill all four weapon slots"},  # TUNING (not in GDD)
-	{"id": "q_curse1", "name": "Tempting Fate", "kind": "ash", "target": "", "ash": 40, "type": "curses", "value": 1, "text": "Take a Curse Skull"},  # TUNING (not in GDD)
+	{"id": "q_curse1", "name": "Tempting Fate", "kind": "ash", "target": "", "ash": 40, "type": "curses", "value": 1, "text": "Take a curse stack"},  # TUNING (not in GDD)
 	{"id": "q_level20", "name": "Adept", "kind": "ash", "target": "", "ash": 50, "type": "level", "value": 20, "text": "Reach level 20 in one run"},  # TUNING (not in GDD)
 	{"id": "q_speed30", "name": "Thirty", "kind": "ash", "target": "", "ash": 50, "type": "top_speed", "value": 30, "text": "Reach 30 m/s"},  # TUNING (not in GDD)
 	{"id": "q_hop15", "name": "Barrow Bunny", "kind": "ash", "target": "", "ash": 50, "type": "hop_chain", "value": 15, "text": "Chain 15 hops"},  # TUNING (not in GDD)
@@ -62,7 +62,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "q_altar", "name": "Trial of the Altar", "kind": "ash", "target": "", "ash": 60, "type": "altars_won", "value": 1, "text": "Win an Evolution Altar's challenge"},  # TUNING (not in GDD)
 	# --- The characters (GDD §9: "Characters other than the Gravecaller unlock through quests") ---
 	{"id": "q_char_oracle", "name": "The Oracle Wakes", "kind": "character", "target": "bone_oracle", "type": "top_speed", "value": 35, "text": "Reach 35 m/s"},  # TUNING (not in GDD): her innate rewards speed
-	{"id": "q_char_witch", "name": "Wither and Wane", "kind": "character", "target": "wither_witch", "type": "curses", "value": 3, "text": "Take 3 Curse Skulls in one run"},  # TUNING (not in GDD)
+	{"id": "q_char_witch", "name": "Wither and Wane", "kind": "character", "target": "wither_witch", "type": "curses", "value": 3, "text": "Take 3 curse stacks in one run"},  # TUNING (not in GDD)
 	{"id": "q_char_hounds", "name": "Pack Leader", "kind": "character", "target": "houndmaster", "type": "lv_bone_hounds", "value": 8, "text": "Raise Bone Hounds to Lv 8"},  # TUNING (not in GDD)
 	# --- The middle: a full act, its bosses, deeper builds ---
 	{"id": "q_stage1", "name": "The Graveyard Behind", "kind": "ash", "target": "", "ash": 100, "type": "stages_cleared", "value": 1, "text": "Take a stage's portal"},  # TUNING (not in GDD)
@@ -74,7 +74,7 @@ const ROWS: Array[Dictionary] = [
 	{"id": "q_jars30", "name": "Jar Smasher", "kind": "ash", "target": "", "ash": 60, "type": "jars", "value": 30, "text": "Break 30 Coin Jars in one run"},  # TUNING (not in GDD)
 	{"id": "q_hop30", "name": "Endless Hop", "kind": "ash", "target": "", "ash": 80, "type": "hop_chain", "value": 30, "text": "Chain 30 hops"},  # TUNING (not in GDD)
 	{"id": "q_speed45", "name": "Faster than Death", "kind": "ash", "target": "", "ash": 100, "type": "top_speed", "value": 45, "text": "Reach 45 m/s"},  # TUNING (not in GDD)
-	{"id": "q_curses5", "name": "Cursed Ground", "kind": "ash", "target": "", "ash": 100, "type": "curses", "value": 5, "text": "Take 5 Curse Skulls in one run"},  # TUNING (not in GDD)
+	{"id": "q_curses5", "name": "Cursed Ground", "kind": "ash", "target": "", "ash": 100, "type": "curses", "value": 5, "text": "Take 5 curse stacks in one run"},  # TUNING (not in GDD)
 	{"id": "q_level50", "name": "Archmage", "kind": "ash", "target": "", "ash": 100, "type": "level", "value": 50, "text": "Reach level 50 in one run"},  # TUNING (not in GDD)
 	{"id": "q_weapon15", "name": "Sharpened", "kind": "ash", "target": "", "ash": 100, "type": "weapon_level", "value": 15, "text": "Raise a weapon to Lv 15"},  # TUNING (not in GDD)
 	{"id": "q_mastered", "name": "Mastered", "kind": "ash", "target": "", "ash": 120, "type": "mastered", "value": 1, "text": "Evolve a weapon with a gold Evolve card"},  # TUNING (not in GDD)

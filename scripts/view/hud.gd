@@ -19,6 +19,10 @@ const PD := preload("res://scripts/data/poi_data.gd")
 var xp_bar: ProgressBar
 ## The level number over the XP bar's left end.
 var level_label: Label
+## Bounded overhead tells and the player's locator.
+var cues := preload("res://scripts/view/combat_cues.gd").new()
+## The portion recently lost underneath the live HP bar.
+var hp_chip: ProgressBar
 ## The HP bar.
 var hp_bar: ProgressBar
 ## The HP numbers on the bar.
@@ -64,11 +68,23 @@ var full_map: FullMap
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(cues)
+	# A compact backing under the current level and health, clear of the relic row.
+	var plate := Panel.new()
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.position = Vector2(0, U.XP_BAR_HEIGHT)
+	plate.size = Vector2(U.HP_BAR_SIZE.x + 2 * U.MARGIN, 74)
+	plate.add_theme_stylebox_override("panel", preload("res://scripts/view/grimoire.gd").panel(Color(U.INK, 0.84), U.EDGE))
+	add_child(plate)
 	xp_bar = _bar(U.SOUL, Vector2(0, 0), Vector2(0, U.XP_BAR_HEIGHT))
 	xp_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	xp_bar.offset_bottom = U.XP_BAR_HEIGHT
 	level_label = _label(U.SIZE_BODY, Color.WHITE, Vector2(U.MARGIN, U.XP_BAR_HEIGHT))
-	hp_bar = _bar(U.CRIMSON, Vector2(U.MARGIN, U.XP_BAR_HEIGHT + 40), U.HP_BAR_SIZE)
+	hp_chip = _bar(U.CHIP, Vector2(U.MARGIN, U.XP_BAR_HEIGHT + 40), U.HP_BAR_SIZE)
+	hp_chip.max_value = 1.0
+	hp_chip.step = 0.0
+	hp_bar = _bar(U.CRIMSON, hp_chip.position, U.HP_BAR_SIZE)
+	hp_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
 	hp_label = _label(U.SIZE_SMALL, Color.WHITE, Vector2(8, 0), hp_bar)
 	clock_label = _label(U.SIZE_HEADER, Color.WHITE, Vector2.ZERO)
 	clock_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -123,7 +139,7 @@ func _ready() -> void:
 	help_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	help_label.offset_top = -26
 	help_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	debug_tag = _label(U.SIZE_SMALL, DD.TAG_COLOR, Vector2(U.MARGIN + 90, U.XP_BAR_HEIGHT + 6))
+	debug_tag = _label(U.SIZE_SMALL, DD.TAG_COLOR, Vector2(U.MARGIN + 238, U.XP_BAR_HEIGHT + 6))
 	debug_tag.text = "DEBUG"
 	debug_tag.visible = false
 	map_hud = MapHud.new()
@@ -146,10 +162,13 @@ var force_map: bool = false
 
 
 ## Refreshes every element from the sim.
-func update(sim: Sim) -> void:
+func update(sim: Sim, cam: Camera3D, hero: Vector3) -> void:
+	cues.update(sim, cam, hero)
+	hp_chip.value = cues.player_chip
 	xp_bar.max_value = sim.xp_needed()
 	xp_bar.value = sim.xp
-	level_label.text = "Lv %d" % sim.level
+	level_label.text = "Lv %d     ·     %d / %d XP" % [sim.level, int(sim.xp), int(sim.xp_needed())]
+	help_label.visible = sim.t < U.HELP_SECONDS and sim.state == Sim.State.PLAYING
 	debug_tag.visible = sim.cheated
 	hp_bar.max_value = sim.max_hp
 	hp_bar.value = maxf(sim.hp, 0.0)
@@ -161,11 +180,12 @@ func update(sim: Sim) -> void:
 	gold_label.text = "%d gold   %d kills" % [sim.gold, sim.kills]
 	curse_label.visible = sim.curses > 0
 	curse_label.text = "×%d" % sim.curses
+	var ready_ids := sim.arsenal.eligible_evolutions()
 	for i in R.WEAPON_SLOTS:
 		var has: bool = i < sim.arsenal.weapons.size()
 		weapon_icons[i].texture = load(sim.arsenal.weapons[i].row["icon"]) if has else null
 		weapon_levels[i].text = str(sim.arsenal.weapons[i].level) if has else ""
-		var ready: bool = has and sim.arsenal.eligible_evolutions().has(sim.arsenal.weapons[i].id)
+		var ready: bool = has and ready_ids.has(sim.arsenal.weapons[i].id)
 		weapon_levels[i].add_theme_color_override("font_color", U.GOLD if ready else Color.WHITE)  # gold: Ready to evolve
 	for i in R.TOME_SLOTS:
 		var has2: bool = i < sim.arsenal.tomes.size()
@@ -173,10 +193,11 @@ func update(sim: Sim) -> void:
 		tome_levels[i].text = str(sim.arsenal.tome_levels[i]) if has2 else ""
 	var m: NecroMotor = sim.motor
 	speed_label.text = "%.1f m/s" % m.speed()
+	move_label.modulate = U.SOUL if m.step_cooldown <= 0 else U.PAPER
 	move_label.text = "Hop chain %d   Grave Step %s" % [m.chain, "ready" if m.step_cooldown <= 0.0 else "%.1fs" % m.step_cooldown]
 	var prompt: String = ""
 	for o: MapObject in sim.objects:
-		if o.alive and o.distance_to_player(sim) <= o.radius:
+		if o.alive and (o is RibVault or o.distance_to_player(sim) <= o.radius):
 			prompt = o.prompt(sim)
 			if prompt != "":
 				break
@@ -223,8 +244,10 @@ func _slots(icons: Array[TextureRect], levels: Array[Label], n: int, row: float)
 		var back := Panel.new()
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = U.BAR_BACK
-		sb.border_color = U.VIOLET.lightened(0.3)
-		sb.set_border_width_all(2)
+		sb.border_color = U.EDGE
+		sb.set_border_width_all(1)
+		sb.border_width_bottom = 3
+		sb.set_corner_radius_all(4)
 		back.add_theme_stylebox_override("panel", sb)
 		back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 		back.offset_left = U.MARGIN + i * (U.SLOT_SIZE + 6.0)

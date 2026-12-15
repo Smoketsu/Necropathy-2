@@ -16,7 +16,7 @@ signal chosen(id: String)
 
 
 func _build() -> void:
-	heading.text = "Choose your act and necromancer"
+	heading.text = "Choose your necromancer"
 	_acts()
 	var centre := CenterContainer.new()
 	centre.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -84,7 +84,14 @@ func _card(parent: Control, row: Dictionary) -> Button:
 	v.add_theme_constant_override("separation", 6)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var p: TextureRect = MetaScreen.icon(v, row["sprite"], U.CHARACTER_PORTRAIT, not open)
+	var p: TextureRect = MetaScreen.icon(v, U.PORTRAITS + id + ".webp", U.CHARACTER_PORTRAIT, false)
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if not open:
+		p.modulate = Color(0.64, 0.59, 0.72)
+	var rule := ColorRect.new()
+	rule.color = U.SOUL if open else U.EDGE
+	rule.custom_minimum_size.y = 2
+	v.add_child(rule)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	MetaScreen.text(v, row["name"], U.SIZE_BODY, U.GOLD if open else U.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var lines := PackedStringArray()
@@ -95,9 +102,9 @@ func _card(parent: Control, row: Dictionary) -> Button:
 	else:
 		var q: Dictionary = Quests.character_quest(id)
 		var got: int = Quests.progress(q, {}, save.best, save.totals)
-		lines.append("Locked")
+		lines.append("Locked   ·   " + Quests.item_name("weapon", Loadout.start_weapon(row)))
 		lines.append("Quest: %s" % q["name"])
-		lines.append("%s  %d / %d" % [q["text"], got, int(q["value"])])
+		lines.append("%s\n%d / %d" % [q["text"], got, int(q["value"])])
 	var d: Label = MetaScreen.text(v, "\n".join(lines), U.SIZE_SMALL, Color(0.9, 0.9, 0.9) if open else U.MUTED)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

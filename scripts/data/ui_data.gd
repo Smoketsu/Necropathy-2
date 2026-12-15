@@ -34,7 +34,7 @@ const XP_BAR_HEIGHT: float = 12.0  # TUNING (not in GDD)
 ## Side of one weapon or tome slot, px.
 const SLOT_SIZE: float = 52.0  # TUNING (not in GDD)
 ## Size of one level-up card, px.
-const CARD_SIZE: Vector2 = Vector2(300, 360)  # TUNING (not in GDD)
+const CARD_SIZE: Vector2 = Vector2(332, 436)  # TUNING (not in GDD)
 ## Room left at the screen's sides when a row of more than three cards is narrowed to fit (the Ferryman's shop), px.
 const CARD_ROW_INSET: float = 80.0  # TUNING (not in GDD)
 ## Margin from the screen edges, px.
@@ -80,7 +80,7 @@ const BOSS_BAR_TOP: float = 112.0  # TUNING (not in GDD); was 60, moved under th
 ## Background colour behind the title screen and the Arsenal.
 const TITLE_BACK: Color = Color(0.06, 0.05, 0.09)  # TUNING (not in GDD), GDD §10 violet base
 ## The game's name on the title screen.
-const TITLE_TEXT: String = "Necropathy 2"  # GDD title
+const TITLE_TEXT: String = "NECROPATHY II"  # GDD title
 ## Width of a title screen button, px.
 const TITLE_BUTTON_WIDTH: float = 320.0  # TUNING (not in GDD)
 ## Size of the Arsenal's panel, px (inside 1280 × 720).
@@ -140,7 +140,7 @@ const QUEST_BAR_WIDTH: float = 180.0  # TUNING (not in GDD)
 ## Size of one act button on the character screen (the act choice above the cards), px.
 const ACT_BUTTON: Vector2 = Vector2(380, 56)  # TUNING (not in GDD)
 ## Size of one character card on the character screen, px.
-const CHARACTER_CARD: Vector2 = Vector2(240, 340)  # TUNING (not in GDD)
+const CHARACTER_CARD: Vector2 = Vector2(242, 368)  # TUNING (not in GDD)
 ## Portrait height on a character card, px (the sprite scaled with nearest filtering).
 const CHARACTER_PORTRAIT: float = 150.0  # TUNING (not in GDD)
 ## Icon of Soul Ash (from the first game).
@@ -183,3 +183,25 @@ const MAP_ICON: float = 18.0  # TUNING (not in GDD)
 const MAP_USED_ALPHA: float = 0.3  # TUNING (not in GDD)
 ## Size of the necromancer's arrow on the full map, px.
 const MAP_ARROW: float = 12.0  # TUNING (not in GDD)
+
+## Maximum simultaneous overhead enemy cues, prioritising the nearest windups.
+const CUE_LIMIT: int = 5  # TUNING (not in GDD)
+## Overhead cues stop beyond this radius in metres.
+const CUE_RANGE: float = 16.0  # TUNING (not in GDD)
+## Seconds a wounded enemy's bar stays visible, including fade.
+const CUE_LIFE: float = 1.35  # TUNING (not in GDD)
+## Time to drain a full bar of lost health, seconds.
+const CHIP_TIME: float = 0.88  # TUNING (not in GDD)
+## Recently lost health, shared by the player's and enemies' bars.
+const CHIP: Color = Color(1.0, 0.81, 0.53)  # TUNING (not in GDD)
+## The player's locator appears once this many summons join the host.
+const LOCATOR_HOST: int = 4  # TUNING (not in GDD)
+
+## Menu ink, muted amethyst border and main text (GDD §10).
+const INK := Color("130f22")  # GDD §10
+const EDGE := Color("655582")  # TUNING (not in GDD)
+const PAPER := Color("f4eadd")  # TUNING (not in GDD)
+## Hide the beginner key strip after this many seconds of stage time.
+const HELP_SECONDS: float = 12.0  # TUNING (not in GDD)
+## Pre-rendered portraits of the gameplay rigs, shared by title and selection.
+const PORTRAITS: String = "res://assets/portraits/"  # GDD §10

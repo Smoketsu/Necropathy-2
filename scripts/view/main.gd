@@ -278,6 +278,8 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	sim.level_ups.forced_weapons = start_weapons  # and put those on the offers in any view run (testing)
 	sim.level_ups.forced_tomes = start_tomes
 	cam_pivot = sim.motor.pos
+	marks = HazardMarks.new()
+	add_child(marks)
 	_build_world()
 	var crow: Dictionary = Loadout.character_row(sim.character)
 	sprites = WorldSprites.new()
@@ -288,8 +290,6 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	models_node.hero_id = sim.character
 	sprites.models = models_node
 	add_child(models_node)
-	marks = HazardMarks.new()
-	add_child(marks)
 	beacon = PortalBeacon.new()
 	add_child(beacon)
 	altar_beacons = AltarBeacons.new()
@@ -300,6 +300,9 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	_apply_settings()
 	restart_seed = seed_value + 1
 	shot.start(sim)
+	if shot.world == "vault":
+		yaw = atan2(-sim.motor.facing.x, -sim.motor.facing.y)
+		cam_pivot = sim.motor.pos
 	if user_args().has("--portal"):
 		DebugCheats.open_portal(sim)  # testing: the stage's portal opens on the first tick
 	for arg: String in user_args():  # `--evolved=a,b` (testing): the run starts with weapons a, b at the Ready level, evolved
@@ -317,10 +320,7 @@ func _show_title(seed_value: int) -> void:
 	add_child(title_layer)
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var theme := Theme.new()
-	theme.default_font = load(U.FONT)
-	theme.default_font_size = U.SIZE_BODY
-	root.theme = theme
+	root.theme = preload("res://scripts/view/grimoire.gd").theme()
 	title_layer.add_child(root)
 	sfx.set_music("title")
 	var title := TitleScreen.new()
@@ -624,8 +624,11 @@ func _process(delta: float) -> void:
 	var menu_open: bool = debug.is_open or settings_menu != null
 	sfx.update(sim, view_pos, marks.list, menu_open or sim.state == Sim.State.CARDS, menu_open, delta)  # before fx drains the events
 	fx.update(sim, sprites, delta)
-	hud.update(sim)
+	hud.update(sim, cam, view_pos)
 	cards.update(sim)
+	banner.set_process(sim.state == Sim.State.PLAYING and not menu_open)
+	if not banner.is_processing():
+		banner.hide()
 	results.update(sim)
 	debug.update(delta)
 	if OS.has_feature("web") and Engine.get_process_frames() % 5 == 0:
@@ -765,6 +768,7 @@ func _build_terrain() -> void:
 			var fh: float = g.feature_height(x, z, true) + g.rim_height_at(Vector2(x, z).length())
 			hs[zi * (n + 1) + xi] = g.height(x, z)
 			colors[zi * (n + 1) + xi] = ground_col.lerp(feature_col, clampf(absf(fh) / 2.0, 0.0, 1.0))
+	marks.bind_surface(g, hs, n, lo, q)
 	var hol: PackedFloat32Array = Atmosphere.hollows(hs, n)  # hollow depth per vertex, 0..1 (colour alpha)
 	for i in hol.size():
 		colors[i].a = hol[i]
@@ -815,6 +819,9 @@ func _build_terrain() -> void:
 	terrain.material_override = mat
 	terrain_root.add_child(terrain)
 	Trails.build(terrain_root, g, trails, style)
+	var sites := preload("res://scripts/view/bone_sites.gd").new()
+	terrain_root.add_child(sites)
+	sites.build(sim)
 	landmarks.build(terrain_root)
 	if not web_lite:
 		atmo.build_mist(terrain_root, hs, hol, n, lo, q, g.rim_start)
@@ -849,10 +856,7 @@ func _build_hud() -> void:
 	hud_root = root
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var theme := Theme.new()
-	theme.default_font = load(U.FONT)
-	theme.default_font_size = U.SIZE_BODY
-	root.theme = theme
+	root.theme = preload("res://scripts/view/grimoire.gd").theme()
 	layer.add_child(root)
 	hud = Hud.new()
 	root.add_child(hud)

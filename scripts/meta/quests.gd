@@ -46,6 +46,9 @@ static func counters(sim: Sim) -> Dictionary:
 	c["hop_chain"] = sim.motor.chain_best
 	c["grave_steps"] = sim.motor.steps_used
 	c["curses"] = sim.curses
+	c["skulls"] = sim.curses - sim.pacts * PoiData.PACT_STACKS
+	c["pacts"] = sim.pacts
+	c["vaults"] = sim.vaults
 	c["relics"] = sim.relics.total
 	c["gold"] = sim.gold_picked
 	c["survive_s"] = int(sim.t)

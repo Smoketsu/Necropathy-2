@@ -138,6 +138,10 @@ func _draw() -> void:
 	draw_string(font, Vector2(0, size.y - 10), "Ride lines", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, U.SIZE_SMALL, Color("ffda91"))
 	draw_line(size - Vector2(132, 17), size - Vector2(106, 17), Color("ffda91"), 2.0, true)
 	draw_polyline(PackedVector2Array([size - Vector2(112, 22), size - Vector2(106, 17), size - Vector2(112, 12)]), Color("ffda91"), 2.0, true)
+	_icon(PD.PACT_ICON, Vector2(18, size.y - 10), Color.WHITE)
+	_icon(PD.RIB_ICON, Vector2(148, size.y - 10), Color.WHITE)
+	draw_string(font, Vector2(36, size.y - 12), "Pact Altar", HORIZONTAL_ALIGNMENT_LEFT, -1, U.SIZE_SMALL, U.PAPER)
+	draw_string(font, Vector2(166, size.y - 12), "Rib Vault", HORIZONTAL_ALIGNMENT_LEFT, -1, U.SIZE_SMALL, U.PAPER)
 	var k: float = size.x / (2.0 * sim.ground.edge_radius)  # px per m
 	draw_arc(_to_map(0.0, 0.0), sim.ground.rim_start * k, 0.0, TAU, 96, Color(1, 1, 1, 0.25), 1.0)  # the rim's foot
 	for o: MapObject in sim.objects:
@@ -153,6 +157,11 @@ func _draw() -> void:
 			draw_arc(at, PD.ALTAR_RING_RADIUS * k, 0.0, TAU, 48, U.GOLD, 2.0)
 		if o is ChallengeCairn and (o as ChallengeCairn).active:
 			draw_string(font, at + Vector2(-30, -U.MAP_ICON - 2), "%d left" % (o as ChallengeCairn).left, HORIZONTAL_ALIGNMENT_CENTER, 60.0, U.SIZE_SMALL, U.CRIMSON)
+		if o is RibVault:
+			var axis: Vector2 = (o as RibVault).axis
+			draw_line(at - axis * 11, at + axis * 11, U.SOUL, 2.0, true)
+			for side: float in [-0.7, 0.7]:
+				draw_line(at + axis * 11, at + axis * 11 - axis.rotated(side) * 6, U.SOUL, 2.0, true)
 		_icon(o.sprite, at, col)
 	var boss: BossKit = sim.stage_boss()
 	if boss != null and boss.boss_slot(sim) >= 0:

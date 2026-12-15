@@ -81,5 +81,5 @@ func marks(sim: Sim, out: Array) -> void:
 	var sw: EnemySwarm = sim.swarm
 	for i in C.ALIVE_CAP:
 		if sw.alive[i] == 1 and sw.kind[i] == kind:
-			out.append({"type": "shield", "x": sw.xs[i], "z": sw.zs[i], "dx": face_x[i], "dz": face_z[i], "r": sw.radius[i] + 0.5,
+			out.append({"type": "shield", "y": sw.ys[i], "x": sw.xs[i], "z": sw.zs[i], "dx": face_x[i], "dz": face_z[i], "r": sw.radius[i] + 0.5,
 					"arc": float(shield()["arc"])})

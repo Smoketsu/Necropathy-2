@@ -27,7 +27,7 @@ const S := preload("res://scripts/data/stat_data.gd")
 const SHAPE_BITS: int = 3
 
 ## Quad types shared with fx.gdshader.
-enum Shape { DOT, RING, CRESCENT, STREAK, BOLT, BEAM }
+enum Shape { DOT, RING, CRESCENT, STREAK, BOLT, BEAM, HOSTILE, WAKE }
 
 ## Floats per instance in the MultiMesh buffer: a 3 × 4 transform, a colour, custom data.
 const STRIDE: int = 20
@@ -146,14 +146,16 @@ func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
 		cam_pos = cam.global_position
 	_take_events(sim)
 	n = 0
+	_hostile(sim)
 	_slashes(sim, sprites)
 	_trails(sim)
-	_hostile(sim)
 	_bodies(sim, sprites)
 	_weapon_marks(sim, sprites)
 	_classes(sim, sprites)
 	_pool()
 	if n > 0:
+		# Attenuate stacked friendly glows without reducing projectile coverage.
+		fx_material.set_shader_parameter("pressure", smoothstep(FX.SOFT_START, FX.SOFT_FULL, float(n)))
 		mm.buffer = buf
 	mm.visible_instance_count = n
 	visible = n > 0
@@ -189,10 +191,10 @@ func _take_events(sim: Sim) -> void:
 				var k: float = look[1]
 				var hc: Color = look[0]
 				hc.a *= FX.HIT_ALPHA
-				_spawn(Shape.DOT, at, Vector3.ZERO, FX.HIT_SIZE_START * k, FX.HIT_SIZE_END * k, 1.0, FX.HIT_TIME, hc)
+				_spawn(Shape.DOT, at, Vector3.ZERO, FX.HIT_SIZE_START * k, FX.HIT_SIZE_END * k, 1.0, FX.HIT_TIME, hc, 1.0)
 			FxEvents.Kind.DEATH:
 				var r: float = ev.a[e]
-				_spawn(Shape.DOT, at, Vector3(0.0, FX.DEATH_RISE, 0.0), r * FX.DEATH_SIZE_START, r * FX.DEATH_SIZE_END, 1.0, FX.DEATH_TIME, FX.DEATH_COLOR)
+				_spawn(Shape.DOT, at, Vector3(0.0, FX.DEATH_RISE, 0.0), r * FX.DEATH_SIZE_START, r * FX.DEATH_SIZE_END, 1.0, FX.DEATH_TIME, FX.DEATH_COLOR, 2.0)
 			FxEvents.Kind.BLAST:
 				var look2: Array = _look(sim, ev.src[e])
 				var r2: float = ev.a[e]
@@ -262,13 +264,13 @@ func _pool() -> void:
 		if kind == Shape.RING:
 			emit(p_shape[i], at, Vector3(size, 0.0, 0.0), Vector3(0.0, 0.0, -size), Vector3(0.0, size, 0.0), col, u, FX.RING_WIDTH, 0.0)
 		else:
-			emit(p_shape[i], at, cam_basis.x * size, cam_basis.y * size, cam_basis.z * size, col, u, 0.0, 0.0)
+			emit(p_shape[i], at, cam_basis.x * size, cam_basis.y * size, cam_basis.z * size, col, u, 0.0, p_aux[i])
 
 
 ## A compact tip in the same additive batch as the trail. Its axes stay visible even
 ## when a shot flies down the sightline or has not yet travelled far enough for a trail.
-func _core(at: Vector3, radius: float, col: Color) -> void:
-	emit(Shape.DOT, at, cam_basis.x * radius, cam_basis.y * radius, cam_basis.z * radius, col, 0.0, 0.0, 0.0)
+func _core(at: Vector3, radius: float, col: Color, shape: int = Shape.DOT) -> void:
+	emit(shape, at, cam_basis.x * radius, cam_basis.y * radius, cam_basis.z * radius, col, 0.0, 0.0, 0.0)
 
 
 ## A core and a directional wake. Shadow Blast's cosmetic shards are already drawn
@@ -317,7 +319,7 @@ func _hostile(sim: Sim) -> void:
 		if h_born[b] < 0.0:
 			h_born[b] = view_t
 		h_last[b] = hs.pos[b]
-		_core(hs.pos[b], FX.HOSTILE_CORE, FX.HOSTILE_TRAIL_COLOR)
+		_core(hs.pos[b], FX.HOSTILE_CORE, FX.HOSTILE_TRAIL_COLOR, Shape.HOSTILE)
 		var v: Vector3 = hs.vel[b]
 		var spd: float = v.length()
 		if spd < 0.01:
@@ -330,7 +332,7 @@ func _hostile(sim: Sim) -> void:
 		if side.length_squared() < 0.0001:
 			continue  # flying straight at the camera
 		side = side.normalized() * FX.HOSTILE_TRAIL_WIDTH
-		emit(Shape.STREAK, hs.pos[b] - d * half, d * half, side, d.cross(side).normalized() * 0.01, FX.HOSTILE_TRAIL_COLOR, 0.0, 0.0, 0.0)
+		emit(Shape.WAKE, hs.pos[b] - d * half, d * half, side, d.cross(side).normalized() * 0.01, FX.HOSTILE_TRAIL_COLOR, 0.0, 0.0, 0.0)
 
 
 ## A glow on every weapon body (Orb Shield's orbs) where WorldSprites drew it, and a short

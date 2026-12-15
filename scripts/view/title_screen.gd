@@ -31,23 +31,24 @@ var ash: int = 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var back := ColorRect.new()
-	back.color = U.TITLE_BACK
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(back)
 	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	centre.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	centre.offset_left = 56
+	centre.offset_right = 586
 	add_child(centre)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 11)
 	centre.add_child(v)
-	var title := Label.new()
-	title.text = U.TITLE_TEXT
-	title.add_theme_font_size_override("font_size", U.SIZE_HERO)
-	title.add_theme_color_override("font_color", U.GOLD)
+	var title := MetaScreen.text(v, U.TITLE_TEXT, 86, U.PAPER)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	play_button = _button(v, "Play")
+	var line := ColorRect.new()
+	line.color = U.GOLD
+	line.custom_minimum_size.y = 2
+	v.add_child(line)
+	play_button = _button(v, "Begin run")
+	play_button.add_theme_stylebox_override("normal", preload("res://scripts/view/grimoire.gd").panel(Color("164440"), U.SOUL))
+	play_button.add_theme_color_override("font_color", U.SOUL)
+	play_button.custom_minimum_size.y = 62
 	play_button.pressed.connect(_play)
 	var ars: Button = _button(v, "Arsenal")
 	ars.pressed.connect(func() -> void: arsenal_pressed.emit())
@@ -85,11 +86,36 @@ func _ready() -> void:
 func _button(parent: Control, text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(U.TITLE_BUTTON_WIDTH, 0)
-	b.add_theme_font_size_override("font_size", U.SIZE_HEADER)
+	b.custom_minimum_size = Vector2(U.TITLE_BUTTON_WIDTH, 46)
+	b.add_theme_font_size_override("font_size", U.SIZE_BODY)
 	parent.add_child(b)
 	return b
 
 
 func _play() -> void:
 	play_pressed.emit(int(seed_edit.text) if seed_edit.text.strip_edges().is_valid_int() else default_seed)
+
+
+## Eclipse behind the actual Gravecaller. Static draw commands are cached between resizes.
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("100d1d"))
+	var moon := Vector2(935, 325)
+	for j in range(40, 0, -1):
+		draw_circle(moon, 202.0 + j * 9.0, Color(0.28, 0.18, 0.54, 0.038))
+	draw_circle(moon, 219, Color("9c8aab"))
+	draw_circle(moon + Vector2(-10, 4), 211, Color("403059"))
+	for r: float in [237.0, 250.0, 300.0]:
+		draw_arc(moon, r, 0.0, TAU, 180, Color(U.GOLD, 0.55), 1.0, true)
+	for j in 72:
+		var axis := Vector2.from_angle(TAU * j / 72.0)
+		draw_line(moon + axis * 250, moon + axis * (295 if j % 6 == 0 else 258), Color(U.GOLD, 0.8), 2.0, true)
+		if j % 6 == 0:
+			draw_circle(moon + axis * 300, 4, U.GOLD)
+	for i in 153:
+		draw_circle(Vector2((i * 331) % 1280, (i * i * 79) % 720), 0.7 + i % 3 * 0.5, Color(U.SOUL, 0.48))
+	draw_texture_rect(preload("res://assets/portraits/gravecaller.webp"), Rect2(578, 6, 700, 820), false)
+	for i in 100:
+		draw_rect(Rect2(372 + i * 2, 0, 2, 720), Color(Color("100d1d"), smoothstep(0, 100, i)))
+		draw_rect(Rect2(572 + i * 1.4, 0, 1.5, 720), Color(Color("100d1d"), 1.0 - smoothstep(0, 100, i)))
+		draw_rect(Rect2(0, 520 + i * 2, 1280, 2), Color(Color("100d1d"), smoothstep(0, 100, i)))
+	draw_rect(Rect2(24, 24, 1232, 672), Color(U.GOLD, 0.42), false, 1.0)

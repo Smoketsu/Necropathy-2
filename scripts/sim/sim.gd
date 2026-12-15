@@ -110,7 +110,10 @@ var level: int = 1
 var xp: float = 0.0
 ## Gold held.
 var gold: int = 0
-## Curse stacks taken this run (Curse Skulls), 0+: the one count Spawner and collect() read.
+## Pacts signed and distinct vaults ridden during this run, counts.
+var pacts: int = 0
+var vaults: int = 0
+## Curse stacks taken this run (Curse Skulls and Pact Altars), 0+: the one count Spawner and collect() read.
 var curses: int = 0
 ## Fraction of a gold coin owed by the curse's reward step, 0..1 (paid once it reaches a whole coin).
 var gold_carry: float = 0.0
@@ -634,7 +637,7 @@ func _objects(inp: PlayerInput, dt: float) -> void:
 		if not o.alive:
 			continue
 		o.step(self, dt)
-		if inp.interact_pressed and o.alive:
+		if inp.interact_pressed and o.alive and o.radius > 0.0:
 			var d: float = o.distance_to_player(self)
 			if d <= o.radius and d < best_d:
 				best_d = d

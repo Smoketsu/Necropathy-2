@@ -21,11 +21,14 @@ void fragment() {
 	float d = dot(n, normalize(vec3(-0.42, 0.73, 0.55)));
 	float light = mix(0.64, 1.08, smoothstep(0.12, 0.24, d));
 	vec3 paint = texture(tex, UV).rgb * light;
-	ALBEDO = paint + texture(glow, UV).rgb + tint.rgb * (0.07 + edge * 0.72);
+	ALBEDO = paint + texture(glow, UV).rgb + tint.rgb * (0.05 + edge * 0.43);
 	vec3 ray = normalize(hero_view);
 	float along = dot(VERTEX, ray);
-	float separation = length(VERTEX - ray * along);
-	float cover = (1.0 - smoothstep(0.40, 1.12, separation))
-		* smoothstep(0.0, 0.4, length(hero_view) - along);
-	ALPHA = (0.66 + 0.28 * edge) * (1.0 - 0.86 * cover);
+	// Project onto the hero plane so nearer spirits leave the same clear area.
+	vec3 delta = (VERTEX - ray * along) * length(hero_view) / max(along, 0.1);
+	float separation = length(delta * vec3(1.36, 0.90, 1.0));
+	float cover = (1.0 - smoothstep(0.82, 1.60, separation))
+		* smoothstep(-0.25, 0.22, length(hero_view) - along);
+	if (cover > 0.94) { discard; }
+	ALPHA = (0.58 + 0.23 * edge) * (1.0 - cover);
 }

@@ -40,8 +40,10 @@ func _ready() -> void:
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
 	var panel := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = U.VIOLET
+	var sb := preload("res://scripts/view/grimoire.gd").panel(Color(U.INK, 0.97))
+	sb.border_width_top = 3
+	sb.border_width_left = 1
+	sb.shadow_size = 12
 	sb.set_content_margin_all(20)
 	panel.add_theme_stylebox_override("panel", sb)
 	panel.custom_minimum_size = SET.PANEL_SIZE

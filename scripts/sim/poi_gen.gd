@@ -41,6 +41,11 @@ static func generate(sim: Sim, seed_value: int) -> void:
 		sim.objects.append(SoulBell.new(_spot(sim, own, spots)))
 	for i in PD.FERRY_PER_DEPTH:
 		sim.objects.append(Ferryman.new(_spot(sim, own, spots)))
+	for i in PD.PACTS_PER_DEPTH:
+		sim.objects.append(PactAltar.new(_spot(sim, own, spots)))
+	for f: Dictionary in sim.ground.features:
+		if f.k == Features.Kind.GAP:
+			sim.objects.append(RibVault.new(sim.ground, f))
 
 
 ## A ground point from MapGen's placement rules, drawn from `own` instead of the sim's RNG.

@@ -7,6 +7,7 @@
 //      (a swept arc ahead, +y), 3 streak (a trail along +x, brightest at the head),
 //      4 bolt (a jagged lightning line along x, end to end; its jags from z),
 //      5 beam (a straight, even line along x, end to end, with a hot core);
+//      6 and 7 enemy diamond and wake, exempt from crowd dimming.
 //   y  age, 0..1 of the effect's life (the crescent's sweep);
 //   z  ring / crescent: band width as a share of the radius; crescent: z = inner edge;
 //      bolt: the jag seed (re-jagged once mid-life);
@@ -16,6 +17,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 // Share of the life the crescent's leading edge takes to sweep across its arc (FxData.SLASH_SWEEP_SHARE).
+uniform float pressure = 0.0;
 uniform float sweep_share = 0.55;
 
 // The instance's custom data, handed from vertex() to fragment().
@@ -173,9 +175,25 @@ void fragment() {
 		a = spell_light(spell,evo,packed_id%8,p,cd,phase_seconds);
 		hot = 0.44*smoothstep(0.45,1.15,a);
 		a *= 0.86;
+	} else if (packed_id == 6) {
+		// The bright outer diamond stays recognisable on a head-on shot with no trail.
+		float diamond = abs(p.x) + abs(p.y);
+		hot = 1.0 - smoothstep(0.12, 0.38, r);
+		a = hot + 0.94 * (1.0 - smoothstep(0.035, 0.145, abs(diamond - 0.73)));
 	} else if (cd.x < 0.5) {
 		float k = clamp(1.0 - r, 0.0, 1.0);
 		a = 1.1 * k * k + 0.7 * pow(k, 6.0);  // soft glow and a hot core
+		// One quad per impact or departing soul, even in a full wave.
+		if (cd.w > 1.5) {
+			vec2 wisp = vec2(p.x + 0.15 * sin(5.0*p.y + cd.y*4.0), p.y);
+			float taper = 0.28 * (1.0 - abs(p.y));
+			a = 1.55 * (1.0 - smoothstep(0.0, taper + 0.01, abs(wisp.x))) * (1.0 - abs(p.y));
+			a += 0.55 * k;
+		} else if (cd.w > 0.5) {
+			float flash = min(abs(p.x),abs(p.y));
+			a = k*k + 1.4 * k * (1.0 - smoothstep(0.0,0.085,flash));
+			hot = k * (1.0 - cd.y);
+		}
 	} else if (cd.x < 1.5) {
 		float w = max(cd.z, 0.01);
 		a = 1.0 - smoothstep(0.0, w, abs(r - (1.0 - w)));
@@ -188,7 +206,7 @@ void fragment() {
 		float trail = behind < 0.0 ? 0.0 : exp(-behind * 1.6);
 		float edge = 0.55 + 0.45 * smoothstep(cd.z, 1.0, r);  // brightest at the blade's outer edge
 		a = band * trail * edge * step(abs(ang), half_arc);
-	} else if (cd.x < 3.5) {
+	} else if (cd.x < 3.5 || packed_id == 7) {
 		float head = clamp(p.x * 0.5 + 0.5, 0.0, 1.0);  // 0 at the tail, 1 at the head
 		float across = 1.0 - smoothstep(0.0, 1.0, abs(p.y));
 		a = across * head * head * (1.0 - smoothstep(0.85, 1.0, p.x));
@@ -206,6 +224,8 @@ void fragment() {
 		a = (1.3 * core + glow) * (1.0 - smoothstep(0.94, 1.0, abs(x)));
 	}
 	ALBEDO = mix(COLOR.rgb, vec3(1.0), hot);
-	ALPHA = clamp(a * COLOR.a, 0.0, 1.0);
+	float fade = (packed_id == 6 || packed_id == 7) ? 0.0 : pressure;
+	float soft = (packed_id % 8 == 0 || packed_id % 8 == 3) ? 0.53 : 0.25;
+	ALPHA = clamp(a * COLOR.a, 0.0, 1.0) * (1.0 - soft * fade);
 }
 

@@ -156,7 +156,7 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float, effe
 		var kit := behavior as CovenantKit
 		var heading := Vector2.ZERO
 		if models != null and E.KINDS[sw.kind[i]].get("act", "") == "black_tide":
-			slam_in = _tide_hit(behavior, i)
+			slam_in = strike_time(behavior, i)
 			# Keep the shell and the charging crew aligned with the actual danger arc or lane.
 			if behavior is ShieldKit:
 				var shield := behavior as ShieldKit
@@ -187,6 +187,8 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float, effe
 
 	# Map objects.
 	for o: MapObject in sim.objects:
+		if o is RibVault or o is PactAltar:
+			continue  # static architecture, even with character models off
 		if o.alive and o.sprite != "" and (models == null or not models.put_object(o)):
 			_put("o:" + o.sprite, o.sprite, sprite_shader, V.OBJECT_CAP, 1.0, o.pos, 1.0)
 
@@ -270,9 +272,9 @@ func _make(path: String, shader: Shader, count: int, scale: float) -> MultiMesh:
 	return mmesh
 
 
-## Seconds to a Black Tide strike, read from the same timers as the warnings.
+## Seconds to a strike, read from the same timers as the warnings.
 ## Moving barrages have independent marks. Use the earliest pending impact.
-static func _tide_hit(behavior: EnemyBehavior, i: int) -> float:
+static func strike_time(behavior: EnemyBehavior, i: int) -> float:
 	if behavior is KegKit:
 		return (behavior as KegKit).fuse_left[i]
 	if behavior is HolyGroundKit:

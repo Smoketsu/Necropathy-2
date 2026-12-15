@@ -37,6 +37,10 @@ func update(sim: Sim) -> void:
 
 ## The compass kind of map object o ("" = not shown): one entry per kind on the strip and the full map.
 static func kind_of(o: MapObject) -> String:
+	if o is PactAltar:
+		return "pact"
+	if o is RibVault:
+		return "vault"
 	if o is SoulFont:
 		return "font"
 	if o is Coffin:
@@ -60,6 +64,10 @@ static func kind_of(o: MapObject) -> String:
 
 ## True while map object o is still worth a visit (the strip's "unvisited"; the full map dims the rest).
 static func pending(sim: Sim, o: MapObject) -> bool:
+	if o is PactAltar:
+		return not (o as PactAltar).used
+	if o is RibVault:
+		return not (o as RibVault).ridden
 	if not o.alive:
 		return false
 	if o is SoulFont:
@@ -102,7 +110,7 @@ func _draw() -> void:
 		if not best.has(k) or d < float(best[k][1]):
 			best[k] = [o, d]
 	var order: Array = []  # [distance, kind] in the fixed kind order, then sorted nearest first (ties keep that order)
-	for k: String in ["font", "coffin", "mound", "skull", "altar", "cairn", "bell", "ferry", "gate"]:
+	for k: String in ["font", "coffin", "mound", "skull", "altar", "cairn", "bell", "ferry", "pact", "vault", "gate"]:
 		if best.has(k):
 			order.append([float(best[k][1]) if k != "gate" else -1.0, k])  # the gate's label always shows
 	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])

@@ -398,3 +398,8 @@ const SPELL_MOTIFS: Dictionary = {
 
 ## Minimum brightness factor of a wheel hub. Its three trailing glows are 0.50 or below.
 const WHEEL_HUB_STRENGTH: float = 0.55  # TUNING (not in GDD), WheelOfEyes.marks()
+
+## Start softening allied glows at this many active quads.
+const SOFT_START: float = 18.0  # TUNING (not in GDD)
+## Full attenuation above this draw count. Enemy projectiles always stay bright.
+const SOFT_FULL: float = 70.0  # TUNING (not in GDD)

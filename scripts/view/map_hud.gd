@@ -137,6 +137,8 @@ func _pin(l: Label, cam: Camera3D, p: Vector3) -> void:
 		s = Vector2(size.x - s.x, size.y)  # behind: mirror it and pin it to the bottom edge
 	var inset := Vector2(U.GATE_MARKER_INSET, U.GATE_MARKER_INSET)
 	s = s.clamp(Vector2(inset.x, U.GATE_MARKER_TOP), size - inset)
+	if s.x < 310 or s.x > size.x - 280:
+		s.y = minf(s.y, size.y - 160)
 	l.position = s - l.size * 0.5
 
 

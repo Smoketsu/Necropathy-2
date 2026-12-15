@@ -40,14 +40,14 @@ const HOUNDMASTER_EXTRA_HOUNDS: int = 1  # GDD §9 (one extra hound; per class l
 ## Every character, in the character screen's order.
 const ROWS: Array[Dictionary] = [
 	{"id": "gravecaller", "name": "The Gravecaller", "weapon": "shadow_bolt", "fallback": "", "innate": "",
-		"innate_text": "No innate: the baseline", "stats": [], "tint": Color(1, 1, 1),
-		"sprite": "res://assets/sprites/necromancer.png", "desc": "The necromancer as he is."},  # GDD §9
+		"innate_text": "Full starting health", "stats": [], "tint": Color(1, 1, 1),
+		"sprite": "res://assets/sprites/necromancer.png", "desc": "A balanced start with ranged magic."},  # GDD §9
 	{"id": "bone_oracle", "name": "The Bone Oracle", "weapon": "bone_spear", "fallback": "", "innate": "speed_damage",
 		"innate_text": "+1% damage per m/s above 10 (up to +30%)", "stats": [[S.Stat.MAX_HP, -10.0, 0.0]], "tint": Color(1.0, 1.0, 0.45),
 		"sprite": "res://assets/sprites/player/bone_oracle.png", "desc": "Reads the bones at speed. 10 less Max HP."},  # GDD §9, numbers TUNING
 	{"id": "wither_witch", "name": "The Wither Witch", "weapon": "plague_cloud", "fallback": "soul_chains", "innate": "lingering",
 		"innate_text": "Rot and slows last 25% longer (+25% Duration)", "stats": [[S.Stat.DURATION, 0.0, 0.25]], "tint": Color(0.45, 1.0, 0.45),
-		"sprite": "res://assets/sprites/player/wither_witch.png", "desc": "Plague Cloud (Soul Chains until it exists)."},  # GDD §9, numbers TUNING
+		"sprite": "res://assets/sprites/player/wither_witch.png", "desc": "Keep enemies inside the cloud."},  # GDD §9, numbers TUNING
 	{"id": "houndmaster", "name": "The Houndmaster", "weapon": "bone_hounds", "fallback": "", "innate": "extra_hound",
 		"innate_text": "One extra Bone Hound", "stats": [[S.Stat.STRIKE_RANGE, 0.0, 0.1]], "tint": Color(1.0, 0.5, 0.3),
 		"sprite": "res://assets/sprites/player/moon_huntress.png", "desc": "Runs with the pack. +10% Strike Range."},  # GDD §9, numbers TUNING

@@ -208,11 +208,14 @@ func _stage_world(sim: Sim) -> void:
 				if kit != null:
 					kit.base_speed[i] *= 0.1  # its walk after an attack, slowed too
 		return
-	var want: String = {"cairn": "ChallengeCairn", "bell": "SoulBell", "ferryman": "Ferryman", "ferry_view": "Ferryman", "cairn_view": "ChallengeCairn"}.get(world, "")
+	var want: String = {"pact": "PactAltar", "vault": "RibVault", "cairn": "ChallengeCairn", "bell": "SoulBell", "ferryman": "Ferryman", "ferry_view": "Ferryman", "cairn_view": "ChallengeCairn"}.get(world, "")
 	for o: MapObject in sim.objects:
 		if o.get_script().get_global_name() != want:
 			continue
 		m.pos = o.pos - f * 6.0
+		if o is RibVault:
+			m.facing = (o as RibVault).axis
+			m.pos = o.pos - Vector3(m.facing.x, 0, m.facing.y) * 14.5
 		m.pos.y = sim.ground.height(m.pos.x, m.pos.z)
 		if o is ChallengeCairn and world == "cairn":
 			(o as ChallengeCairn).start(sim)

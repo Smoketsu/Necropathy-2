@@ -16,5 +16,6 @@ void fragment() {
 	if (OUTPUT_IS_SRGB) { light = sqrt(light); }
 	float edge = smoothstep(0.055, 0.135, abs(dot(n, VIEW)));
 	ALBEDO = base.rgb * texture(tex, UV).rgb * light * mix(0.24, 1.0, edge)
+		+ vec3(0.29, 0.94, 0.81) * (1.0 - smoothstep(0.02, 0.24, abs(dot(n, VIEW))))
 		+ texture(glow, UV).rgb * 0.88 + flash.rgb;
 }

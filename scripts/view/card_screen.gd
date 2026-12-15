@@ -35,7 +35,7 @@ var title: Label
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.55)
+	dim.color = Color(U.INK, 0.74)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	var box := VBoxContainer.new()
@@ -86,6 +86,8 @@ func update(sim: Sim) -> void:
 		var b: Button = _card(sim.level_ups.cards[i], i)
 		b.custom_minimum_size.x = w
 		row.add_child(b)
+	if n > 0:
+		row.get_child(0).call_deferred("grab_focus")
 
 
 func _input(event: InputEvent) -> void:
@@ -134,7 +136,7 @@ func _charges(lu: LevelUps) -> void:
 		any = any or n > 0
 		var b := Button.new()
 		b.text = "%s %d  [%s]" % [key.capitalize(), n, "RBS"[kind]]
-		b.focus_mode = Control.FOCUS_NONE
+		b.focus_mode = Control.FOCUS_ALL
 		b.disabled = n <= 0 or (kind == 1 and not lu.cards.any(func(c: Dictionary) -> bool: return LevelUps.can_banish(c)))
 		b.add_theme_font_size_override("font_size", U.SIZE_BODY)
 		var k: int = kind
@@ -146,16 +148,18 @@ func _charges(lu: LevelUps) -> void:
 func _card(c: Dictionary, i: int) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = U.CARD_SIZE
-	b.focus_mode = Control.FOCUS_NONE
+	b.focus_mode = Control.FOCUS_ALL
 	var rarity: int = c["rarity"]
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = U.VIOLET
+	sb.bg_color = U.INK
 	var evo: bool = c["type"] == "evolve"  # the gold Evolve card (GDD §15.0 "Evolutions: Ready and Mastered")
 	sb.border_color = U.GOLD if evo else (U.RARITY_COLORS[rarity] if c["type"] != "weapon_new" else U.SOUL)
-	sb.set_border_width_all(6 if evo else 3)
+	sb.set_border_width_all(2)
+	sb.border_width_top = 8 if evo else 5
+	sb.shadow_size = 10
 	if evo:
-		sb.bg_color = U.VIOLET.lerp(U.GOLD, 0.25)
-	sb.set_corner_radius_all(0)
+		sb.bg_color = U.INK.lerp(U.GOLD, 0.25)
+	sb.set_corner_radius_all(6)
 	var hover := sb.duplicate() as StyleBoxFlat
 	hover.bg_color = U.VIOLET.lightened(0.15)
 	hover.border_color = U.GOLD
@@ -169,27 +173,39 @@ func _card(c: Dictionary, i: int) -> Button:
 	v.offset_right = -16
 	v.offset_top = 16
 	v.offset_bottom = -16
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.alignment = BoxContainer.ALIGNMENT_BEGIN
 	v.add_theme_constant_override("separation", 8)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var key := _text("%d" % (i + 1), U.SIZE_SMALL, Color(1, 1, 1, 0.6))
+	var category: String = String(c["type"]).get_slice("_", 0).to_upper()
+	category = {"EVOLVE": "EVOLUTION", "BUY": "SHOP", "LEAVE": "EXIT", "BOOST": "BLESSING"}.get(category, category)
+	var key := _text("[ %d ]    %s" % [i + 1, category], U.SIZE_SMALL, sb.border_color)
 	v.add_child(key)
 	if String(c["icon"]) != "":
 		var icon := TextureRect.new()
 		icon.texture = load(c["icon"])
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		icon.custom_minimum_size = Vector2(96, 96)
+		icon.custom_minimum_size = Vector2(84, 84)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(icon)
-	v.add_child(_text(c["name"], U.SIZE_HEADER, Color.WHITE))
+	var rule := ColorRect.new()
+	rule.color = Color(sb.border_color, 0.48)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.custom_minimum_size.y = 1
+	v.add_child(rule)
+	var label := _text(c["name"], U.SIZE_BODY if c["type"] in ["buy", "leave"] else U.SIZE_HEADER, U.PAPER)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(label)
 	var tag: String = c["tag"]
 	if c["type"] in ["weapon_up", "tome_new", "tome_up"]:
 		tag += "  ·  " + R.RARITY_NAMES[rarity]
-	v.add_child(_text(tag, U.SIZE_BODY, U.GOLD if evo else (U.SOUL if c["type"] == "weapon_new" else U.RARITY_COLORS[rarity])))
-	var desc := _text(c["desc"], U.SIZE_BODY, Color(0.9, 0.9, 0.9))
+	if not tag.is_empty():
+		var badge := _text(tag, U.SIZE_BODY, U.GOLD if evo else (U.SOUL if c["type"] == "weapon_new" else U.RARITY_COLORS[rarity]))
+		badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(badge)
+	var desc := _text(c["desc"], 24, Color(0.9, 0.9, 0.9))
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(desc)
 	if String(c.get("synergy", "")) != "":  # the weapon's army synergy (GDD §6: hinted on cards), soul-teal
@@ -200,7 +216,19 @@ func _card(c: Dictionary, i: int) -> Button:
 		var hint := _text(c["hint"], U.SIZE_SMALL, U.CRIMSON if c["type"] == "buy" else U.GOLD.darkened(0.1))
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(hint)
+	# A long description, recipe and synergy can all be present. Fit the finished
+	# column without clipping the last line or moving the card button's hit box.
+	v.resized.connect(_fit.bind(v))
+	b.resized.connect(_fit.bind(v))
 	return b
+
+
+func _fit(v: VBoxContainer) -> void:
+	var area := (v.get_parent() as Button).size - Vector2(32, 32)
+	if area.x <= 0 or area.y <= 0 or v.size.x <= 0 or v.size.y <= 0:
+		return
+	v.pivot_offset = Vector2(v.size.x * 0.5, 0)
+	v.scale = Vector2.ONE * minf(1, minf(area.x / v.size.x, area.y / v.size.y))
 
 
 func _text(s: String, size: int, color: Color) -> Label:

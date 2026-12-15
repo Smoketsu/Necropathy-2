@@ -15,7 +15,9 @@ const PLACES: Array[Dictionary] = [
 	{"id": "coffin", "name": "Coffin", "sprite": "res://assets/sprites/objects/coffin.png", "counter": "coffins", "desc": "Gold for an evolution or a relic."},  # GDD §8
 	{"id": "mound", "name": "Grave Mound", "sprite": "res://assets/sprites/objects/grave_mound.png", "counter": "mounds", "desc": "Run over it for a ghost."},  # GDD §8
 	{"id": "altar", "name": "Evolution Altar", "sprite": "res://assets/sprites/objects/evo_altar.png", "counter": "altars_won", "desc": "Win its challenge to evolve a Ready weapon."},  # GDD §15.0
-	{"id": "skull", "name": "Curse Skull", "sprite": "res://assets/sprites/objects/curse_skull.png", "counter": "curses", "desc": "A stacking curse for more reward."},  # GDD §15.0
+	{"id": "skull", "name": "Curse Skull", "sprite": "res://assets/sprites/objects/curse_skull.png", "counter": "skulls", "desc": "A stacking curse for more reward."},  # GDD §15.0
+	{"id": "pact", "name": "Pact Altar", "sprite": preload("res://scripts/data/poi_data.gd").PACT_ICON, "counter": "pacts", "desc": "Trade a harder horde for more XP, gold and Soul Ash for the rest of this run."},  # GDD §8
+	{"id": "vault", "name": "Rib Vault", "sprite": preload("res://scripts/data/poi_data.gd").RIB_ICON, "counter": "vaults", "desc": "Carry speed up the ribbed ramp and over the pit. Approach along the painted arrows."},  # GDD §8
 	{"id": "jar", "name": "Coin Jar", "sprite": "res://assets/sprites/objects/coin_jar.png", "counter": "jars", "desc": "Run through it for coins."},  # GDD §15.0
 	{"id": "cairn", "name": "Challenge Cairn", "sprite": "res://assets/sprites/objects/challenge_cairn.png", "counter": "cairns", "desc": "Wake its elite pack; kill it for a relic."},  # GDD §8, added Dec 7, 2026
 	{"id": "bell", "name": "Soul Bell", "sprite": "res://assets/sprites/objects/soul_bell.png", "counter": "bells", "desc": "Ring it: every crystal on the map comes to you."},  # GDD §8, added Dec 7, 2026

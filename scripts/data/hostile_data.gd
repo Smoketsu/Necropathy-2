@@ -37,7 +37,7 @@ const RING_COLOR: Color = Color(0.95, 0.78, 0.30, 0.75)  # GDD §10 gold, the Co
 ## Colour of a ranged enemy's aim line while it winds up, RGBA.
 const AIM_COLOR: Color = Color(0.95, 0.40, 0.30, 0.45)  # TUNING (not in GDD)
 ## Width of an aim line, m.
-const AIM_WIDTH: float = 0.06  # TUNING (not in GDD)
+const AIM_WIDTH: float = 0.095  # TUNING (not in GDD)
 ## Height above the ground at which ground telegraphs are drawn, m (above the terrain, under the feet).
 const MARK_LIFT: float = 0.08  # TUNING (not in GDD)
 ## Segments in a drawn ring or disc.
