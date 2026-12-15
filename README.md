@@ -45,6 +45,18 @@ the Wrecked Fleet, the Maelstrom; unlocked by clearing Act I, chosen on the char
 ![A Lilim Matriarch's charmed enemies and the line to a victim](docs/models/class2_lilim_matriarch.png)
 ![The Profane Bishop's gold pulse](docs/models/class2_profane_bishop.png)
 
+## Finding a route
+
+Look for paired markers at the crest and follow the marks along the ground. Paving,
+cart tracks and limestone distinguish the three stages of Act I. Act II uses rippled
+sand, deck boards and rings of foam. The Maelstrom marks all three ways out of the basin.
+Hold **Tab** for a shaded height map with 5 m contours and gold arrows pointing along
+the same runs. At a gap the marks end at takeoff.
+
+The view derives these cues from the seeded terrain in `scripts/view/trail_art.gd`.
+Stage colours and widths live in `scripts/data/trail_data.gd`. After import, run
+`godot --headless --script res://scripts/test/trail_check.gd` to check both acts on three seeds.
+
 ## Character and spell previews
 
 Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare summon pairs. The 27 summon meshes use broader color shapes and simpler outlines. The [four redesigns](docs/models/atelier/silhouettes.jpg) include a small-scale comparison. [Watch the motion reel](docs/models/atelier/motion.mp4) for all 34 rigged characters. Keys 1–3 switch between idle, movement and attack. Key 4 previews the four hero slides. The live cast is unchanged and the Web export omits the gallery.

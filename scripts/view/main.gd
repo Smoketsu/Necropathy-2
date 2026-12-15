@@ -22,6 +22,10 @@
 ## through DebugCheats, between ticks.
 extends Node3D
 
+## Generated route geometry and stage-specific surface palettes.
+const Trails := preload("res://scripts/view/trail_art.gd")
+## Colour and material choices keyed by stage ID.
+const TrailData := preload("res://scripts/data/trail_data.gd")
 const V := preload("res://scripts/data/view_data.gd")
 const U := preload("res://scripts/data/ui_data.gd")
 const UD := preload("res://scripts/data/unlock_data.gd")
@@ -754,10 +758,15 @@ func _build_terrain() -> void:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = idx
+	var trails: Array[Dictionary] = Trails.routes(g)
+	var style: Array = TrailData.STYLES.get(sim.stage["id"], TrailData.STYLES["graveyard"])
+	Trails.paint(arrays, trails, n, lo, q)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/terrain.gdshader")
+	mat.set_shader_parameter("ground_style", style[0])
+	mat.set_shader_parameter("inlay", style[4])
 	mat.set_shader_parameter("checker_size", V.CHECKER_SIZE)
 	mat.set_shader_parameter("fine_size", V.FINE_SIZE)
 	mat.set_shader_parameter("fine_contrast", V.FINE_CONTRAST)
@@ -769,13 +778,14 @@ func _build_terrain() -> void:
 	terrain.mesh = mesh
 	terrain.material_override = mat
 	terrain_root.add_child(terrain)
+	Trails.build(terrain_root, g, trails, style)
 	atmo.build_mist(terrain_root, hs, hol, n, lo, q, g.rim_start)
 	prop_clutter = Node3D.new()  # the clutter kinds that are 3D props (shown while models are on)
 	terrain_root.add_child(prop_clutter)
-	clutter_swapped = Clutter.build(terrain_root, g, load("res://shaders/billboard.gdshader"), prop_clutter, sim.stage["clutter"])
+	clutter_swapped = Clutter.build(terrain_root, g, load("res://shaders/billboard.gdshader"), prop_clutter, sim.stage["clutter"], trails)
 	for swapped: Node3D in clutter_swapped:
 		swapped.visible = false
-	FeatureProps.build(terrain_root, g, load("res://shaders/billboard.gdshader"), sim.stage.get("lip_props", []))  # Act II's hull ribs, crater lips
+	FeatureProps.build(terrain_root, g, load("res://shaders/billboard.gdshader"), sim.stage.get("lip_props", []), trails)  # Act II's hull ribs, crater lips
 	atmo.build_water_wall(terrain_root, g)  # the Maelstrom's wall of standing water
 	print("world: terrain %d triangles, terrain + clutter built in %d ms" % [idx.size() / 3, (Time.get_ticks_usec() - t0) / 1000])
 

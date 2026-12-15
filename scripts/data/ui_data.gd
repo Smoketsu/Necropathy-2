@@ -174,7 +174,7 @@ const COMPASS_RANGE: float = 320.0  # TUNING (not in GDD)
 ## Side of the full map's square on screen, px (fits 1280×720 with room for its legend).
 const MAP_SIZE: float = 560.0  # TUNING (not in GDD)
 ## Pixels per side of the terrain image the full map draws (rendered once per stage), px.
-const MAP_RES: int = 160  # TUNING (not in GDD)
+const MAP_RES: int = 256  # TUNING (not in GDD)
 ## Height on the full map's shading that shows brightest, m (the rim's top and the tallest features).
 const MAP_SHADE_HEIGHT: float = 30.0  # TUNING (not in GDD)
 ## Height of a point of interest's icon on the full map, px.

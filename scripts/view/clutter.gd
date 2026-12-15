@@ -12,6 +12,9 @@
 class_name Clutter
 extends RefCounted
 
+## Shared clearance test for the stage's marked riding routes.
+const Trails := preload("res://scripts/view/trail_art.gd")
+
 const V := preload("res://scripts/data/view_data.gd")
 const MD := preload("res://scripts/data/model_data.gd")
 
@@ -19,7 +22,7 @@ const MD := preload("res://scripts/data/model_data.gd")
 ## Builds the clutter layers of `table` (rows as ViewData.CLUTTER_KINDS; the stage row's "clutter") as
 ## children of parent, standing on ground, and the props of the kinds that have one as children of
 ## `props`; returns the billboard layers those props replace.
-static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D, table: Array) -> Array[Node3D]:
+static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D, table: Array, trails: Array[Dictionary] = []) -> Array[Node3D]:
 	var kinds: int = table.size()
 	var spots: Array[PackedVector3Array] = []
 	var picks: Array[PackedVector2Array] = []  # per kind and spot: (yaw rad, model pick 0..1)
@@ -43,6 +46,8 @@ static func build(parent: Node3D, ground: Ground, shader: Shader, props: Node3D,
 			var x: float = origin + (float(ix) + hash01(ix, iz, 1)) * V.CLUTTER_CELL
 			var z: float = origin + (float(iz) + hash01(ix, iz, 2)) * V.CLUTTER_CELL
 			if Vector2(x, z).distance_to(ground.start) < V.CLUTTER_CLEAR_START or Vector2(x, z).length() > ground.edge_radius - WorldData.EDGE_MARGIN:
+				continue
+			if Trails.occupied(Vector2(x, z), trails):
 				continue
 			if ground.gradient(x, z).length() > V.CLUTTER_MAX_GRADE:
 				continue

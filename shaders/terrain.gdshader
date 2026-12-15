@@ -11,6 +11,10 @@
 shader_type spatial;
 render_mode cull_back;
 
+// Surface family and trail edge colour from TrailData. UV is signed distance
+// across and metres along the run. UV2 holds the half-width and feather.
+uniform int ground_style = 0;
+uniform vec3 inlay : source_color = vec3(0.65);
 // Side of one coarse checker square, m.
 uniform float checker_size = 4.0;
 // Brightness of the darker coarse squares, x.
@@ -63,7 +67,7 @@ varying vec3 world_pos;
 varying vec3 world_n;
 // The large-scale noises, made per vertex (their cells are 17-90 m, the mesh's quads 2 m, so the
 // vertex rate is plenty and the fragments stay cheap on weak GPUs): x brightness, y second tone,
-// z checker patch, w the mist's drift (it moves with TIME).
+// z checker grid_mask, w the mist's drift (it moves with TIME).
 varying vec4 big_noise;
 
 // A stable 0..1 value per integer cell.
@@ -102,8 +106,8 @@ void fragment() {
 	col *= 1.0 + (n1 - 0.45) * 2.0 * noise_amount;
 	// Slope: faces a worn tint, walls their own colour.
 	float ny = normalize(world_n).y;
-	float wall = smoothstep(wall_ny_start, wall_ny_full, ny);
-	float face = smoothstep(0.985, 0.93, ny) * (1.0 - wall);
+	float wall = 1.0 - smoothstep(wall_ny_full, wall_ny_start, ny);
+	float face = (1.0 - smoothstep(0.93, 0.985, ny)) * (1.0 - wall);
 	col = mix(col, col * face_tint, face);
 	col = mix(col, wall_color * (0.9 + 0.2 * n1), wall);
 	// The outer rim.
@@ -111,12 +115,75 @@ void fragment() {
 	col = mix(col, rim_color * (0.9 + 0.2 * n1), rim);
 	// Coarse checker, faded out in the noise's patches (and on walls and the rim).
 	vec2 coarse = floor(xz / checker_size);
-	float patch = smoothstep(1.0 - checker_patch, 1.0 - checker_patch + 0.15, big_noise.z);
-	float dark = mix(checker_dark, 1.0, max(patch, max(wall, rim) * 0.6));
+	float grid_mask = smoothstep(1.0 - checker_patch, 1.0 - checker_patch + 0.15, big_noise.z);
+	float dark = mix(checker_dark, 1.0, max(grid_mask, max(wall, rim) * 0.6));
 	float checker = mod(coarse.x + coarse.y, 2.0) < 0.5 ? 1.0 : dark;
 	float fade = 1.0 - smoothstep(fine_fade_near, fine_fade_far, length(VERTEX));
 	float fine = 1.0 - fine_contrast * cell_hash(floor(xz / fine_size)) * fade;
-	col *= checker * fine;
+	// Retain a weak distance grid, with stage-specific detail close to the rider.
+	float road = UV2.y * (1.0 - wall) * (1.0 - rim);
+	float detail = (1.0 - smoothstep(26.0, 68.0, length(VERTEX))) * (1.0 - max(wall, rim));
+	col *= mix(1.0, checker, 0.21) * mix(1.0, fine, 0.47);
+	if (detail > 0.0) {
+		float edge = abs(UV.x);
+		float along = UV.y;
+		if (ground_style == 0) {
+			// Moss pockets and a broken, staggered funeral path.
+			vec2 block = vec2(UV.x * 0.82, along * 1.33);
+			block.x += floor(block.y) * 0.5;
+			vec2 seam = abs(fract(block) - 0.5);
+			float tile = cell_hash(floor(block));
+			float stone = smoothstep(0.01, 0.085, 0.5 - max(seam.x, seam.y)) * smoothstep(0.04, 0.21, tile);
+			float moss = smoothstep(0.44, 0.72, vnoise(xz * 0.59) + (n2 - 0.5) * 0.45);
+			col *= mix(vec3(1.0), vec3(0.76, 0.89, 0.78), moss * detail);
+			col = mix(col, col * vec3(1.04, 1.01, 1.09) * (0.72 + stone * 0.42 + tile * 0.15), road * detail);
+		} else if (ground_style == 1) {
+			// Ruts follow the road rather than the world's axes.
+			float clay = vnoise(xz * 0.48);
+			float wheel = abs(edge - 1.24 + 0.11 * sin(along * 0.59));
+			float ruts = 1.0 - smoothstep(0.09, 0.24, wheel);
+			float tread = 1.0 - smoothstep(0.045, 0.13, abs(fract(along * 1.7) - 0.5));
+			col *= 1.0 + detail * ((clay - 0.5) * 0.35 + road * (0.13 - ruts * (0.36 + tread * 0.18)));
+		} else if (ground_style == 2) {
+			// Limestone pavement, recessed joints and brass corner diamonds.
+			vec2 tile = xz * 0.36;
+			vec2 corner = abs(fract(tile + 0.5) - 0.5);
+			float joint = 1.0 - smoothstep(0.002, 0.019, min(corner.x, corner.y));
+			float inset = abs(corner.x + corner.y - 0.123);
+			float brass = 1.0 - smoothstep(0.006, 0.022, inset);
+			col *= 1.0 + detail * ((cell_hash(floor(tile)) - 0.5) * 0.15 - 0.27 * joint);
+			col = mix(col, inlay, brass * detail * 0.68);
+		} else if (ground_style == 3) {
+			// Wind ripples in dry sand, darker bands at the tide line.
+			float sand = vnoise(xz * 0.29);
+			float ripple = sin(xz.y * 6.4 + xz.x * 1.6 + sand * 11.0);
+			float wet = 1.0 - smoothstep(-1.65, 0.16, world_pos.y + sand * 0.82);
+			col *= mix(vec3(1.0), vec3(0.61, 0.81, 0.91), wet * detail);
+			col *= 1.0 + detail * (0.12 * road + ripple * 0.053 * fade + sand * 0.14);
+		} else if (ground_style == 4) {
+			// Short hull planks and timber fastenings only along actual runs.
+			vec2 board = vec2(UV.x * 1.8, along * 0.25);
+			board.y += 0.5 * floor(board.x);
+			vec2 seam = abs(fract(board) - 0.5);
+			float timber = cell_hash(floor(board));
+			float cut = smoothstep(0.43, 0.49, max(seam.x, seam.y * 0.94));
+			float peg = 1.0 - smoothstep(0.05, 0.11, length((seam - vec2(0.25, 0.44)) * vec2(1.0, 5.0)));
+			col *= 0.92 + 0.16 * vnoise(xz * 0.5);
+			col *= mix(vec3(1.0), vec3(1.3, 1.11, 0.91) * (0.97 + timber * 0.28 - cut * 0.42 - peg * 0.45), road * detail);
+		} else {
+			// Irregular silt rings around the exposed seabed, with pale foam in low spots.
+			float wave = length(xz) * 2.2 + vnoise(xz * 0.24) * 6.0;
+			float foam = smoothstep(0.84, 1.0, sin(wave));
+			col *= 1.0 + detail * (0.066 * sin(wave) + 0.18 * road);
+			col = mix(col, inlay, foam * detail * (0.08 + COLOR.a * 0.18));
+		}
+		// Broken edging points along the descent. It is paint, with no speed or damage effect.
+		float stripe = 1.0 - smoothstep(0.065, 0.19, abs(edge - UV2.x + 0.34));
+		float tooth = 1.0 - smoothstep(0.10, 0.27, abs(mod(along - edge * 0.83, 6.0) - 3.0));
+		tooth *= smoothstep(UV2.x - 1.55, UV2.x - 1.22, edge) * (1.0 - smoothstep(UV2.x - 0.4, UV2.x, edge));
+		float paint = max(tooth, stripe * smoothstep(0.05, 0.17, fract(along / 6.0)));
+		col = mix(col, inlay, paint * road * detail * 0.86);
+	}
 	// Hollows: darker, with a pale mist drifting over their floor.
 	float hollow = COLOR.a;
 	col *= 1.0 - hollow * hollow_dark;
