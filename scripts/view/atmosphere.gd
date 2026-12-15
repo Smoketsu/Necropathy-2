@@ -35,6 +35,9 @@ var arrival_layer: CanvasLayer
 var arrival_rect: ColorRect
 ## See arrival_layer.
 var arrival_label: Label
+## Browser title time starts with the first drawn stage update, after synchronous loading.
+## Use a monotonic clock so a slow WebGL frame cannot prolong the transition.
+var arrival_started_ms: int = -1
 ## View time since the current stage's arrival began, s (large = done).
 var arrival_age: float = 1e6
 ## The camera's position last frame, m (its velocity streaks the motes).
@@ -329,7 +332,10 @@ func build_water_wall(parent: Node3D, g: Ground) -> void:
 
 ## Starts the arrival of a stage named `title`: a fade from the fog colour and its title card.
 func arrive(title: String) -> void:
+	arrival_started_ms = -1
 	arrival_age = 0.0
+	# Never cover the world with a solid panel while WebGL compiles its first shaders.
+	arrival_rect.visible = not OS.has_feature("web")
 	arrival_label.text = title
 	arrival_layer.visible = true
 	_arrival_step(0.0)
@@ -353,7 +359,14 @@ func update(cam: Camera3D, delta: float) -> void:
 		env.ambient_light_energy = float(row["ambient_energy"]) + f * A.FLASH_AMBIENT
 		sun.light_energy = float(row["light_energy"]) + f * A.FLASH_LIGHT
 	if arrival_layer.visible:
-		_arrival_step(delta)
+		if OS.has_feature("web"):
+			var now: int = Time.get_ticks_msec()
+			if arrival_started_ms < 0:
+				arrival_started_ms = now
+			arrival_age = (now - arrival_started_ms) / 1000.0
+			_arrival_step(0.0)
+		else:
+			_arrival_step(delta)
 
 
 ## Advances the arrival overlay by `delta` s and hides it when done.

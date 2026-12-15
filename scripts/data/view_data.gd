@@ -3,6 +3,13 @@
 class_name ViewData
 extends RefCounted
 
+## Browser budgets for the 3D pass only, in pixels. Canvas controls keep their original resolution.
+const WEB_PIXELS: float = 1280.0 * 720.0  # TUNING (not in GDD)
+## Optional ?lite budget for software-rendered or memory-limited browsers.
+const WEB_LITE_PIXELS: float = 640.0 * 360.0  # TUNING (not in GDD)
+## Minimum fraction of each viewport dimension to retain on high-density screens.
+const WEB_MIN_SCALE: float = 0.25  # TUNING (not in GDD)
+
 ## World size of one sprite pixel, m (a 50 px N1 figure stands ~1.8 m tall).
 const PIXEL_SIZE: float = 0.036  # TUNING (not in GDD)
 ## Camera distance behind the necromancer's head, m.

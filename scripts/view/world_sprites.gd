@@ -192,7 +192,8 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 			_put("j:", PD.JAR_SPRITE, sprite_shader, PD.JAR_CAP, 1.0, jars.pos[j], 1.0)
 
 	for key: String in layers:
-		(layers[key] as MultiMesh).visible_instance_count = int(used.get(key, 0))
+		# Keep empty layers out of the WebGL render list, as for baked crowds.
+		WorldModels._show(layers[key], int(used.get(key, 0)))
 	used.clear()
 	if models != null:
 		models.finish()
@@ -238,6 +239,8 @@ func _make(path: String, shader: Shader, count: int, scale: float) -> MultiMesh:
 	mmesh.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mmesh
+	mi.visible = false
+	mmesh.set_meta("mmi", mi)
 	mi.custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # instances roam the whole map
 	add_child(mi)
 	return mmesh

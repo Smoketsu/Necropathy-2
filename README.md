@@ -785,7 +785,7 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and six 
   and ambient motes around the camera that stretch into streaks at speed. The **Graveyard**: a cold night, a pale
   moon, stars, teal-grey fog, soul-teal wisps. The **Crimson March**: a smoky dusk, a low swollen sun behind smoke
   bands, a red-orange horizon, embers and ash. The **Sanctum**: a pale gold dawn haze, shafts of light around the sun,
-  dust and light motes. A stage starts with a 1.6 s fade from its fog colour and its name as a gold title card (the
+  dust and light motes. Desktop stages fade in over 1.6 s. Web draws the world immediately. Both show a gold title card (the
   HUD no longer repeats it under the clock). Screenshots: `docs/models/atmo_*.png` (before / after:
   `atmo_before_graveyard.png`, `atmo_after_graveyard.png`).
 - **Relics:** 19, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line. Four play
@@ -955,6 +955,12 @@ mkdir -p build/web
 godot --headless --export-release "Web" build/web/index.html   # needs the 4.3 web_nothreads templates
 cd build/web && python3 -m http.server 8765                      # then open http://localhost:8765/?bot
 ```
+
+On Web the stage name fades on a real-time clock without covering the world. Crowd poses
+are prepared on first use. The 3D render budget is 1280 × 720 pixels before the minimum
+scale applies. Add `?lite` to the game URL for a lower resolution, simple terrain shading
+and no fog, mist or motes. The HUD, landmarks, model selection and movement stay intact.
+The option applies only to the current URL. Combine it with a stage as `?lite&stage=1`.
 
 `?bot` in the URL lets the bot play (it picks its own cards). The desktop view also takes `-- --bot`,
 `--seed=N`, `--weapons=` / `--tomes=`, `--boss-at=T` and `--gold=N` (start with N gold), for testing. `build/` is git-ignored; the playable
