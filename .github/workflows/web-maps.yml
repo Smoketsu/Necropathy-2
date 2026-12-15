@@ -1,39 +1,104 @@
-name: Verify and stage Web export
+name: Check the Web package before publishing
 on:
   push:
     branches: [build/web-maps-fea5326]
 permissions:
+  actions: read
   contents: read
 jobs:
-  web:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 1922fcadc5edeeeba288b6925408750a38722d52
           persist-credentials: false
-      - name: Install the same engine as the published single-thread build
-        run: |
-          set -eu
-          cd "$RUNNER_TEMP"
-          url=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
-          exe=Godot_v4.3-stable_linux.x86_64
-          curl -fL --retry 2 "$url/$exe.zip" -o "$exe.zip"
-          unzip -q "$exe.zip"
-          mv "$exe" godot
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      - name: Check the map scenes and export for the existing Web runtime
-        run: |
-          set -eo pipefail
-          mkdir -p build/web
-          godot --headless --import > "$RUNNER_TEMP/import.log" 2>&1
-          godot --headless --script res://scripts/test/clutter_check.gd 2>&1 | tee "$RUNNER_TEMP/test.log"
-          grep '101500 instances, 31 replacement kinds, 0 failures' "$RUNNER_TEMP/test.log" || grep -E 'Clutter checks [0-9]+ instances, 31 replacement kinds, 0 failures' "$RUNNER_TEMP/test.log"
-          godot --headless --export-pack Web build/web/index.pck
-          test -s build/web/index.pck
-          sha256sum build/web/index.pck
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: web-pack
-          path: build/web/index.pck
-          retention-days: 3
+          run-id: 49609652372
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify both scenery libraries and version the Web pack
+        run: |
+          set -eu
+          mv candidate/index.pck maps-fea5326.pck
+          echo "ceaaaa43429d479a8cc1e2601fbca58c06fcf367f0d140c4faa94d6041d1643b  maps-fea5326.pck" | sha256sum -c -
+          python - <<'PY'
+          from pathlib import Path
+          import json,struct,re
+          p=Path('maps-fea5326.pck')
+          b=p.read_bytes()
+          assert b[:4]==b'GDPC' and struct.unpack_from('<III',b,4)==(2,4,3)
+          for key in [b'landmarks/stages.glb.import',b'landmarks/clutter.glb.import',b'clutter_models.gd',b'landmark.gdshader',b'trail_art.gd']:
+              assert key in b,key
+          page=Path('index.html')
+          src=page.read_text()
+          m=re.search(r'const GODOT_CONFIG = (.+);',src)
+          cfg=json.loads(m.group(1))
+          del cfg['fileSizes']['index.pck']
+          cfg['fileSizes'][p.name]=p.stat().st_size
+          cfg['mainPack']=p.name
+          page.write_text(src[:m.start(1)]+json.dumps(cfg,separators=(',',':'))+src[m.end(1):])
+          PY
+          sha256sum maps-fea5326.pck
+      - name: Verify a playable frame in the Web runtime
+        run: |
+          set -eu
+          python -m http.server 8123 --bind 127.0.0.1 > /tmp/http.log 2>&1 &
+          npm install --prefix "$RUNNER_TEMP" playwright-core@1.51.1
+          cat > "$RUNNER_TEMP/check.cjs" <<'JS'
+          const { chromium }=require('playwright-core');
+          (async()=>{
+            const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            const page=await b.newPage({viewport:{width:800,height:450}});
+            let ok=false,download=false,issues=[];
+            page.on('response',r=>{if(r.url().endsWith('maps-fea5326.pck') && r.ok())download=true});
+            page.on('pageerror',e=>issues.push(String(e)));
+            page.on('console',m=>{
+              const t=m.text();
+              if(t.includes('world: terrain'))ok=true;
+              if(m.type()==='error' && !t.includes('favicon.ico') && !t.includes('404 (File not found)') || /SCRIPT ERROR|SHADER ERROR|Parse Error/.test(t))issues.push(t);
+              if(/world: terrain|SCRIPT ERROR|SHADER ERROR|Parse Error|memory:/.test(t))console.log(t.slice(0,300));
+            });
+            await page.goto('http://127.0.0.1:8123/?stage=1&seed=37');
+            for(let n=0;n<100 && !ok && !issues.length;n++)await page.waitForTimeout(1000);
+            await page.waitForTimeout(5000);
+            console.log('game data loaded',download,'terrain ready',ok,'errors',issues.slice(0,8));
+            await page.screenshot({path:'stage.png',timeout:60000});
+            await b.close();
+            if(!ok||!download||issues.length)process.exit(1);
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node "$RUNNER_TEMP/check.cjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-frame
+          path: stage.png
+          retention-days: 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-pack
+          path: |
+            index.html
+            maps-fea5326.pck
+          retention-days: 2
+  stage:
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1922fcadc5edeeeba288b6925408750a38722d52
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-pack
+      - name: Stage an isolated candidate for fast-forward review
+        run: |
+          git add -- index.html maps-fea5326.pck
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web build of the six updated maps (from fea5326)"
+          git push origin HEAD:refs/heads/build/pages-fea5326
