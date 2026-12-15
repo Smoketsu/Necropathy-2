@@ -1,49 +1,20 @@
-name: Check the Web package before publishing
+name: Check live Graveyard after arrival
 on:
   push:
     branches: [build/web-maps-fea5326]
 permissions:
-  actions: read
   contents: read
 jobs:
-  verify:
+  web:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 1922fcadc5edeeeba288b6925408750a38722d52
+          ref: 867e72d0398861b3337fcac724e5d0f59cc56e2a
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-pack
-          run-id: 49609652372
-          github-token: ${{ github.token }}
-          path: candidate
-      - name: Verify both scenery libraries and version the Web pack
-        run: |
-          set -eu
-          mv candidate/index.pck maps-fea5326.pck
-          echo "ceaaaa43429d479a8cc1e2601fbca58c06fcf367f0d140c4faa94d6041d1643b  maps-fea5326.pck" | sha256sum -c -
-          python - <<'PY'
-          from pathlib import Path
-          import json,struct,re
-          p=Path('maps-fea5326.pck')
-          b=p.read_bytes()
-          assert b[:4]==b'GDPC' and struct.unpack_from('<III',b,4)==(2,4,3)
-          for key in [b'landmarks/stages.glb.import',b'landmarks/clutter.glb.import',b'clutter_models.gd',b'landmark.gdshader',b'trail_art.gd']:
-              assert key in b,key
-          page=Path('index.html')
-          src=page.read_text()
-          m=re.search(r'const GODOT_CONFIG = (.+);',src)
-          cfg=json.loads(m.group(1))
-          del cfg['fileSizes']['index.pck']
-          cfg['fileSizes'][p.name]=p.stat().st_size
-          cfg['mainPack']=p.name
-          page.write_text(src[:m.start(1)]+json.dumps(cfg,separators=(',',':'))+src[m.end(1):])
-          PY
-          sha256sum maps-fea5326.pck
-      - name: Verify a playable frame in the Web runtime
+      - name: Check stage progress after the title clears
+        timeout-minutes: 5
         run: |
           set -eu
           python -m http.server 8123 --bind 127.0.0.1 > /tmp/http.log 2>&1 &
@@ -51,54 +22,37 @@ jobs:
           cat > "$RUNNER_TEMP/check.cjs" <<'JS'
           const { chromium }=require('playwright-core');
           (async()=>{
-            const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-            const page=await b.newPage({viewport:{width:800,height:450}});
-            let ok=false,download=false,issues=[];
-            page.on('response',r=>{if(r.url().endsWith('maps-fea5326.pck') && r.ok())download=true});
-            page.on('pageerror',e=>issues.push(String(e)));
-            page.on('console',m=>{
-              const t=m.text();
-              if(t.includes('world: terrain'))ok=true;
-              if(m.type()==='error' && !t.includes('favicon.ico') && !t.includes('404 (File not found)') || /SCRIPT ERROR|SHADER ERROR|Parse Error/.test(t))issues.push(t);
-              if(/world: terrain|SCRIPT ERROR|SHADER ERROR|Parse Error|memory:/.test(t))console.log(t.slice(0,300));
-            });
-            await page.goto('http://127.0.0.1:8123/?stage=1&seed=37');
-            for(let n=0;n<100 && !ok && !issues.length;n++)await page.waitForTimeout(1000);
-            await page.waitForTimeout(5000);
-            console.log('game data loaded',download,'terrain ready',ok,'errors',issues.slice(0,8));
-            await page.screenshot({path:'stage.png',timeout:60000});
-            await b.close();
-            if(!ok||!download||issues.length)process.exit(1);
+          const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const page=await b.newPage({viewport:{width:960,height:540}});
+          let errors=[],start=Date.now(),ready=false;
+          page.on('console',m=>{const t=m.text(); if(m.type()==='error' && !t.includes('404') || /SCRIPT ERROR|SHADER ERROR|Parse Error|CONTEXT_LOST/.test(t))errors.push(t); if(t.includes('world: terrain'))ready=true;if(errors.length<7) console.log('web',Date.now()-start,t.slice(0,280))});
+          page.on('pageerror',e=>{errors.push(String(e));console.log('error',String(e).slice(0,360))});
+          page.on('crash',()=>console.log('CRASH'));
+          await page.addInitScript(()=>{document.addEventListener('webglcontextlost',()=>console.error('CONTEXT_LOST'),true)});
+          await page.goto('http://127.0.0.1:8123/?stage=1&seed=15');
+          let frames=0,limit=Date.now()+160000;
+          for (let tick of [0.1,4.5,9]) {
+           while(Date.now()<limit && !errors.length){
+            await page.waitForTimeout(2000);
+            const status=await page.evaluate(()=>[window.necroTime,window.necroState,window.__mem?.buffer.byteLength]);
+            console.log('time',Date.now()-start,JSON.stringify(status));
+            if(status[0]>=tick)break;
+           }
+           await page.screenshot({path:'frame'+frames+'.png',timeout:35000});
+           frames++;
+           if(tick===4.5)await page.keyboard.down('w');
+           if(Date.now()>limit||errors.length)break;
+          }
+          console.log('result',ready,frames,errors.slice(0,3));
+          const progress=await page.evaluate(()=>window.necroTime||0);
+          await b.close();
+          if(!ready||errors.length||progress<9)process.exit(1);
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
           node "$RUNNER_TEMP/check.cjs"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage-frame
-          path: stage.png
+          name: web-frames
+          path: frame*.png
           retention-days: 2
-      - uses: actions/upload-artifact@v4
-        with:
-          name: checked-pack
-          path: |
-            index.html
-            maps-fea5326.pck
-          retention-days: 2
-  stage:
-    needs: verify
-    permissions:
-      contents: write
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 1922fcadc5edeeeba288b6925408750a38722d52
-      - uses: actions/download-artifact@v4
-        with:
-          name: checked-pack
-      - name: Stage an isolated candidate for fast-forward review
-        run: |
-          git add -- index.html maps-fea5326.pck
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web build of the six updated maps (from fea5326)"
-          git push origin HEAD:refs/heads/build/pages-fea5326
