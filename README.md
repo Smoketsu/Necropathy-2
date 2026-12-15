@@ -119,6 +119,8 @@ Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare s
 
 [Watch the spell comparison](docs/models/atelier/spells.mp4). The reel samples the shader on staged quads with an overlap study at the end. In combat, WorldFx uses the existing instance buffer for all 17 spells and their evolutions. The low three bits of the shape field retain the original quad type. Higher bits select a motif from `FxData.SPELL_MOTIFS`. Zero preserves the original rendering for other sources, including enemy attacks. Use `godot --headless --script res://scripts/test/spell_fx_check.gd` to check all 34 variants in simulated fights.
 
+With Combat effects enabled, the FX batch draws projectile cores and trails, orbiting orbs, wheels, wave fronts and thrown fist effects. Switching effects off restores their sprite versions independently of the Models setting. Mines, corpses and wall spikes keep their physical markers in both modes. Run `godot --headless --script res://scripts/test/projectile_check.gd` to verify the switch and full projectile pools.
+
 ## Running
 
 Godot 4.3-stable is expected at `godot` on the path (cloud sessions:

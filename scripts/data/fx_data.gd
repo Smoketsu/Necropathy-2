@@ -153,6 +153,15 @@ const FLASH_SHARE: float = 0.25  # TUNING (not in GDD)
 
 # --- Shot trails (read from Shots each frame) -------------------------------------------
 
+## Camera-facing core radii, m. Visible before the trail grows and on incoming shots.
+const SHOT_CORE: float = 0.24  # TUNING (not in GDD)
+## Falling Meteor Call core radius, m.
+const METEOR_CORE: float = 0.65  # TUNING (not in GDD)
+## Enemy bolt core radius, m.
+const HOSTILE_CORE: float = 0.36  # TUNING (not in GDD)
+## Moving Weapon.props() entries drawn in full by Weapon.marks() with effects enabled.
+const MOVING_PROPS: Array[String] = ["wheel_of_eyes", "undertow", "heros_fist"]
+
 ## Seconds of flight a trail covers behind a shot (its length = speed × this, m).
 const TRAIL_TIME: float = 0.08  # TUNING (not in GDD)
 ## Trail half-width, m.
@@ -240,7 +249,7 @@ const ARC_WIDTH: float = 0.45  # TUNING (not in GDD)
 ## Radius of the glow on an orb, m (the orb sprite is ~0.65 m across).
 const ORB_GLOW_SIZE: float = 0.5  # TUNING (not in GDD)
 ## Strength of the orb glow against the weapon colour's alpha, ×.
-const ORB_GLOW_ALPHA: float = 0.55  # TUNING (not in GDD)
+const ORB_GLOW_ALPHA: float = 1.0  # TUNING (not in GDD)
 ## Length of the streak trailing an orb along its orbit, m.
 const ORB_TRAIL_LENGTH: float = 1.1  # TUNING (not in GDD)
 ## Half-width of the orb trail, m.
@@ -254,10 +263,8 @@ const ORB_TRAIL_ALPHA: float = 0.7  # TUNING (not in GDD)
 const ARC_CAP: int = 40  # TUNING (not in GDD), = HostData.ARMY_CAP
 ## Most pooled effects (bursts, puffs, rings, flashes) alive at once; a new one replaces the oldest.
 const POOL_CAP: int = 320  # TUNING (not in GDD)
-## Most shot trails drawn at once, count (= CombatData.SHOT_POOL: one per shot).
-const TRAIL_CAP: int = 300  # TUNING (not in GDD), GDD §13 shot pool
-## Most enemy-bolt trails drawn at once, count (= HostileData.SHOT_POOL: one per bolt).
-const HOSTILE_TRAIL_CAP: int = 200  # TUNING (not in GDD), = HostileData.SHOT_POOL
+## One camera-facing core and at most one trail per player or hostile shot.
+const FX_PER_SHOT: int = 2  # TUNING (not in GDD)
 ## Most orb glows and trails drawn at once (two per weapon body), count.
 const BODY_FX_CAP: int = 32  # TUNING (not in GDD), = 2 × ViewData.BODY_CAP
 ## Most weapon shapes (Weapon.marks(): the M2 spells' swings, beams, telegraphs, clouds, auras, tethers) drawn at once, count.

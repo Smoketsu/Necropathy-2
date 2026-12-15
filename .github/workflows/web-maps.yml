@@ -1,4 +1,4 @@
-name: Verify the published title, selection and active Graveyard run
+name: Verify projectile rendering and stage Web export
 on:
   push:
     branches: [build/web-maps-fea5326]
@@ -6,17 +6,82 @@ permissions:
   contents: read
 jobs:
   web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the same engine as the published single-thread build
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          url=https://github.com/godotengine/godot-builds/releases/download/4.3-stable
+          exe=Godot_v4.3-stable_linux.x86_64
+          curl -fL --retry 2 "$url/$exe.zip" -o "$exe.zip"
+          unzip -q "$exe.zip"
+          mv "$exe" godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Check projectile layers and export for the existing Web runtime
+        run: |
+          set -eo pipefail
+          mkdir -p build/web
+          godot --headless --import > "$RUNNER_TEMP/import.log" 2>&1
+          timeout 45s godot --headless --script res://scripts/test/projectile_check.gd 2>&1 | tee "$RUNNER_TEMP/test.log"
+          grep 'projectile_check: slots=500 failures=0' "$RUNNER_TEMP/test.log"
+          ! grep -E 'SCRIPT ERROR|^ERROR:' "$RUNNER_TEMP/test.log"
+          godot --headless --export-pack Web build/web/index.pck
+          test -s build/web/index.pck
+          sha256sum build/web/index.pck
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-pack
+          path: build/web/index.pck
+          retention-days: 3
+  verify:
+    needs: web
     strategy:
       fail-fast: false
       matrix:
-        mode: [lite, normal]
+        mode: [normal, lite]
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e11b1be2af6d253a7d48321166431da710e47f5e
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-pack
+          path: candidate
+      - name: Verify both scenery libraries and version the Web pack
+        run: |
+          set -eu
+          mv candidate/index.pck maps-9bb7cec.pck
+          python - <<'PY'
+          from pathlib import Path
+          import json,struct,re
+          p=Path('maps-9bb7cec.pck')
+          b=p.read_bytes()
+          assert b[:4]==b'GDPC' and struct.unpack_from('<III',b,4)==(2,4,3)
+          for key in [b'landmarks/stages.glb.import',b'landmarks/clutter.glb.import',b'clutter_models.gd',b'terrain_lite.gdshader',b'landmark.gdshader',b'trail_art.gd']:
+              assert key in b,key
+          page=Path('index.html')
+          src=page.read_text()
+          m=re.search(r'const GODOT_CONFIG = (.+);',src)
+          cfg=json.loads(m.group(1))
+          del cfg['fileSizes'][cfg['mainPack']]
+          cfg['fileSizes'][p.name]=p.stat().st_size
+          cfg['mainPack']=p.name
+          page.write_text(src[:m.start(1)]+json.dumps(cfg,separators=(',',':'))+src[m.end(1):])
+          PY
+          sha256sum maps-9bb7cec.pck
       - name: Check stage progress after the title clears
         timeout-minutes: 5
         run: |
           set -eu
+          python -m http.server 8123 --bind 127.0.0.1 > /tmp/http.log 2>&1 &
           npm install --prefix "$RUNNER_TEMP" playwright-core@1.51.1
           cat > "$RUNNER_TEMP/check.cjs" <<'JS'
           const { chromium }=require('playwright-core');
@@ -28,29 +93,17 @@ jobs:
           page.on('pageerror',e=>{errors.push(String(e));console.log('error',String(e).slice(0,360))});
           page.on('crash',()=>console.log('CRASH'));
           await page.addInitScript(()=>{document.addEventListener('webglcontextlost',()=>console.error('CONTEXT_LOST'),true)});
-          const pack = page.waitForResponse(r=>r.url().endsWith('maps-11bd7c4.pck') && r.ok(), {timeout:90000});
           const lite='${{ matrix.mode }}'==='lite';
-          await page.goto('https://smoketsu.github.io/Necropathy-2/?v=11bd7c4'+(lite?'&lite':''));
-          console.log('web',page.url());
-          console.log('web','pack received',(await pack).url());
-          await page.waitForFunction(()=>!document.getElementById('status'),null,{timeout:90000});
-          await page.waitForTimeout(2000);
-          await page.screenshot({path:'frame-menu.png'});
-          await page.locator('#canvas').focus();
-          await page.keyboard.press('Enter');
-          await page.waitForTimeout(1300);
-          await page.screenshot({path:'frame-choose.png'});
-          await page.keyboard.press('Enter');
-          
+          await page.goto('http://127.0.0.1:8123/?stage=1&seed=15'+(lite?'&lite&evolved=orb_shield,shadow_bolt,bone_spear':''));
           let frames=0,limit=Date.now()+160000;
-          for (let tick of [0.1,4.5,9]) {
+          for (let tick of [0.1,2.5,4.5,6.5]) {
            while(Date.now()<limit && !errors.length){
             await page.waitForTimeout(2000);
             const status=await page.evaluate(()=>[window.necroTime,window.necroState,window.__mem?.buffer.byteLength,window.necroArrival,window.necroScale]);
             console.log('time',Date.now()-start,JSON.stringify(status));
             if(status[0]>=tick){
-              if(tick>=4.5 && status[3]!==0)errors.push('title did not clear');
-              if(lite && !(status[4]<1))errors.push('lite inactive');
+              if(tick>=4.5 && status[3]!==0)errors.push('arrival overlay stuck');
+              if(lite && !(status[4]<1))errors.push('lite budget inactive');
               break;
             }
            }
@@ -62,7 +115,7 @@ jobs:
           console.log('result',ready,frames,errors.slice(0,3));
           const progress=await page.evaluate(()=>window.necroTime||0);
           await b.close();
-          if(!ready||errors.length||progress<9)process.exit(1);
+          if(!ready||errors.length||progress<6.5)process.exit(1);
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
           node "$RUNNER_TEMP/check.cjs"
@@ -72,3 +125,28 @@ jobs:
           name: web-frames-${{ matrix.mode }}
           path: frame*.png
           retention-days: 2
+      - uses: actions/upload-artifact@v4
+        if: matrix.mode == 'normal'
+        with:
+          name: checked-pack
+          path: |
+            index.html
+            maps-9bb7cec.pck
+          retention-days: 2
+  stage:
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e11b1be2af6d253a7d48321166431da710e47f5e
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-pack
+      - name: Stage an isolated candidate for fast-forward review
+        run: |
+          git add -- index.html maps-9bb7cec.pck
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Web projectile sprite fix (from 9bb7cec)"
+          git push origin HEAD:refs/heads/build/pages-9bb7cec

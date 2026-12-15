@@ -1,12 +1,12 @@
 ## WorldSprites: draws everything in the Sim that is a billboard (GDD §11, §13): the
 ## necromancer, every enemy kind, the ghosts of every summon class, the bodies a weapon
-## shows around the necromancer (Orb Shield's orbs), every shot sprite, the enemies' bolts, soul crystals, gold, map objects and the Coin Jars. One MultiMesh per sprite (made the
+## shows around the necromancer (Orb Shield's orbs), the fallback shots and bolts, soul crystals, gold, map objects and the Coin Jars. One MultiMesh per sprite (made the
 ## first time that sprite is needed), filled from the front each frame and cut with
 ## visible_instance_count, so a new kind, class, shot or object needs no change
 ## here: it only names its sprite in its data. The ghost ring is drawn around a
 ## lagged copy of the necromancer (GHOST_FOLLOW_LAG); that lag is drawing only.
 ## Figures that are rigged 3D models (ModelData) go to `models` instead, at the same
-## positions; with no `models` everything is a billboard.
+## positions. Combat Effects owns flying shots and moving spells independently of Models.
 class_name WorldSprites
 extends Node3D
 
@@ -61,7 +61,7 @@ var player_sprite: String = "res://assets/sprites/necromancer.png"
 
 
 ## Draws the sim as it is now. cam_right: the camera's right on the ground plane; player_flip: ±1.
-func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> void:
+func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float, effects_enabled: bool) -> void:
 	var m: NecroMotor = sim.motor
 	if models != null:
 		models.begin(delta)
@@ -129,10 +129,15 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 			var bp: Vector3 = player_pos + off
 			body_at.append(bp)
 			body_src.append(w.id)
-			_put("b:" + String(w.row["sprite"]), w.row["sprite"], sprite_shader, V.BODY_CAP, 1.0, bp - Vector3(0.0, V.BODY_SPRITE_DROP, 0.0), 1.0)
+			if not effects_enabled:
+				_put("b:" + String(w.row["sprite"]), w.row["sprite"], sprite_shader, V.BODY_CAP, 1.0, bp - Vector3(0.0, V.BODY_SPRITE_DROP, 0.0), 1.0)
 
 	# Weapon props (Weapon.props(): mines, wheels, wall spikes): world-fixed feet positions.
 	for w: Weapon in sim.arsenal.weapons:
+		# Only moving props with a complete WorldFx replacement switch renderers.
+		# A mine, wall or corpse still needs its physical marker under the telegraph.
+		if effects_enabled and w.id in FX.MOVING_PROPS:
+			continue
 		prop_at.clear()
 		w.props(sim, prop_at)
 		for q: Vector3 in prop_at:
@@ -153,21 +158,9 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 		var spr: String = E.KINDS[sw.kind[i]]["sprite"]
 		_put("e:" + spr, spr, sprite_shader, C.ALIVE_CAP, 1.0, ep, 1.0 if (m.pos - ep).dot(cam_right) >= 0.0 else -1.0)
 
-	# Shots by sprite.
-	var shots: Shots = sim.shots
-	for b in C.SHOT_POOL:
-		if shots.life[b] <= 0.0:
-			continue
-		var spr2: String = shots.sprites[shots.sprite[b]]
-		_put("s:" + spr2, spr2, sprite_shader, C.SHOT_POOL, 1.0, shots.pos[b] - Vector3(0.0, 0.08, 0.0),
-				1.0 if shots.dir[b].dot(cam_right) >= 0.0 else -1.0)
-
-	# Hostile bolts.
-	var hs: HostileShots = sim.hostile_shots
-	for b in HD.SHOT_POOL:
-		if hs.life[b] > 0.0:
-			_put("h:", HD.BOLT_SPRITE, sprite_shader, HD.SHOT_POOL, 1.0, hs.pos[b] - Vector3(0.0, HD.BOLT_SPRITE_DROP, 0.0),
-					1.0 if hs.vel[b].dot(cam_right) >= 0.0 else -1.0)
+	# Use the setting, since the FX batch can be empty on the frame before a shot.
+	if not effects_enabled:
+		_shot_sprites(sim, cam_right)
 
 	# Pickups.
 	var pk: Pickups = sim.pickups
@@ -197,6 +190,25 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float) -> v
 	used.clear()
 	if models != null:
 		models.finish()
+
+
+## Combat Effects off. Both sides still need a visible projectile, including on the first frame.
+func _shot_sprites(sim: Sim, cam_right: Vector3) -> void:
+	# Shots by sprite.
+	var shots: Shots = sim.shots
+	for b in C.SHOT_POOL:
+		if shots.life[b] <= 0.0:
+			continue
+		var spr2: String = shots.sprites[shots.sprite[b]]
+		_put("s:" + spr2, spr2, sprite_shader, C.SHOT_POOL, 1.0, shots.pos[b] - Vector3(0.0, 0.08, 0.0),
+				1.0 if shots.dir[b].dot(cam_right) >= 0.0 else -1.0)
+
+	# Hostile bolts.
+	var hs: HostileShots = sim.hostile_shots
+	for b in HD.SHOT_POOL:
+		if hs.life[b] > 0.0:
+			_put("h:", HD.BOLT_SPRITE, sprite_shader, HD.SHOT_POOL, 1.0, hs.pos[b] - Vector3(0.0, HD.BOLT_SPRITE_DROP, 0.0),
+					1.0 if hs.vel[b].dot(cam_right) >= 0.0 else -1.0)
 
 
 ## A billboard's flip (±1) to look along `heading` (x, z): +1 when it points to the camera's
