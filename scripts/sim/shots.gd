@@ -4,7 +4,7 @@
 ## target dies), hits the first enemy within its hit radius, deals its damage there
 ## (or to everything within `blast` of the hit) through Sim.damage_enemy() with its
 ## source id, and passes through `pierce` more enemies before it is spent. The view
-## draws each shot with the sprite registered under its sprite index.
+## uses the registered sprite as a fallback when Combat effects is disabled.
 class_name Shots
 extends RefCounted
 

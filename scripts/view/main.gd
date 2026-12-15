@@ -610,7 +610,7 @@ func _process(delta: float) -> void:
 	var side: float = m.vel.dot(cam_right)
 	if absf(side) > 0.3:
 		player_flip = signf(side)
-	sprites.update(sim, delta, cam_right, player_flip)
+	sprites.update(sim, delta, cam_right, player_flip, fx.effects_enabled)
 	marks.update(sim)
 	var menu_open: bool = debug.is_open or settings_menu != null
 	sfx.update(sim, view_pos, marks.list, menu_open or sim.state == Sim.State.CARDS, menu_open, delta)  # before fx drains the events

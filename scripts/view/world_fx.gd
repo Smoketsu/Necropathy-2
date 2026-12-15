@@ -1,6 +1,6 @@
 ## WorldFx: the view's cheap combat effects (GDD §11, §15.0 "Skeleton Warrior rework" and
 ## "Cheap combat effects"): the Skeleton Warrior's slash arcs, impact bursts where hits
-## land, trails behind the necromancer's shots, Shadow Blast ground rings with a centre
+## land, cores and trails on the necromancer's shots, Shadow Blast ground rings with a centre
 ## flash, death puffs and a flash at the staff on each spell cast, coloured per weapon
 ## (an evolution brighter, bigger and recoloured), and the enemies' bolts: a crimson-gold
 ## trail behind each and a burst where it ends (read from HostileShots), Soul Chains' lightning links
@@ -98,7 +98,7 @@ func _ready() -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = quad
-	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.TRAIL_CAP + FX.HOSTILE_TRAIL_CAP + FX.BODY_FX_CAP + FX.SPELL_FX_CAP + FX.CLASS_FX_CAP
+	mm.instance_count = FX.ARC_CAP + FX.POOL_CAP + FX.FX_PER_SHOT * (C.SHOT_POOL + HD.SHOT_POOL) + FX.BODY_FX_CAP + FX.SPELL_FX_CAP + FX.CLASS_FX_CAP
 	visible = false
 	mm.visible_instance_count = 0
 	multimesh = mm
@@ -128,7 +128,13 @@ func update(sim: Sim, sprites: WorldSprites, delta: float) -> void:
 	if sim.fx == null:
 		sim.fx = FxEvents.new()
 	if not effects_enabled:
-		visible = false
+		if visible:
+			# Clear old trails and impacts so a toggle cannot replay them on a new shot.
+			trail_born.fill(-1.0)
+			h_born.fill(-1.0)
+			p_life.fill(0.0)
+			mm.visible_instance_count = 0
+			visible = false
 		drawn = 0
 		sim.fx.clear()  # effects switched off: drop the events, draw nothing
 		return
@@ -259,8 +265,14 @@ func _pool() -> void:
 			emit(p_shape[i], at, cam_basis.x * size, cam_basis.y * size, cam_basis.z * size, col, u, 0.0, 0.0)
 
 
-## A streak behind every live shot that can hit (Shadow Blast's cosmetic shards have none),
-## as long as TRAIL_TIME of its flight, but never longer than it has flown.
+## A compact tip in the same additive batch as the trail. Its axes stay visible even
+## when a shot flies down the sightline or has not yet travelled far enough for a trail.
+func _core(at: Vector3, radius: float, col: Color) -> void:
+	emit(Shape.DOT, at, cam_basis.x * radius, cam_basis.y * radius, cam_basis.z * radius, col, 0.0, 0.0, 0.0)
+
+
+## A core and a directional wake. Shadow Blast's cosmetic shards are already drawn
+## by its blast ring. Meteor Call also has zero hit radius but needs a falling core.
 func _trails(sim: Sim) -> void:
 	var shots: Shots = sim.shots
 	for b in C.SHOT_POOL:
@@ -269,9 +281,14 @@ func _trails(sim: Sim) -> void:
 			continue
 		if trail_born[b] < 0.0:
 			trail_born[b] = view_t
-		if shots.hit_radius[b] <= 0.0:
+		if shots.src[b] == "shadow_blast":
 			continue
 		var look: Array = _look(sim, shots.src[b])
+		var k: float = look[1]
+		var radius: float = FX.METEOR_CORE if shots.src[b] == "meteor_call" else FX.SHOT_CORE
+		_core(shots.pos[b], radius * k, look[0])
+		if shots.hit_radius[b] <= 0.0:
+			continue
 		var d: Vector3 = shots.dir[b]
 		var half: float = 0.5 * shots.speed[b] * minf(FX.TRAIL_TIME, view_t - trail_born[b])
 		if half < 0.05:
@@ -279,7 +296,6 @@ func _trails(sim: Sim) -> void:
 		var side: Vector3 = d.cross(cam_pos - shots.pos[b])
 		if side.length_squared() < 0.0001:
 			continue  # flying straight at the camera: nothing to see of a trail
-		var k: float = look[1]
 		side = side.normalized() * FX.TRAIL_WIDTH * k
 		var col: Color = look[0]
 		col.a *= FX.TRAIL_ALPHA
@@ -301,6 +317,7 @@ func _hostile(sim: Sim) -> void:
 		if h_born[b] < 0.0:
 			h_born[b] = view_t
 		h_last[b] = hs.pos[b]
+		_core(hs.pos[b], FX.HOSTILE_CORE, FX.HOSTILE_TRAIL_COLOR)
 		var v: Vector3 = hs.vel[b]
 		var spd: float = v.length()
 		if spd < 0.01:
@@ -373,7 +390,17 @@ func _weapon_marks(sim: Sim, sprites: WorldSprites) -> void:
 	var shift: Vector3 = sprites.player_pos - sim.motor.pos
 	var list: Array = []
 	var start: int = n
+	# Moving spells lost their sprite fallback while FX is on. Draw their marks before
+	# optional ground details so a full mark budget cannot hide an incoming wheel.
+	for moving: bool in [true, false]:
+		_marks_pass(sim, shift, list, start, moving)
+
+
+## Append one priority group against the same per-frame mark budget.
+func _marks_pass(sim: Sim, shift: Vector3, list: Array, start: int, moving: bool) -> void:
 	for w: Weapon in sim.arsenal.weapons:
+		if (w.id in FX.MOVING_PROPS) != moving:
+			continue
 		list.clear()
 		w.marks(sim, list)
 		if list.is_empty():
