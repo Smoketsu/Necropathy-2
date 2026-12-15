@@ -3,8 +3,8 @@
 ## Loadout.build() turns a row into the plain data a run starts with (starting weapon, stat modifiers
 ## through RunStats, the innate's id), the one character path. The Gravecaller is the baseline: no
 ## innate, no modifiers, Shadow Bolt (RunData.START_WEAPONS), so every existing autotest summary stays
-## the same with him. The others unlock through quests (QuestData rows of kind "character"). Until
-## 3D models exist every character uses the necromancer model with the row's tint; the billboard
+## the same with him. The others unlock through quests (QuestData rows of kind "character"). The four heroes
+## use individual models in ModelData.HEROES. The billboard
 ## fallback and the portraits are the first game's sprites. Data only, no logic.
 ##
 ## Row keys:
@@ -15,7 +15,7 @@
 ##   innate    String  the innate's id, read by Innates ("" = none);
 ##   innate_text String  the innate as the character screen writes it;
 ##   stats     Array   stat modifiers at run start, each [StatData.Stat, flat, pct] through RunStats.add();
-##   tint      Color   the necromancer model's albedo multiplier for this character (white = none);
+##   tint      Color   legacy palette colour, unused on the individual models;
 ##   sprite    String  portrait and billboard sprite (feet at the bottom edge);
 ##   desc      String  one line for the character screen.
 class_name CharacterData

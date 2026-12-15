@@ -280,8 +280,8 @@ func _start_run(seed_value: int, with_bot: bool) -> void:
 	sprites.ring_pos = sim.motor.pos
 	sprites.player_sprite = crow["sprite"]
 	add_child(sprites)
-	models_node = WorldModels.new()  # the four figures that are rigged models (ModelData)
-	models_node.player_tint = crow["tint"]  # every character uses the necromancer model, tinted, until models exist
+	models_node = WorldModels.new()
+	models_node.hero_id = sim.character
 	sprites.models = models_node
 	add_child(models_node)
 	marks = HazardMarks.new()
@@ -438,6 +438,7 @@ func _apply_settings() -> void:
 	atmo.terrain_params(terrain_mat, sim.ground.rim_start)
 	var on: bool = bool(st["models"])
 	models_node.visible = on
+	models_node.warder = bool(st["warder"])
 	Detail.toggle(prop_clutter, clutter_swapped, on)
 	sprites.models = models_node if on else null
 

@@ -10,3 +10,8 @@ assets/models/*_Color_*.jpg*
 assets/models/*_NormalGL_*.jpg*
 assets/models/*_ORM_*.jpg*
 __pycache__/
+
+# Godot extracts the cast's embedded textures on import.
+assets/models/cast/*.png*
+assets/models/atelier/*/*.png*
+assets/models/atelier/*/*.glb.import

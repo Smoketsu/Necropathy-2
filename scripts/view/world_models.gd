@@ -1,5 +1,5 @@
 ## WorldModels: draws the figures that are rigged 3D models instead of billboards (GDD §11,
-## §15.0 "Rigged models for four figures"; which ones in ModelData). Two ways:
+## §15.0 "Rigged models for four figures"; which ones in ModelData). Three paths:
 ##   - "skinned": a real instance of the model with its Skeleton3D, driven by an AnimationTree (the
 ##     necromancer, Sir Alaric): idle when standing, the walk at a rate from the figure's ground
 ##     speed, cross-faded over ANIM_BLEND; the necromancer's cast (`attack`) plays as a one-shot on
@@ -7,12 +7,13 @@
 ##     once per CAST_MIN_GAP; Sir Alaric's hammer slam (`attack`, whole body) starts ATTACK_HIT
 ##     before his Hammerfall goes off, read from his kit's slam windup, so the hammer lands at the
 ##     sim's hit.
-##   - "baked" (crowds: Covenant Recruits, the Skeleton Warrior's ghosts): at first use the walk
+##   - SummonRig samples one skin per occupied host slot, including evolved forms.
+##   - "baked" (enemy crowds): at first use the walk
 ##     is posed BAKE_FRAMES times and each pose skinned once on the CPU into a static ArrayMesh;
 ##     each pose is one MultiMesh, so a crowd of any size costs BAKE_FRAMES draw calls and no
 ##     skeletons. Each instance picks its frame from view time and a fixed per-slot phase, and
 ##     carries its own scale, tint and edge glow (the Shielded Footman elite shares the Footman's
-##     crowd, bigger and gilded; the Death Knight shares the warriors', bigger and cold blue).
+##     crowd, bigger and gilded).
 ##     The attack (ATTACK_FRAMES) and the idle (IDLE_FRAMES) are baked the same way beside the walk
 ##     (a model without one of them skips that set). A ghost warrior plays its attack timed from its
 ##     own attack timer, so the authored hit frame lands on the sim's slash tick; a recruit or
@@ -45,13 +46,13 @@ const FX := preload("res://scripts/data/fx_data.gd")
 const R := preload("res://scripts/data/run_data.gd")
 const PD := preload("res://scripts/data/poi_data.gd")
 
-## A baked crowd model, per model path (+ ":ghost" for the ghost look): {"frames": Array of
+## A baked crowd model, per model path: {"frames": Array of
 ## MultiMesh (one per pose), "used": Array of int (instances filled this frame per pose; an Array,
 ## not a packed one, so writes through a local variable reach the dictionary),
 ## "length": float (walk length, s), "stand": int (the walk's feet-together frame, 0..BAKE_FRAMES-1),
 ## "sets": {anim name: [first frame index, frame count, clip length s]} for the walk (frames 0..BAKE_FRAMES-1),
 ## the attack and the idle (a missing clip has no entry),
-## "far": Array of MultiMesh (the far level of detail per pose; empty for ghosts), "far_used": Array
+## "far": Array of MultiMesh (the far level of detail per pose), "far_used": Array
 ## of int (as "used", for "far"), enemy crowds only: "corpse": MultiMesh (the stand frame's mesh, CORPSE_CAP instances, the corpse
 ## shader) and "corpse_used": int (corpses filled this frame)}.
 var crowds: Dictionary = {}
@@ -78,10 +79,16 @@ var player_loco: float = 0.0
 var player_slide: float = 0.0
 ## View time of the necromancer's latest cast animation, s.
 var cast_at: float = -1e9
-## The necromancer model's albedo multiplier (the character's CharacterData "tint"; set by Main).
-var player_tint: Color = Color(1, 1, 1)
-## The necromancer model's own material copy (its emission is the hurt flash).
-var player_mat: StandardMaterial3D = null
+## The selected character for this run.
+var hero_id: String = "gravecaller"
+## Hero material instances. Bone Oracle uses several separate mesh nodes.
+var hero_materials: Array[ShaderMaterial] = []
+## Optional base Grave Mender cosmetic.
+var warder: bool = false
+## Live summon skin script. One slot per host index, null until first drawn.
+const SummonRig := preload("res://scripts/view/summon_rig.gd")
+## Occupied slots, at most HostData.ARMY_CAP.
+var ghosts: Array[SummonRig] = []
 ## The sim's damage taken when last seen, HP (a rise means the necromancer was hurt).
 var last_taken: float = 0.0
 ## View time of the necromancer's latest hurt flash, s.
@@ -148,6 +155,7 @@ func _init() -> void:
 	slot_gen.resize(C.ALIVE_CAP)
 	slot_gen.fill(-1)
 	ghost_yaw.resize(H.ARMY_CAP)
+	ghosts.resize(H.ARMY_CAP)
 	seen_gen.resize(C.ALIVE_CAP)
 	seen_gen.fill(-1)
 	seen_now.resize(C.ALIVE_CAP)
@@ -173,9 +181,7 @@ func _ready() -> void:
 		return
 	for km: Array in MD.ENEMY_MODELS.values():
 		if km[1] == "baked" and not crowds.has(km[0]):
-			crowds[km[0]] = _bake(km[0], false, C.ALIVE_CAP)
-	for gm: Array in MD.GHOST_MODELS.values():
-		crowds[gm[0] + ":ghost"] = _bake(gm[0], true, H.ARMY_CAP)
+			crowds[km[0]] = _bake(km[0], C.ALIVE_CAP)
 
 
 ## Starts a frame: advances view time and empties the crowds.
@@ -201,6 +207,10 @@ func begin(delta: float) -> void:
 ## Ends a frame: every model enemy not drawn this frame died (its slot emptied) and leaves a
 ## corpse; draws the corpses; shows what was filled, hides the rest.
 func finish() -> void:
+	for ghost: SummonRig in ghosts:
+		if ghost != null:
+			ghost.visible = ghost.drawn  # hide vacated posts and powder wraiths between bursts
+			ghost.drawn = false
 	for i in C.ALIVE_CAP:
 		if seen_gen[i] >= 0 and seen_now[i] == 0:
 			_fall(i)
@@ -232,16 +242,27 @@ func finish() -> void:
 ## HURT_REPEAT). `cast`: a spell fired since the last frame (the cast plays on his upper body).
 func put_player(m: NecroMotor, p: Vector3, taken: float, cast: bool = false) -> bool:
 	if player == null:
-		player = _instance(MD.PLAYER_MODEL)
+		if not MD.HEROES.has(hero_id):
+			return false
+		player = _instance(MD.HEROES[hero_id])
 		player_tree = _tree(player, true)
-		player_mat = _glow_material(player)
-		player_mat.albedo_color *= player_tint
+		for mesh: MeshInstance3D in player.find_children("*", "MeshInstance3D", true, false):
+			for i in mesh.mesh.get_surface_count():
+				var src := mesh.get_active_material(i) as BaseMaterial3D
+				var mat := ShaderMaterial.new()
+				mat.shader = preload("res://shaders/hero.gdshader")
+				mat.set_shader_parameter("tex", src.albedo_texture)
+				mat.set_shader_parameter("glow", src.emission_texture)
+				mat.set_shader_parameter("base", src.albedo_color)
+				mesh.set_surface_override_material(i, mat)
+				hero_materials.append(mat)
 		player_yaw = _yaw_of(m.facing)
 		last_taken = taken
 	if taken > last_taken and view_t - hurt_at >= FX.HURT_REPEAT:
 		hurt_at = view_t
 	last_taken = taken
-	player_mat.emission = FX.HURT_COLOR * _fade(hurt_at, FX.HURT_TIME)
+	for mat: ShaderMaterial in hero_materials:
+		mat.set_shader_parameter("flash", FX.HURT_COLOR * _fade(hurt_at, FX.HURT_TIME))
 	player_yaw = lerp_angle(player_yaw, _yaw_of(m.facing), turn_k)
 	var hs: float = Vector2(m.vel.x, m.vel.z).length()
 	var grounded: bool = m.on_ground and not m.sliding
@@ -255,7 +276,7 @@ func put_player(m: NecroMotor, p: Vector3, taken: float, cast: bool = false) -> 
 		cast_at = view_t
 		player_tree.set("parameters/seek/seek_request", 0.0)
 		player_tree.set("parameters/shot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
-	player.transform = Transform3D(Basis(Vector3.UP, player_yaw).scaled(Vector3.ONE * MD.MODEL_SCALE), p)
+	player.transform = Transform3D(Basis(Vector3.UP, player_yaw + PI).scaled(Vector3.ONE * MD.MODEL_SCALE * MD.HERO_SCALE), p)
 	return true
 
 
@@ -296,13 +317,16 @@ func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3, slam_in: flo
 	# under way when it lets go plays to its end.
 	var reach: float = C.CONTACT_RANGE + sw.radius[i] - C.ENEMY_RADIUS + FX.JAB_SLACK
 	var touching: bool = to.length_squared() <= reach * reach and toward.y - p.y <= C.CONTACT_HEIGHT
-	var c: Dictionary = _crowd(path, false, C.ALIVE_CAP)
+	var c: Dictionary = _crowd(path, C.ALIVE_CAP)
 	var pose: int = -1
 	if touching and jab_start[i] < 0.0:
 		jab_start[i] = view_t
 	if jab_start[i] >= 0.0 and c["sets"].has(MD.ATTACK_ANIM):
-		var t: float = fposmod(view_t - jab_start[i], FX.JAB_PERIOD)
 		var atk: Array = c["sets"][MD.ATTACK_ANIM]
+		var t: float = fposmod(view_t - jab_start[i], FX.JAB_PERIOD)
+		# The new swings exceed one jab period. Fit the full clip into the cycle.
+		if float(atk[2]) >= FX.JAB_PERIOD:
+			t = t * float(atk[2]) / FX.JAB_PERIOD if touching else float(atk[2])
 		if t < float(atk[2]):
 			pose = _clip_frame(atk, t, false)
 		elif not touching:
@@ -311,7 +335,7 @@ func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3, slam_in: flo
 		jab_start[i] = -1.0
 	if pose < 0 and sw.speed[i] <= MD.STAND_SPEED:
 		pose = _idle_frame(c, i)  # stopped (a windup): the idle
-	_put_crowd(path, false, C.ALIVE_CAP, p, Basis(Vector3.UP, slot_yaw[i]).scaled(Vector3.ONE * MD.MODEL_SCALE * float(km[2])),
+	_put_crowd(path, C.ALIVE_CAP, p, Basis(Vector3.UP, slot_yaw[i]).scaled(Vector3.ONE * MD.MODEL_SCALE * float(km[2])),
 			_rate(sw.speed[i]), i, km[3], Color(flash, float(km[4]), 1.0, 0.0), pose)
 	return true
 
@@ -477,39 +501,30 @@ static func _glow_material(root: Node) -> StandardMaterial3D:
 	return mat
 
 
-## Draws ghost k of the summon class `weapon_id` at p facing `heading` (x, z), walking at a rate
-## from `speed` (m/s; the walk plays only while the necromancer moves, so standing ghosts do not
-## moonwalk: they play the idle), if that class is a model (false: it stays a billboard).
-## `evolved`: drawn as the evolved form (bigger, its own colour). `slash_age`: seconds since its
-## latest slash (large = none); `timer`: its attack timer (GhostHost.timer, s until it may strike).
-## The attack clip is timed so its hit frame lands on the slash: during the last ATTACK_HIT s of a
-## running timer the wind-up plays (a timer that runs out with nothing in reach cuts it short),
-## after a slash the rest of the clip; while it plays the ghost snaps to `heading`.
+## Draw the form belonging to this weapon and evolution at the sim's post.
+## Timing is in seconds, except flight (fraction of a round trip, -1 at rest).
 func put_ghost(weapon_id: String, k: int, p: Vector3, heading: Vector2, speed: float, evolved: bool,
-		slash_age: float = 1e9, timer: float = 0.0) -> bool:
-	var gm: Array = MD.GHOST_MODELS.get(weapon_id, [])
-	if gm.is_empty():
+		slash_age: float = 1e9, timer: float = 0.0, flight: float = -1.0) -> bool:
+	var row: Array = MD.GHOST_MODELS.get(weapon_id, [])
+	if row.is_empty():
 		return false
-	var c: Dictionary = _crowd(gm[0], true, H.ARMY_CAP)
-	var pose: int = -1
-	if c["sets"].has(MD.ATTACK_ANIM):
-		var atk: Array = c["sets"][MD.ATTACK_ANIM]
-		var hit: float = float(MD.ATTACK_HIT.get(gm[0], 0.0))
-		var t: float = -1.0
-		if slash_age < float(atk[2]) - hit:
-			t = hit + slash_age  # after the slash: the follow-through
-		elif timer > 0.0 and timer <= hit:
-			t = hit - timer  # the wind-up toward the slash due when the timer runs out
-		if t >= 0.0:
-			pose = _clip_frame(atk, t, false)
-	if heading.length() > 0.01:
-		ghost_yaw[k] = _yaw_of(heading) if pose >= 0 else lerp_angle(ghost_yaw[k], _yaw_of(heading), turn_k)
+	var id: String = row[int(evolved)]
+	if warder and id == "grave_mender":
+		id = MD.WARDER
+	if ghosts[k] == null:
+		ghosts[k] = SummonRig.new()
+		add_child(ghosts[k])
+		ghost_yaw[k] = _yaw_of(heading)
+	var rig: SummonRig = ghosts[k]
+	rig.equip(id, row[4] if evolved else V.GHOST_TINT, k)
+	if player != null:
+		rig.material.set_shader_parameter("hero_center", player.global_position + Vector3.UP)
 	var rate: float = _rate(speed) if speed > MD.STAND_SPEED else 0.0
-	if pose < 0 and rate <= 0.0:
-		pose = _idle_frame(c, k)
-	var size: float = MD.MODEL_SCALE * (float(gm[1]) if evolved else 1.0)
-	_put_crowd(gm[0], true, H.ARMY_CAP, p, Basis(Vector3.UP, ghost_yaw[k]).scaled(Vector3.ONE * size),
-			rate, k, gm[2] if evolved else V.GHOST_TINT, Color(0.0, 0.0, 1.0, 0.0), pose)
+	var attacking: bool = rig.sample(dt, rate, slash_age, timer, flight)
+	if heading.length() > 0.01:
+		ghost_yaw[k] = _yaw_of(heading) if attacking else lerp_angle(ghost_yaw[k], _yaw_of(heading), turn_k)
+	var size: float = MD.MODEL_SCALE * float(row[2 + int(evolved)])
+	rig.transform = Transform3D(Basis(Vector3.UP, ghost_yaw[k] + PI).scaled(Vector3.ONE * size), p)
 	return true
 
 
@@ -547,20 +562,19 @@ static func _yaw_of(h: Vector2) -> float:
 
 
 ## A baked crowd (made on first use).
-func _crowd(path: String, ghost: bool, cap: int) -> Dictionary:
-	var key: String = path + (":ghost" if ghost else "")
-	var c: Dictionary = crowds.get(key, {})
+func _crowd(path: String, cap: int) -> Dictionary:
+	var c: Dictionary = crowds.get(path, {})
 	if c.is_empty():
-		c = _bake(path, ghost, cap)
-		crowds[key] = c
+		c = _bake(path, cap)
+		crowds[path] = c
 	return c
 
 
 ## One instance of a baked crowd model at p, posed by `b` (turn and size), on frame `pose` if it
 ## is >= 0 (an attack or idle frame), else on the walk frame for its slot (the feet-together frame
 ## when rate is 0), with instance colour `tint` and custom data `custom` (see crowd_model.gdshaderinc).
-func _put_crowd(path: String, ghost: bool, cap: int, p: Vector3, b: Basis, rate: float, slot: int, tint: Color, custom: Color, pose: int = -1) -> void:
-	var c: Dictionary = _crowd(path, ghost, cap)
+func _put_crowd(path: String, cap: int, p: Vector3, b: Basis, rate: float, slot: int, tint: Color, custom: Color, pose: int = -1) -> void:
+	var c: Dictionary = _crowd(path, cap)
 	var phase: float = fposmod(float(slot) * 0.618034, 1.0)  # golden-ratio spread, so neighbours step out of time
 	var f: int = int(fposmod(view_t * rate / float(c["length"]) + phase, 1.0) * float(MD.BAKE_FRAMES)) % MD.BAKE_FRAMES
 	if pose >= 0:
@@ -686,7 +700,7 @@ func _instance(path: String) -> Node3D:
 		if ap.has_animation(looped):
 			ap.get_animation(looped).loop_mode = Animation.LOOP_LINEAR
 	ap.play(MD.WALK_ANIM)
-	if not stops.has(path):
+	if not stops.has(path) and not MD.HEROES.values().has(path):
 		var skel := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 		var length: float = ap.current_animation_length
 		var gaps := PackedFloat32Array()
@@ -722,13 +736,15 @@ static func _anim(root: Node) -> AnimationPlayer:
 ## its last pose) and idle (IDLE_FRAMES, one loop) where it has them, one MultiMesh (cap instances) each.
 ## The pose comes from the model's own AnimationPlayer and Skeleton3D; each vertex is skinned
 ## on the CPU (Σ weight × bone pose × bind pose), with its normal and tangent.
-func _bake(path: String, ghost: bool, cap: int) -> Dictionary:
+func _bake(path: String, cap: int) -> Dictionary:
 	var root: Node3D = _instance(path)
 	var ap: AnimationPlayer = _anim(root)
 	var skel := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var mi := skel.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var skin: Skin = mi.skin
 	var to_root: Transform3D = root.global_transform.affine_inverse() * skel.global_transform
+	if path.begins_with(MD.CAST):
+		to_root = to_root.rotated(Vector3.UP, PI)
 	var src: Array = mi.mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
@@ -741,29 +757,13 @@ func _bake(path: String, ghost: bool, cap: int) -> Dictionary:
 		var bone: int = skin.get_bind_bone(b)
 		bind_bone.append(bone if bone >= 0 else skel.find_bone(skin.get_bind_name(b)))
 	var length: float = ap.get_animation(MD.WALK_ANIM).length
-	var mat: Material = mi.get_active_material(0)
-	if ghost:
-		var gm := ShaderMaterial.new()
-		gm.shader = load("res://shaders/ghost_model.gdshader")
-		gm.set_shader_parameter("tex", (mat as BaseMaterial3D).albedo_texture if mat is BaseMaterial3D else null)
-		gm.set_shader_parameter("tint", V.GHOST_TINT)
-		gm.set_shader_parameter("base", MD.GHOST_BASE)
-		gm.set_shader_parameter("rim", MD.GHOST_RIM)
-		gm.set_shader_parameter("rim_power", MD.GHOST_RIM_POWER)
-		mat = gm
-	else:
-		mat = _crowd_material(mat as StandardMaterial3D, "res://shaders/crowd_model.gdshader")
+	var mat: Material = _crowd_material(mi.get_active_material(0) as StandardMaterial3D, "res://shaders/crowd_model.gdshader")
 	var frames: Array = []
-	# The far level of detail (enemy crowds only; ghosts stay near the necromancer): the same
-	# poses with clustered, fewer triangles (CrowdLod), one MultiMesh per pose.
+	# The same poses with fewer triangles for distant crowds.
 	var far: Array = []
-	var cluster := PackedInt32Array()
-	var far_tris := PackedInt32Array()
-	var far_map := PackedInt32Array()
-	if not ghost:
-		cluster = CrowdLod.clusters(verts, MD.LOD_CELL)
-		far_tris = CrowdLod.far_triangles(src[Mesh.ARRAY_INDEX], cluster)
-		far_map = CrowdLod.remap(far_tris, verts.size())
+	var cluster: PackedInt32Array = CrowdLod.clusters(verts, MD.LOD_CELL)
+	var far_tris: PackedInt32Array = CrowdLod.far_triangles(src[Mesh.ARRAY_INDEX], cluster)
+	var far_map: PackedInt32Array = CrowdLod.remap(far_tris, verts.size())
 	var sets: Dictionary = {MD.WALK_ANIM: [0, MD.BAKE_FRAMES, length]}
 	var poses: Array = []  # [animation, time s] of every frame, in frame order
 	for f in MD.BAKE_FRAMES:
@@ -825,10 +825,9 @@ func _bake(path: String, ghost: bool, cap: int) -> Dictionary:
 	used.fill(0)
 	var stand: int = roundi(float(stops[path][0]) / length * float(MD.BAKE_FRAMES)) % MD.BAKE_FRAMES
 	var crowd: Dictionary = {"frames": frames, "used": used, "length": length, "stand": stand, "sets": sets, "far": far, "far_used": used.duplicate()}
-	if not ghost:  # the corpses: the stand frame's mesh with the fading corpse shader
-		crowd["corpse"] = _multimesh((frames[stand] as MultiMesh).mesh, FX.CORPSE_CAP,
-				_crowd_material(mi.get_active_material(0) as StandardMaterial3D, "res://shaders/crowd_corpse.gdshader"))
-		crowd["corpse_used"] = 0
+	crowd["corpse"] = _multimesh((frames[stand] as MultiMesh).mesh, FX.CORPSE_CAP,
+			_crowd_material(mi.get_active_material(0) as StandardMaterial3D, "res://shaders/crowd_corpse.gdshader"))
+	crowd["corpse_used"] = 0
 	return crowd
 
 
@@ -853,7 +852,7 @@ static func _show(mm: MultiMesh, n: int) -> void:
 func _multimesh(mesh: Mesh, cap: int, override: Material) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true  # tint (a gilded elite, the Death Knight's blue)
+	mm.use_colors = true  # tint for gilded elites
 	mm.use_custom_data = true  # hit flash, edge glow, opacity
 	mm.mesh = mesh
 	mm.instance_count = cap

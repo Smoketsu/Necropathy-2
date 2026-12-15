@@ -115,7 +115,9 @@ check all six stages, including the Models switch, across three seeds.
 
 ## Character and spell previews
 
-Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare summon pairs. The 27 summon meshes use broader color shapes and simpler outlines. The [four redesigns](docs/models/atelier/silhouettes.jpg) include a small-scale comparison. [Watch the motion reel](docs/models/atelier/motion.mp4) for all 34 rigged characters. Keys 1–3 switch between idle, movement and attack. Key 4 previews the four hero slides. The live cast is unchanged and the Web export omits the gallery.
+Run [the atelier](assets/models/atelier/README.md) with F6 in Godot to compare summon pairs. The 27 summon meshes use broader color shapes and simpler outlines. The [four redesigns](docs/models/atelier/silhouettes.jpg) include a small-scale comparison. [Watch the motion reel](docs/models/atelier/motion.mp4) for all 34 rigged characters. Keys 1–3 switch between idle, movement and attack. Key 4 previews the four hero slides. The live game uses reduced copies of all 34 figures under `assets/models/cast/`. The Web build omits the source gallery and superseded rigs. Select **3D models** in Settings to see the new figures. The optional Crypt Warder appearance replaces Grave Mender until it evolves into Profane Bishop.
+
+To try an evolution immediately, append `?stage=1&character=bone_oracle&evolved=bone_hounds,skeleton_warrior` to the game URL. This starts a debug run with Hellhounds and Death Knights. Use the plain URL for progression. Run `godot --headless --script res://scripts/test/cast_check.gd` after import to exercise all heroes, both forms of every summon, the alternate skin, enemy poses and a 40-slot view update.
 
 [Watch the spell comparison](docs/models/atelier/spells.mp4). The reel samples the shader on staged quads with an overlap study at the end. In combat, WorldFx uses the existing instance buffer for all 17 spells and their evolutions. The low three bits of the shape field retain the original quad type. Higher bits select a motif from `FxData.SPELL_MOTIFS`. Zero preserves the original rendering for other sources, including enemy attacks. Use `godot --headless --script res://scripts/test/spell_fx_check.gd` to check all 34 variants in simulated fights.
 
@@ -249,6 +251,7 @@ reads them.
 | Field of view | 60-85° resting (70); the speed widening and the Grave Step kick go on top |
 | Fullscreen | desktop: restored at launch; Web: follows the browser's real state, never restored (needs a click) |
 | Combat effects, 3D models | moved here from the debug menu (on) |
+| Grave Mender uses Crypt Warder skin | cosmetic only, base form (off) |
 | Atmosphere: full | on = Full: the motes, the hollow mist (ground tint and sheets) and the moon / sun shadow map; off = Low: the fog, sky and light only (on) |
 
 ![Settings](docs/models/menu_settings.png)
@@ -315,8 +318,8 @@ with nothing bought and everything unlocked: today's summaries are unchanged apa
   baseline), the **Bone Oracle** (Bone Spear; +1% damage per m/s above 10, up to +30%, through RunStats; 10 less Max HP;
   quest: reach 35 m/s), the **Wither Witch** (Plague Cloud, Soul Chains while that weapon is not in the table; +25%
   Duration, so rot and slows last longer either way; quest: 3 curses in one run), the **Houndmaster** (Bone Hounds; one
-  extra hound; +10% Strike Range; quest: Bone Hounds Lv 8). The choice is remembered. Every character uses the
-  necromancer model tinted until models are made; the portraits and billboards are the first game's sprites.
+  extra hound; +10% Strike Range; quest: Bone Hounds Lv 8). The choice is remembered. Each character has a separate animated model.
+  Portraits and billboard fallback use the first game's sprites.
 - **Codex** (`Codex`, `CodexData`): weapons, evolutions, tomes, relics, enemy kinds, bosses and points of interest,
   built from the data tables; recorded at a run's end (not a cheated one); unmet entries are dark silhouettes named
   "???", an evolution stays "Undiscovered" (no name, no recipe) until obtained; counts per entry (kills per kind).
@@ -331,7 +334,7 @@ with nothing bought and everything unlocked: today's summaries are unchanged apa
 ![The Codex](docs/models/meta_codex.png)
 ![Reroll / Banish / Skip under a level-up offer, a quest banner](docs/models/meta_cards.png)
 ![The results panel with Soul Ash and quests](docs/models/meta_results.png)
-![The Houndmaster (tinted necromancer, three hounds at Lv 1)](docs/models/meta_houndmaster_run.png)
+![Earlier Houndmaster prototype (three hounds at Lv 1)](docs/models/meta_houndmaster_run.png)
 ![The Wither Witch (Soul Chains while Plague Cloud is missing)](docs/models/meta_wither_witch_run.png)
 
 Character portraits copied unchanged from the first game (`Vampire-Survivors-Clone-Lol/assets/sprites/`):
@@ -533,11 +536,9 @@ scripts/test/evolution_check.gd     asserts the evolution rule (run by the autot
 scripts/view/main.gd                entry point, terrain, orbit camera and its speed effects, run state UI
 scripts/view/world_sprites.gd       every billboard: one MultiMesh per sprite, made on first use; hands model figures to WorldModels
 scripts/view/crowd_lod.gd           the crowds' far level of detail: vertex clustering at bake time (pure functions)
-scripts/view/world_models.gd        the rigged models: necromancer and Sir Alaric skinned (AnimationTree: idle / walk cross-fade,
-                                    the cast on the necromancer's upper body, Alaric's slam timed to his Hammerfall); recruits,
-                                    footmen (and the gilded Shielded Footman) and Skeleton Warrior ghosts (the Death Knight bigger
-                                    and blue) as baked walk, attack and idle frames (one MultiMesh per frame, per-instance
-                                    scale / tint / glow)
+scripts/view/world_models.gd        hero and boss AnimationTrees, baked enemy crowds, props and summon slots
+scripts/view/summon_rig.gd         one skinned figure per active post, sampled at melee contact, casting and flight phases
+assets/models/cast/                reduced runtime GLBs, built with tools/models/reduce_atelier.py
 scripts/view/debug_menu.gd         the debug overlay (F1 / backquote): tabs of actions built from the data tables, readouts
 scripts/view/world_fx.gd           the combat effects (slash arcs, impact bursts, shot trails, Shadow Blast rings, death puffs,
                                     cast flashes): one additive MultiMesh, shapes drawn procedurally (shaders/fx.gdshader)
@@ -966,7 +967,10 @@ The option applies only to the current URL. Combine it with a stage as `?lite&st
 
 `?bot` in the URL lets the bot play (it picks its own cards). The desktop view also takes `-- --bot`,
 `--seed=N`, `--weapons=` / `--tomes=`, `--boss-at=T` and `--gold=N` (start with N gold), for testing. `build/` is git-ignored; the playable
-build is published by copying the exported `index.*` files to the `gh-pages` branch.
+build can be served directly. For this Pages release, run `python3 tools/pages.py build/web ../web`
+from the project root with the Pages checkout at `../web`. Publish the generated HTML and both
+content-addressed parts together. The loader assembles the original pack in memory.
+Keep the engine files in sync with the export if the Godot version or Web template changes.
 
 ## Known limitations (M1)
 
@@ -997,14 +1001,13 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   pickups (xvfb + llvmpipe, sim paused): 179k → 230k primitives, 88 → 122 draw calls, 84 → 71 ms/frame (the
   alpha-tested billboards cost llvmpipe more than the opaque props). The models switch in the debug menu covers them.
 - Dec 2026: the Act I roster is mostly 3D models too (docs/GDD.md §15.0, Dec 8 row; `tools/models/README.md`). Earlier: only six figures were 3D models (the necromancer, the Covenant Recruit, the Crimson Footman and its Shielded elite,
-  the Skeleton Warrior's ghosts and Death Knights, Sir Alaric; GDD §15.0); everything else is still a billboard. The models walk, idle and attack
+  the Skeleton Warrior's ghosts and Death Knights, Sir Alaric; GDD §15.0); the newer cast is described above. The models walk, idle and attack
   (GDD §15.0 "Attack and idle animations in the game"): the necromancer and Sir Alaric through an AnimationTree (idle /
   walk cross-faded over 0.12 s; the necromancer's cast on his upper body only, at most every 0.45 s, so his legs keep
   walking; Sir Alaric's slam started 0.708 s before his Hammerfall goes off, read from his kit's windup timer, so the
   hammer lands on the sim's hit); the crowds as baked frames (8 attack, 4 idle beside the 12 walk frames, the far LOD
-  for enemies too). A warrior ghost's attack is timed from its own attack timer: the wind-up plays over the timer's
-  last 0.208 s so the hit frame lands on the slash tick (a timer that runs out with nothing in reach cuts the wind-up
-  short); a recruit or footman touching the necromancer plays its attack every 0.55 s from the moment it touched. The
+  for enemies too). Summon animations follow their individual attack timers and pounce progress.
+  A recruit or footman touching the necromancer plays its attack every 0.55 s from the moment it touched. The
   procedural lunge, twist, jab lean and standing breath are gone for the models (warrior billboards keep their lunge).
   No hit or death animation: hits flash white, deaths fall over and sink. In a busy scene (250 recruits and footmen
   around the necromancer, xvfb + llvmpipe, 1280×720): 111 → 121 draw calls, 555k → 631k primitives, ~94-99 ms/frame
@@ -1018,8 +1021,7 @@ build is published by copying the exported `index.*` files to the `gh-pages` bra
   131 on screen: 124 ms/frame, 107 draw calls, 403k primitives with the models against 71 ms,
   96 draw calls, 65k primitives with billboards. Not yet measured on a real GPU or the Web build.
   Sir Alaric's 3.0 m model is drawn at ×1.333 (his `ModelData.ENEMY_MODELS` row's scale): 4.0 m, twice the necromancer.
-  The Shielded Footman elite is the Footman's model ×1.2 with a gold tint and rim; the Death Knight is the warrior's ×1.25 in
-  cold blue (both share their base form's baked crowd).
+  The Shielded Footman elite is the Footman's model ×1.2 with a gold tint and rim; the Death Knight has its own skinned mesh.
 - Combat effects (GDD §15.0 "Cheap combat effects") are one additive MultiMesh (≤ 660 quads: 40 slash arcs,
   320 pooled bursts / puffs / rings / flashes, 300 trails), one draw call, no textures. Measured under xvfb +
   llvmpipe at 1280×720 with ~300 enemies: ~0.2 ms of script per frame; 104 ms/frame with effects against 93 ms

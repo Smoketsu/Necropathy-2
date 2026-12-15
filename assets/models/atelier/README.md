@@ -47,15 +47,25 @@ func _ready() -> void:
 
 The GLBs include their own skin, skeleton, materials and in-place animation. Each has `idle`, `walk` and `attack`. The four heroes also have `slide`. Bind by bone name, since the 18–27 joint skeletons vary by creature. Hounds have separate forelegs, hind legs and a jaw. The winged and aquatic rigs include secondary motion for wings or tendrils. Hair and cloth movement is baked where present. There is no runtime cloth simulation or facial rig.
 
-This is a motion review pass. Check fast movement for minor cloth, hand and prop intersections, especially on long robes and during slides. The clips contain poses only. The game must drive travel, damage timing, spell effects and projectile release.
+## Live cast
 
-The gallery adds a cel shader to its own instances. The existing player and crowd models, simulation, spawns and animation tables are unchanged. The Web preset omits this preview folder.
+The Web preset excludes this source gallery. All 34 gameplay meshes live in
+[`../cast/`](../cast/). Rebuild them from the project root with Blender 4.3 and Python with Pillow.
 
-1. Use the chosen GLB as the art source. Check height, pivot, facing and silhouette against the corresponding live figure. The gallery looks toward the models from +Z. Preserve the ground gap on hovering forms.
-2. Create a separate gameplay mesh at the existing unit's triangle budget. Most summons have about 13–18k triangles. Bound Succubus and Lilim Matriarch have about 72k each. The heroes also need reduction. The Bone Oracle has 14 mesh nodes.
-3. Retain skin weights during reduction and retest each clip with [the model pipeline](../../../tools/models/README.md). Match the attack contact frame, walk cycle and idle. Verify the rig before baking crowd frames.
-4. Put approved gameplay exports outside the preview folder. Map them in the view layer and preserve billboard fallback. The current ghost table uses a tint for an evolution. Selecting a distinct evolved mesh in combat also requires a view change.
-5. Run the project self-check, deterministic autotest, visual checks and Web performance test before switching live models.
+```sh
+blender -b -t 4 --python-exit-code 1 -P tools/models/reduce_atelier.py
+python3 tools/models/reduce_atelier.py
+godot --headless --import
+godot --headless --script res://scripts/test/cast_check.gd
+```
+
+The reducer keeps bind matrices and animation keys. It targets 1,550 triangles for
+Covenant crowds, 3,000 for summons and 10,500 for heroes. Some disconnected surfaces
+stop simplifying earlier, including both succubus forms at about 8,100 triangles.
+The view rotates these +Z rigs into the existing -Z convention. Heroes use an
+AnimationTree and keep all mesh parts. Summons sample a single live rig per slot.
+The flight midpoint and attack timer drive the strike pose. Damage remains in the
+simulation. Covenant units share baked frames and distant geometry with their elites.
 
 ## Asset check
 

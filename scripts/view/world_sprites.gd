@@ -99,9 +99,11 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float, effe
 				var u: float = age / FX.SWING_TIME
 				var lunge: float = FX.SWING_LUNGE if w.stats.has("arc") else FX.SHOT_KICK
 				p += Vector3(heading.x, 0.0, heading.y) * lunge * sin(PI * u)
+		var flight: float = -1.0  # normalised flight time, contact at 0.5, negative at rest
 		if host.pounce_tick[g] >= 0:  # a hound's pounce (an abomination's leap, a rogue's dash, a gargoyle's dive): out and back
 			var pu: float = float(sim.ticks - host.pounce_tick[g]) * MovementData.TICK / (2.0 * float(w.stats["travel"]))
 			if pu < 1.0:
+				flight = pu
 				var at: Vector3 = host.pounce_at[g] - Vector3(0.0, 0.5, 0.0)  # feet a little under the prey's centre
 				heading = Vector2(at.x - p.x, at.z - p.z) * (1.0 if pu < 0.5 else -1.0)
 				flip = _face_flip(heading, cam_right, flip)
@@ -115,7 +117,7 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float, effe
 			p = p.lerp(e, prog)
 			var side: float = (e - m.pos).dot(cam_right)
 			flip = signf(side) if absf(side) > 0.01 else flip
-		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length(), w.evolved, age, host.timer[g]):
+		if models != null and models.put_ghost(String(w.row["id"]), g, p, heading, Vector2(m.vel.x, m.vel.z).length(), w.evolved, age, host.timer[g], flight):
 			continue
 		_put("g:" + String(w.row["sprite"]), w.row["sprite"], ghost_shader, H.ARMY_CAP, float(V.GHOST_SCALES.get(w.id, 1.0)), p, flip)
 

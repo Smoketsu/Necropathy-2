@@ -19,6 +19,7 @@ const VERSION: int = 1  # TUNING (not in GDD)
 ##                              and never restores it (a page cannot go fullscreen without a click);
 ##   effects             bool   the combat effects (WorldFx) are drawn;
 ##   models              bool   rigged 3D models and props (off = billboards for every figure);
+##   warder              bool   Crypt Warder skin for the unevolved Grave Mender.
 ##   atmosphere          bool   Atmosphere Full (true: motes, hollow mist, the shadow map) or Low
 ##                              (false: the fog, sky and light only; AtmosphereData).
 const DEFAULTS: Dictionary = {  # TUNING (not in GDD)
@@ -31,6 +32,7 @@ const DEFAULTS: Dictionary = {  # TUNING (not in GDD)
 	"fullscreen": false,
 	"effects": true,
 	"models": true,
+	"warder": false,
 	"atmosphere": true,
 }
 
@@ -54,6 +56,7 @@ const LABELS: Dictionary = {  # TUNING (not in GDD)
 	"fullscreen": "Fullscreen",
 	"effects": "Combat effects",
 	"models": "3D models (off = billboards)",
+	"warder": "Grave Mender uses Crypt Warder skin",
 	"atmosphere": "Atmosphere: full (off = low: fog and sky only)",
 }
 

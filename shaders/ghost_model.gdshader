@@ -1,26 +1,31 @@
-// Ghost model: the soul-teal spectral look of ghost.gdshader for a 3D mesh (baked walk
-// frames of a summon class's model). One translucent tint, brighter and more opaque at the
-// silhouette edge (a view-angle rim), so the host reads as spectral and never hides the
-// enemies behind it (GDD §11). It writes depth so only the ghost's front surface shows (an
-// additive mesh adds its far side too and reads as noise). Reads no screen.
+// Keep the painted armour, bone and cloth visible under a spectral silhouette.
+// Depth writes keep the far side of the same skin from brightening the front.
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_always, cull_back;
+render_mode unshaded, blend_mix, depth_draw_always, cull_disabled;
 
-// The model's colour texture, for a little surface detail in the glow.
 uniform sampler2D tex : source_color, filter_linear_mipmap;
-// Ghost opacity at its centre (alpha); its colour comes from the instance colour (COLOR: soul-teal,
-// or the evolved form's own colour), so one crowd draws both forms.
-uniform vec4 tint : source_color = vec4(0.35, 1.0, 0.85, 0.5);
-// Glow everywhere before the texture's brightness is added, share (0..1).
-uniform float base = 0.25;
-// Extra glow (and opacity) at the silhouette edge, share (0..2).
-uniform float rim = 1.1;
-// Sharpness of the edge glow, exponent.
-uniform float rim_power = 2.0;
+uniform sampler2D glow : source_color, filter_linear_mipmap, hint_default_black;
+uniform vec4 tint : source_color = vec4(0.35, 1.0, 0.85, 1.0);
+
+// Fade only the portion between the camera and the centre of the hero.
+uniform vec3 hero_center;
+varying vec3 hero_view;
+
+void vertex() {
+	hero_view = (VIEW_MATRIX * vec4(hero_center, 1.0)).xyz;
+}
 
 void fragment() {
-	float lum = dot(texture(tex, UV).rgb, vec3(0.3, 0.5, 0.2));
-	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
-	ALBEDO = COLOR.rgb * (base + lum + rim * edge);
-	ALPHA = clamp(tint.a + rim * edge * 0.5, 0.0, 1.0);
+	vec3 n = normalize(NORMAL);
+	float edge = pow(1.0 - clamp(abs(dot(n, VIEW)), 0.0, 1.0), 2.5);
+	float d = dot(n, normalize(vec3(-0.42, 0.73, 0.55)));
+	float light = mix(0.64, 1.08, smoothstep(0.12, 0.24, d));
+	vec3 paint = texture(tex, UV).rgb * light;
+	ALBEDO = paint + texture(glow, UV).rgb + tint.rgb * (0.07 + edge * 0.72);
+	vec3 ray = normalize(hero_view);
+	float along = dot(VERTEX, ray);
+	float separation = length(VERTEX - ray * along);
+	float cover = (1.0 - smoothstep(0.40, 1.12, separation))
+		* smoothstep(0.0, 0.4, length(hero_view) - along);
+	ALPHA = (0.66 + 0.28 * edge) * (1.0 - 0.86 * cover);
 }
