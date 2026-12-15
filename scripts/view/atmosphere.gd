@@ -11,6 +11,8 @@
 class_name Atmosphere
 extends Node3D
 
+## Stage-specific light and shade tints.
+const L := preload("res://scripts/data/stage_light_data.gd")
 const A := preload("res://scripts/data/atmosphere_data.gd")
 const U := preload("res://scripts/data/ui_data.gd")
 const MV := preload("res://scripts/data/movement_data.gd")
@@ -25,6 +27,8 @@ var sun: DirectionalLight3D
 var motes: MeshInstance3D = null
 ## The motes' material.
 var mote_mat: ShaderMaterial
+## Active projection colours from the stage lighting table.
+var look: Array = []
 ## The row in use.
 var row: Dictionary = {}
 ## True: Full (motes, mist, shadows); false: Low (fog, sky and light only).
@@ -98,6 +102,7 @@ func _ready() -> void:
 func apply(stage_row: Dictionary, is_full: bool, no_fog: bool) -> void:
 	row = A.ROWS.get(stage_row["id"], A.ROWS["graveyard"])
 	full = is_full
+	look = L.LOOK.get(stage_row["id"], L.LOOK["graveyard"])
 	var fog: Color = row["fog_color"]
 	env.fog_enabled = not no_fog
 	env.fog_light_color = fog
@@ -139,6 +144,9 @@ static func _dir(yaw_elev: Vector2) -> Vector3:
 
 ## Sets the terrain material's atmosphere uniforms from the current row (call after apply()).
 func terrain_params(mat: ShaderMaterial, rim_start: float) -> void:
+	mat.set_shader_parameter("light_tint", look[0])
+	mat.set_shader_parameter("shade_tint", look[1])
+	mat.set_shader_parameter("shade_amount", look[3] if full else 0.0)
 	mat.set_shader_parameter("wall_color", row["wall_color"])
 	mat.set_shader_parameter("face_tint", Vector3(row["face_tint"].r, row["face_tint"].g, row["face_tint"].b))
 	mat.set_shader_parameter("rim_color", row["rim_color"])

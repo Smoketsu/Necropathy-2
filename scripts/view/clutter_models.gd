@@ -6,6 +6,10 @@ const D := preload("res://scripts/data/clutter_data.gd")
 const Sites := preload("res://scripts/view/landmarks.gd")
 ## New detail meshes, with the second library providing the five shared designs.
 const DETAIL := preload("res://assets/models/landmarks/clutter.glb")
+## Optional light collector, shared across ordinary scatter and feature edges.
+var lights: StageLights = null
+## Script type for the view's light batches.
+const StageLights := preload("res://scripts/view/stage_lights.gd")
 ## Named mesh resources. Gallery node transforms are for inspection only.
 var meshes: Dictionary = {}
 ## Shared stage material list also updates the camera-to-player clearance uniforms.
@@ -97,6 +101,11 @@ static func frame(normal: Vector3, point: Vector3, yaw: float, scale: float, til
 func add(row: Array, spots: PackedVector3Array, picks: PackedVector2Array, edge: bool) -> bool:
 	var id: String = String(row[0]).get_file().get_basename()
 	var item: Array = D.PIECES.get(id, [])
+	if lights != null and StageLights.D.GRAVES.has(id):
+		for p: Vector3 in spots:
+			lights.footprint(p, StageLights.D.GRAVES[id])
+			if id == "grave_cross_s":
+				lights.register(id, p, 1.0)
 	if item.is_empty() or spots.is_empty() or not meshes.has(item[0]):
 		return false
 	var scale: float = item[2] * float(row[2]) / item[1]
@@ -105,6 +114,7 @@ func add(row: Array, spots: PackedVector3Array, picks: PackedVector2Array, edge:
 	mat.set_shader_parameter("radius", item[3])
 	mat.set_shader_parameter("far_range", item[5])
 	scenery.materials.append(mat)
+	var lit: bool = lights != null and StageLights.D.SOURCES.has(id)
 	var chunks: Dictionary = {}
 	for i in spots.size():
 		var q: Vector3 = spots[i]
@@ -116,6 +126,10 @@ func add(row: Array, spots: PackedVector3Array, picks: PackedVector2Array, edge:
 		if not chunks.has(region):
 			chunks[region] = []
 		var size: float = scale if edge else scale * lerpf(1.0 - D.SCALE_JITTER, 1.0 + D.SCALE_JITTER, picks[i].y)
+		if lights != null and item[3] > 0.0:
+			lights.footprint(q, size * float(item[3]))
+		if lit:
+			lights.register(id, q, size)
 		chunks[region].append(frame(normal, q, picks[i].x, size, item[4]))
 	for key: Vector2i in chunks:
 		_batch(id, meshes[item[0]], chunks[key], mat, item[5], edge)

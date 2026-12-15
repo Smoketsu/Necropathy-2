@@ -258,7 +258,7 @@ reads them.
 | Fullscreen | desktop: restored at launch; Web: follows the browser's real state, never restored (needs a click) |
 | Combat effects, 3D models | moved here from the debug menu (on) |
 | Grave Mender uses Crypt Warder skin | cosmetic only, base form (off) |
-| Atmosphere: full | on = Full: the motes, the hollow mist (ground tint and sheets) and the moon / sun shadow map; off = Low: the fog, sky and light only (on) |
+| Atmosphere | Full adds moving light, mist, motes, contact shadows, scenery shade and pools of light. Low keeps the sky, fog and stage colours. Full is the default. |
 
 ![Settings](docs/models/menu_settings.png)
 
@@ -785,18 +785,25 @@ assets/audio/sfx/, assets/audio/music/  N1's sound effects (Kenney CC0) and six 
   standards, barricades and braziers as clutter; the **Sanctum** in pale and gilded stone, nearly flat (a fifth of
   the hills), a great bowl, wide ramps and quarter-pipes with crisp sides, gaps, N1's pillars, gargoyles and bronze
   braziers. (Real stairs and terraces would be walls in a heightfield; wide ramps stand in for them.)
-- **Atmosphere** (GDD §15.0 "Atmosphere and a finished world", `atmosphere_data.gd`, `Atmosphere`; view only): each
-  stage has its own depth fog (clear to 55 m, full at 270-300 m, so the far rim melts into the horizon), a sky (a
-  gradient from the fog colour up, a moon or sun with a halo, stars, cloud or smoke bands, light shafts), a low moon /
-  sun with a real shadow map and its ambient light, ground tones by slope (walls steeper than grade 0.8 their own
-  darker colour, rideable faces a worn tint), the rim's own tone, stepped large-scale noise (patches of a second tone,
-  the checker fading out in places), hollows darker with pale mist drifting over them (and soft mist sheets on Full)
-  and ambient motes around the camera that stretch into streaks at speed. The **Graveyard**: a cold night, a pale
-  moon, stars, teal-grey fog, soul-teal wisps. The **Crimson March**: a smoky dusk, a low swollen sun behind smoke
-  bands, a red-orange horizon, embers and ash. The **Sanctum**: a pale gold dawn haze, shafts of light around the sun,
-  dust and light motes. Desktop stages fade in over 1.6 s. Web draws the world immediately. Both show a gold title card (the
-  HUD no longer repeats it under the clock). Screenshots: `docs/models/atmo_*.png` (before / after:
-  `atmo_before_graveyard.png`, `atmo_after_graveyard.png`).
+- **Atmosphere** (GDD §15.0). The first 23–34 m stay clear of distance fog, depending on stage.
+  Each sky grades into its own horizon colour. The stage title appears over the live world on Web.
+  Full adds the following effects to the terrain under the normal gameplay camera.
+
+  | Stage | Light on the terrain | Local light sources |
+  | --- | --- | --- |
+  | Desecrated Graveyard | Moonlit patches in blue-violet shade | Teal wisps over scattered crosses |
+  | Crimson March | Broken strips of sunset through smoke | Orange braziers and campfires |
+  | Sanctum | Gold window light with violet edges | Candles and votives |
+  | Smugglers' Cove | Peach dusk and ripples in wet sand | Harbour lanterns |
+  | Wrecked Fleet | Cool wet reflections and subdued lightning | Salvage caches |
+  | Maelstrom | Moving caustics over the seabed | Bioluminescent coral |
+
+  The view builds a single-channel shade texture from static prop locations on the first Full frame.
+  Contact shadows, lamp pools and halos use at most three batches. Ground projections use the terrain's
+  existing height samples and triangle split. Fliers retain their own gameplay marks. Desktop Full also
+  uses directional shadows. Web leaves the directional shadow map off. The Lite URL skips the new passes.
+  Run `godot --headless --script res://scripts/test/light_check.gd` for the six-stage quality and
+  contact checks. Its timing covers CPU updates of the shadow batch at the 400-enemy cap.
 - **Relics:** 19, rarity 60 / 28 / 10 / 2 %, unlimited stacking; shown as icons under the gold line. Four play
   off movement (GDD §15.0 "Movement relics"): **Leaper's Skull** (every 5th chained hop fires 4 homing soul
   bolts per copy, GDD §6), **Shroud of the Step** (each Grave Step leaves a 40-damage soul burst, 3.5 m, where it

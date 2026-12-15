@@ -13,6 +13,14 @@ render_mode cull_back;
 
 // Surface family and trail edge colour from TrailData. UV is signed distance
 // across and metres along the run. UV2 holds the half-width and feather.
+// Stage lighting, disabled on Low. Rider is the interpolated position of the player.
+uniform vec3 light_tint : source_color;
+uniform vec3 shade_tint : source_color;
+uniform float shade_amount = 0.0;
+uniform vec3 rider;
+// Static, single-channel scenery shade. No scene colour or depth buffer reads.
+uniform sampler2D shade_map : hint_default_white, filter_linear_mipmap, repeat_disable;
+uniform float shade_span = 1.0;
 uniform int ground_style = 0;
 uniform vec3 inlay : source_color = vec3(0.65);
 // Side of one coarse checker square, m.
@@ -190,6 +198,50 @@ void fragment() {
 	float m = hollow * mist_color.a * smoothstep(0.2, 0.8, big_noise.w);
 	ALBEDO = mix(col, mist_color.rgb, m);
 	EMISSION = mist_color.rgb * m * mist_glow;  // mist is lifted out of the shade, not lit like the ground
+	// Broad, slowly drifting highlights under the stage sky. Reuse both mist octaves.
+	// Keep paint and visual warnings clear. The latter render in a later pass.
+	if (shade_amount > 0.0) {
+		float field = big_noise.w + 0.19 * (big_noise.z - 0.5);
+		float patch_light = smoothstep(0.34, 0.68, field);
+		float strength = (1.0 - wall) * (1.0 - rim) * (1.0 - road * 0.42);
+		float beam = patch_light * patch_light * 0.085;
+		if (ground_style == 1) {
+			// Broken slashes of light between banks of dusk smoke.
+			float slit = sin(dot(xz,vec2(0.31,0.16)) + 4.6 * field + TIME * 0.08);
+			beam += 0.11 * smoothstep(0.44, 0.99, slit) * patch_light;
+		} else if (ground_style == 2) {
+			// The high windows cast shifting banks of gold with blue-violet margins.
+			float shaft = abs(fract(dot(xz, vec2(0.047,-0.027)) + field * 0.16) - 0.5);
+			float window = 1.0 - smoothstep(0.12, 0.24, shaft);
+			patch_light = mix(patch_light, window, 0.68);
+			beam = window * (0.08 + 0.14 * field);
+			EMISSION += vec3(0.065,0.025,0.09) * strength * (1.0 - smoothstep(0.01,0.056,abs(shaft-0.21)));
+		} else if (ground_style >= 3 && detail > 0.0) {
+			// Wave light tightens into moving filaments over wet sand or the exposed seabed.
+			vec2 uvw = xz * vec2(1.26,1.78) + 5.0 * field;
+			float t = TIME * 0.66;
+			float swell = sin(uvw.x + t) + 0.72 * cos(uvw.y - t) + 0.47 * sin(uvw.x + uvw.y + t);
+			float thread = 1.0 - smoothstep(0.025, 0.25, abs(swell));
+			if (ground_style == 5) {
+				beam += detail * (thread * 0.14 + 0.065 * smoothstep(0.0, 1.7, swell));
+			} else if (ground_style == 3) {
+				float shoal = 1.0 - smoothstep(-1.8, 1.6, world_pos.y + 2.0 * (n2 - 0.5));
+				EMISSION += vec3(0.045,0.135,0.154) * shoal * detail * thread * strength;
+				beam += 0.05 * detail * smoothstep(0.8,1.5,swell);
+			} else {
+				// Wet timber and rain-swept troughs pick up the steel sky at grazing angles.
+				float grazing = 1.0 - clamp(dot(NORMAL,VIEW), 0.0, 1.0);
+				beam += detail * grazing * (0.13 + 0.08 * swell) * (0.2 + 0.8 * field);
+			}
+		}
+		ALBEDO *= texture(shade_map, xz / shade_span + 0.5).r;
+		ALBEDO *= mix(vec3(1.0), shade_tint, shade_amount * (1.0 - patch_light) * (1.0 - road * 0.4));
+		EMISSION += light_tint * beam * strength;
+		// Soft violet bounce under the rider. A jump naturally weakens its reach.
+		vec3 rel = world_pos - rider;
+		float bounce = max(0.0, 1.0 - dot(rel,rel) * 0.073);
+		EMISSION += vec3(0.09,0.036,0.156) * bounce * bounce;
+	}
 	if (glitter > 0.0) {
 		// Small cells (~17 cm), a rare few lit, each twinkling on its own beat: specks, not patches.
 		vec2 gp = xz * 6.0;

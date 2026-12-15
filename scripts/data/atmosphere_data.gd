@@ -129,26 +129,26 @@ const WATER_WALL_SEGMENTS: int = 160  # TUNING (not in GDD)
 const ROWS: Dictionary = {
 	# Cold night, a pale moon, teal-grey fog, soul wisps.
 	"graveyard": {
-		"fog_color": Color(0.20, 0.26, 0.29),  # TUNING (not in GDD)
-		"fog_begin": 55.0,  # TUNING (not in GDD)
-		"fog_end": 290.0,  # TUNING (not in GDD)
-		"fog_curve": 0.6,  # TUNING (not in GDD)
-		"fog_max": 1.0,  # TUNING (not in GDD)
-		"sky_zenith": Color(0.015, 0.02, 0.05),  # TUNING (not in GDD)
-		"sky_mid": Color(0.07, 0.10, 0.15),  # TUNING (not in GDD)
+		"fog_color": Color("385068"),  # TUNING (not in GDD)
+		"fog_begin": 27.0,  # TUNING (not in GDD)
+		"fog_end": 205.0,  # TUNING (not in GDD)
+		"fog_curve": 0.76,  # TUNING (not in GDD)
+		"fog_max": 0.96,  # TUNING (not in GDD)
+		"sky_zenith": Color("070b26"),  # TUNING (not in GDD)
+		"sky_mid": Color("172344"),  # TUNING (not in GDD)
 		"body_color": Color(0.92, 0.95, 1.0, 1.0),  # TUNING (not in GDD)
 		"body_glow": Color(0.45, 0.6, 0.7, 0.55),  # TUNING (not in GDD)
-		"body_size": 0.035,  # TUNING (not in GDD)
+		"body_size": 0.057,  # TUNING (not in GDD)
 		"body_dir": Vector2(-35.0, 24.0),  # TUNING (not in GDD)
 		"stars": 1.0,  # TUNING (not in GDD)
 		"cloud_color": Color(0.10, 0.13, 0.17, 0.75),  # TUNING (not in GDD)
 		"cloud_height": 0.45,  # TUNING (not in GDD)
 		"shafts": 0.0,  # TUNING (not in GDD)
-		"light_color": Color(0.66, 0.76, 0.95),  # TUNING (not in GDD)
-		"light_energy": 1.15,  # TUNING (not in GDD)
+		"light_color": Color("a2c5ff"),  # TUNING (not in GDD)
+		"light_energy": 1.42,  # TUNING (not in GDD)
 		"light_dir": Vector2(-35.0, 26.0),  # TUNING (not in GDD), from the moon
-		"ambient_color": Color(0.38, 0.46, 0.58),  # TUNING (not in GDD)
-		"ambient_energy": 0.7,  # TUNING (not in GDD)
+		"ambient_color": Color("6578ac"),  # TUNING (not in GDD)
+		"ambient_energy": 0.69,  # TUNING (not in GDD)
 		"wall_color": Color(0.27, 0.29, 0.33),  # TUNING (not in GDD): dark slate
 		"face_tint": Color(1.08, 1.06, 1.02),  # TUNING (not in GDD)
 		"rim_color": Color(0.24, 0.27, 0.30),  # TUNING (not in GDD)
@@ -163,32 +163,32 @@ const ROWS: Dictionary = {
 		"mote_color_a": Color(0.35, 1.0, 0.85, 0.85),  # GDD §11 soul-teal wisps, value TUNING
 		"mote_color_b": Color(0.6, 0.75, 1.0, 0.5),  # TUNING (not in GDD): pale motes
 		"mote_count": 220,  # TUNING (not in GDD)
-		"mote_size": 0.07,  # TUNING (not in GDD)
+		"mote_size": 0.092,  # TUNING (not in GDD)
 		"mote_wind": Vector3(0.3, 0.35, 0.1),  # TUNING (not in GDD): wisps drift up
 		"mote_wobble": 0.8,  # TUNING (not in GDD)
 	},
 	# Smoky dusk, a red-orange horizon and a low swollen sun, embers and ash.
 	"crimson_march": {
-		"fog_color": Color(0.50, 0.27, 0.20),  # TUNING (not in GDD)
-		"fog_begin": 55.0,  # TUNING (not in GDD)
-		"fog_end": 270.0,  # TUNING (not in GDD)
-		"fog_curve": 0.6,  # TUNING (not in GDD)
-		"fog_max": 1.0,  # TUNING (not in GDD)
-		"sky_zenith": Color(0.08, 0.05, 0.08),  # TUNING (not in GDD)
-		"sky_mid": Color(0.30, 0.13, 0.11),  # TUNING (not in GDD)
+		"fog_color": Color("9c4843"),  # TUNING (not in GDD)
+		"fog_begin": 30.0,  # TUNING (not in GDD)
+		"fog_end": 216.0,  # TUNING (not in GDD)
+		"fog_curve": 0.78,  # TUNING (not in GDD)
+		"fog_max": 0.94,  # TUNING (not in GDD)
+		"sky_zenith": Color("280f2a"),  # TUNING (not in GDD)
+		"sky_mid": Color("752939"),  # TUNING (not in GDD)
 		"body_color": Color(1.0, 0.62, 0.32, 0.95),  # TUNING (not in GDD)
 		"body_glow": Color(1.0, 0.45, 0.2, 0.8),  # TUNING (not in GDD)
-		"body_size": 0.06,  # TUNING (not in GDD)
+		"body_size": 0.071,  # TUNING (not in GDD)
 		"body_dir": Vector2(150.0, 7.0),  # TUNING (not in GDD): low over the horizon
 		"stars": 0.0,  # TUNING (not in GDD)
 		"cloud_color": Color(0.16, 0.08, 0.08, 0.85),  # TUNING (not in GDD): smoke
 		"cloud_height": 0.6,  # TUNING (not in GDD)
 		"shafts": 0.0,  # TUNING (not in GDD)
-		"light_color": Color(1.0, 0.66, 0.44),  # TUNING (not in GDD)
-		"light_energy": 1.25,  # TUNING (not in GDD)
+		"light_color": Color("ffa367"),  # TUNING (not in GDD)
+		"light_energy": 1.38,  # TUNING (not in GDD)
 		"light_dir": Vector2(150.0, 26.0),  # TUNING (not in GDD), from the sun (higher than the disc so the floor still lights)
-		"ambient_color": Color(0.55, 0.38, 0.40),  # TUNING (not in GDD)
-		"ambient_energy": 0.7,  # TUNING (not in GDD)
+		"ambient_color": Color("976784"),  # TUNING (not in GDD)
+		"ambient_energy": 0.66,  # TUNING (not in GDD)
 		"wall_color": Color(0.40, 0.27, 0.23),  # TUNING (not in GDD): dark clay
 		"face_tint": Color(1.08, 1.0, 0.95),  # TUNING (not in GDD)
 		"rim_color": Color(0.30, 0.20, 0.18),  # TUNING (not in GDD)
@@ -203,32 +203,32 @@ const ROWS: Dictionary = {
 		"mote_color_a": Color(1.0, 0.5, 0.15, 0.95),  # TUNING (not in GDD): embers
 		"mote_color_b": Color(0.45, 0.4, 0.4, 0.45),  # TUNING (not in GDD): ash
 		"mote_count": 260,  # TUNING (not in GDD)
-		"mote_size": 0.06,  # TUNING (not in GDD)
+		"mote_size": 0.085,  # TUNING (not in GDD)
 		"mote_wind": Vector3(1.2, 0.6, 0.4),  # TUNING (not in GDD): blown and rising from the fires
 		"mote_wobble": 0.6,  # TUNING (not in GDD)
 	},
 	# A pale gold dawn haze, shafts of light, dust and light motes.
 	"sanctum": {
-		"fog_color": Color(0.80, 0.70, 0.52),  # TUNING (not in GDD)
-		"fog_begin": 55.0,  # TUNING (not in GDD)
-		"fog_end": 300.0,  # TUNING (not in GDD)
-		"fog_curve": 0.6,  # TUNING (not in GDD)
-		"fog_max": 1.0,  # TUNING (not in GDD)
-		"sky_zenith": Color(0.36, 0.45, 0.60),  # TUNING (not in GDD)
-		"sky_mid": Color(0.78, 0.72, 0.62),  # TUNING (not in GDD)
+		"fog_color": Color("d9bc87"),  # TUNING (not in GDD)
+		"fog_begin": 34.0,  # TUNING (not in GDD)
+		"fog_end": 248.0,  # TUNING (not in GDD)
+		"fog_curve": 0.82,  # TUNING (not in GDD)
+		"fog_max": 0.91,  # TUNING (not in GDD)
+		"sky_zenith": Color("4c6196"),  # TUNING (not in GDD)
+		"sky_mid": Color("b6927f"),  # TUNING (not in GDD)
 		"body_color": Color(1.0, 0.95, 0.8, 1.0),  # TUNING (not in GDD)
 		"body_glow": Color(1.0, 0.85, 0.55, 0.7),  # TUNING (not in GDD)
-		"body_size": 0.045,  # TUNING (not in GDD)
+		"body_size": 0.058,  # TUNING (not in GDD)
 		"body_dir": Vector2(-120.0, 12.0),  # TUNING (not in GDD)
 		"stars": 0.0,  # TUNING (not in GDD)
 		"cloud_color": Color(1.0, 0.93, 0.80, 0.35),  # TUNING (not in GDD): thin bright haze bands
 		"cloud_height": 0.4,  # TUNING (not in GDD)
 		"shafts": 0.25,  # TUNING (not in GDD)
-		"light_color": Color(1.0, 0.88, 0.68),  # TUNING (not in GDD)
-		"light_energy": 1.0,  # TUNING (not in GDD)
+		"light_color": Color("ffdd91"),  # TUNING (not in GDD)
+		"light_energy": 1.18,  # TUNING (not in GDD)
 		"light_dir": Vector2(-120.0, 24.0),  # TUNING (not in GDD), from the sun
-		"ambient_color": Color(0.62, 0.60, 0.62),  # TUNING (not in GDD)
-		"ambient_energy": 0.6,  # TUNING (not in GDD)
+		"ambient_color": Color("a5a0b2"),  # TUNING (not in GDD)
+		"ambient_energy": 0.62,  # TUNING (not in GDD)
 		"wall_color": Color(0.55, 0.50, 0.44),  # TUNING (not in GDD): shadowed masonry
 		"face_tint": Color(1.06, 1.02, 0.92),  # TUNING (not in GDD)
 		"rim_color": Color(0.62, 0.57, 0.48),  # TUNING (not in GDD)
@@ -243,33 +243,33 @@ const ROWS: Dictionary = {
 		"mote_color_a": Color(1.0, 0.9, 0.6, 0.7),  # TUNING (not in GDD): light motes
 		"mote_color_b": Color(0.85, 0.78, 0.65, 0.4),  # TUNING (not in GDD): dust
 		"mote_count": 200,  # TUNING (not in GDD)
-		"mote_size": 0.05,  # TUNING (not in GDD)
+		"mote_size": 0.066,  # TUNING (not in GDD)
 		"mote_wind": Vector3(0.25, 0.08, -0.15),  # TUNING (not in GDD): hanging in the air
 		"mote_wobble": 0.5,  # TUNING (not in GDD)
 	},
 	# The Smugglers' Cove: dusk on the beach, a violet-to-amber sky and a low sun behind the cliffs, sea fog lying
 	# in the hollows and the channels, lantern light, gull feathers and sea spray drifting in off the water.
 	"cove": {
-		"fog_color": Color(0.42, 0.34, 0.40),  # TUNING (not in GDD): dusk haze over the sea
-		"fog_begin": 45.0,  # TUNING (not in GDD)
-		"fog_end": 260.0,  # TUNING (not in GDD)
-		"fog_curve": 0.6,  # TUNING (not in GDD)
-		"fog_max": 1.0,  # TUNING (not in GDD)
-		"sky_zenith": Color(0.08, 0.07, 0.17),  # TUNING (not in GDD)
-		"sky_mid": Color(0.40, 0.24, 0.30),  # TUNING (not in GDD)
+		"fog_color": Color("986072"),  # TUNING (not in GDD): dusk haze over the sea
+		"fog_begin": 26.0,  # TUNING (not in GDD)
+		"fog_end": 198.0,  # TUNING (not in GDD)
+		"fog_curve": 0.78,  # TUNING (not in GDD)
+		"fog_max": 0.97,  # TUNING (not in GDD)
+		"sky_zenith": Color("191837"),  # TUNING (not in GDD)
+		"sky_mid": Color("813b62"),  # TUNING (not in GDD)
 		"body_color": Color(1.0, 0.68, 0.40, 0.95),  # TUNING (not in GDD): the sun going down
 		"body_glow": Color(1.0, 0.50, 0.32, 0.75),  # TUNING (not in GDD)
-		"body_size": 0.07,  # TUNING (not in GDD)
+		"body_size": 0.077,  # TUNING (not in GDD)
 		"body_dir": Vector2(70.0, 5.0),  # TUNING (not in GDD): low over the cliffs
 		"stars": 0.35,  # TUNING (not in GDD): the first stars
 		"cloud_color": Color(0.30, 0.18, 0.26, 0.6),  # TUNING (not in GDD)
 		"cloud_height": 0.4,  # TUNING (not in GDD)
 		"shafts": 0.15,  # TUNING (not in GDD)
-		"light_color": Color(1.0, 0.80, 0.66),  # TUNING (not in GDD)
-		"light_energy": 1.1,  # TUNING (not in GDD)
+		"light_color": Color("ffbb7c"),  # TUNING (not in GDD)
+		"light_energy": 1.30,  # TUNING (not in GDD)
 		"light_dir": Vector2(70.0, 22.0),  # TUNING (not in GDD), from the sun
-		"ambient_color": Color(0.50, 0.48, 0.62),  # TUNING (not in GDD)
-		"ambient_energy": 0.75,  # TUNING (not in GDD)
+		"ambient_color": Color("8d80ad"),  # TUNING (not in GDD)
+		"ambient_energy": 0.72,  # TUNING (not in GDD)
 		"wall_color": Color(0.30, 0.27, 0.30),  # TUNING (not in GDD): dark cliff rock
 		"face_tint": Color(1.08, 1.04, 0.98),  # TUNING (not in GDD)
 		"rim_color": Color(0.27, 0.24, 0.28),  # TUNING (not in GDD): the sea cliffs
@@ -284,32 +284,32 @@ const ROWS: Dictionary = {
 		"mote_color_a": Color(1.0, 0.85, 0.55, 0.8),  # TUNING (not in GDD): lantern-lit spray
 		"mote_color_b": Color(0.92, 0.92, 1.0, 0.55),  # TUNING (not in GDD): gull feathers, foam
 		"mote_count": 240,  # TUNING (not in GDD)
-		"mote_size": 0.07,  # TUNING (not in GDD)
+		"mote_size": 0.083,  # TUNING (not in GDD)
 		"mote_wind": Vector3(2.2, -0.15, 0.8),  # TUNING (not in GDD): blown in off the sea
 		"mote_wobble": 1.0,  # TUNING (not in GDD)
 	},
 	# The Wrecked Fleet: storm-lit noon-dark, slate clouds, heavy rain, lightning; the wreckage glints with spilled gold.
 	"fleet": {
-		"fog_color": Color(0.24, 0.27, 0.30),  # TUNING (not in GDD): rain haze
-		"fog_begin": 35.0,  # TUNING (not in GDD)
-		"fog_end": 230.0,  # TUNING (not in GDD)
-		"fog_curve": 0.7,  # TUNING (not in GDD)
-		"fog_max": 1.0,  # TUNING (not in GDD)
-		"sky_zenith": Color(0.07, 0.08, 0.10),  # TUNING (not in GDD)
-		"sky_mid": Color(0.17, 0.19, 0.22),  # TUNING (not in GDD)
+		"fog_color": Color("48576c"),  # TUNING (not in GDD): rain haze
+		"fog_begin": 23.0,  # TUNING (not in GDD)
+		"fog_end": 172.0,  # TUNING (not in GDD)
+		"fog_curve": 0.74,  # TUNING (not in GDD)
+		"fog_max": 0.97,  # TUNING (not in GDD)
+		"sky_zenith": Color("0d192f"),  # TUNING (not in GDD)
+		"sky_mid": Color("233657"),  # TUNING (not in GDD)
 		"body_color": Color(0.85, 0.88, 0.92, 0.25),  # TUNING (not in GDD): the sun barely through the storm
 		"body_glow": Color(0.6, 0.65, 0.7, 0.3),  # TUNING (not in GDD)
-		"body_size": 0.05,  # TUNING (not in GDD)
+		"body_size": 0.058,  # TUNING (not in GDD)
 		"body_dir": Vector2(-20.0, 55.0),  # TUNING (not in GDD): high noon behind the clouds
 		"stars": 0.0,  # TUNING (not in GDD)
 		"cloud_color": Color(0.12, 0.13, 0.16, 0.95),  # TUNING (not in GDD): storm clouds
 		"cloud_height": 0.8,  # TUNING (not in GDD)
 		"shafts": 0.0,  # TUNING (not in GDD)
-		"light_color": Color(0.82, 0.82, 0.84),  # TUNING (not in GDD)
-		"light_energy": 0.95,  # TUNING (not in GDD)
+		"light_color": Color("a5caff"),  # TUNING (not in GDD)
+		"light_energy": 1.18,  # TUNING (not in GDD)
 		"light_dir": Vector2(-20.0, 40.0),  # TUNING (not in GDD)
-		"ambient_color": Color(0.42, 0.47, 0.54),  # TUNING (not in GDD)
-		"ambient_energy": 0.75,  # TUNING (not in GDD)
+		"ambient_color": Color("687e96"),  # TUNING (not in GDD)
+		"ambient_energy": 0.72,  # TUNING (not in GDD)
 		"wall_color": Color(0.26, 0.19, 0.14),  # TUNING (not in GDD): dark hull timber
 		"face_tint": Color(1.12, 1.04, 0.94),  # TUNING (not in GDD): worn deck planks
 		"rim_color": Color(0.22, 0.24, 0.26),  # TUNING (not in GDD)
@@ -324,23 +324,23 @@ const ROWS: Dictionary = {
 		"mote_color_a": Color(0.70, 0.78, 0.90, 0.55),  # TUNING (not in GDD): rain
 		"mote_color_b": Color(0.80, 0.85, 0.95, 0.4),  # TUNING (not in GDD): rain
 		"mote_count": 700,  # TUNING (not in GDD): heavy rain
-		"mote_size": 0.035,  # TUNING (not in GDD)
+		"mote_size": 0.042,  # TUNING (not in GDD)
 		"mote_wind": Vector3(3.0, -17.0, 1.5),  # TUNING (not in GDD): falling hard, blown
 		"mote_wobble": 0.1,  # TUNING (not in GDD)
 		"mote_rain": 2.2,  # TUNING (not in GDD): streaks along the fall
-		"lightning": 1.0,  # TUNING (not in GDD)
+		"lightning": 0.54,  # TUNING (not in GDD)
 		"glitter": 1.0,  # TUNING (not in GDD): spilled treasure on the sand
 	},
 	# The Maelstrom: the sea floor laid bare under a dark vortex; green-blue light through the wall of standing water;
 	# swirling mist; drifting silt and pale sea-sparks.
 	"maelstrom": {
-		"fog_color": Color(0.10, 0.24, 0.26),  # TUNING (not in GDD): green-blue water light
-		"fog_begin": 50.0,  # TUNING (not in GDD)
-		"fog_end": 330.0,  # TUNING (not in GDD): the far wall of water stays in sight
-		"fog_curve": 0.6,  # TUNING (not in GDD)
-		"fog_max": 0.95,  # TUNING (not in GDD)
-		"sky_zenith": Color(0.01, 0.02, 0.04),  # TUNING (not in GDD): the eye of the vortex
-		"sky_mid": Color(0.06, 0.14, 0.17),  # TUNING (not in GDD)
+		"fog_color": Color("164858"),  # TUNING (not in GDD): green-blue water light
+		"fog_begin": 30.0,  # TUNING (not in GDD)
+		"fog_end": 312.0,  # TUNING (not in GDD): the far wall of water stays in sight
+		"fog_curve": 0.76,  # TUNING (not in GDD)
+		"fog_max": 0.90,  # TUNING (not in GDD)
+		"sky_zenith": Color("030e29"),  # TUNING (not in GDD): the eye of the vortex
+		"sky_mid": Color("0e3247"),  # TUNING (not in GDD)
 		"body_color": Color(0.7, 0.95, 0.9, 0.0),  # TUNING (not in GDD): no sun
 		"body_glow": Color(0.3, 0.8, 0.75, 0.0),  # TUNING (not in GDD)
 		"body_size": 0.04,  # TUNING (not in GDD)
@@ -349,11 +349,11 @@ const ROWS: Dictionary = {
 		"cloud_color": Color(0.16, 0.30, 0.33, 0.9),  # TUNING (not in GDD): the vortex's cloud arms
 		"cloud_height": 0.7,  # TUNING (not in GDD)
 		"shafts": 0.0,  # TUNING (not in GDD)
-		"light_color": Color(0.55, 0.90, 0.85),  # TUNING (not in GDD): light through the water
-		"light_energy": 1.0,  # TUNING (not in GDD)
+		"light_color": Color("6df6ec"),  # TUNING (not in GDD): light through the water
+		"light_energy": 1.18,  # TUNING (not in GDD)
 		"light_dir": Vector2(150.0, 34.0),  # TUNING (not in GDD)
-		"ambient_color": Color(0.30, 0.50, 0.55),  # TUNING (not in GDD)
-		"ambient_energy": 0.85,  # TUNING (not in GDD)
+		"ambient_color": Color("4d7e9c"),  # TUNING (not in GDD)
+		"ambient_energy": 0.79,  # TUNING (not in GDD)
 		"wall_color": Color(0.16, 0.24, 0.26),  # TUNING (not in GDD): scoured rock
 		"face_tint": Color(1.06, 1.10, 1.08),  # TUNING (not in GDD)
 		"rim_color": Color(0.14, 0.30, 0.33),  # TUNING (not in GDD): under the water wall
@@ -368,7 +368,7 @@ const ROWS: Dictionary = {
 		"mote_color_a": Color(0.45, 1.0, 0.85, 0.8),  # TUNING (not in GDD): sea-sparks
 		"mote_color_b": Color(0.6, 0.7, 0.65, 0.45),  # TUNING (not in GDD): silt
 		"mote_count": 300,  # TUNING (not in GDD)
-		"mote_size": 0.06,  # TUNING (not in GDD)
+		"mote_size": 0.076,  # TUNING (not in GDD)
 		"mote_wind": Vector3(-2.5, 0.3, 2.5),  # TUNING (not in GDD): carried round by the whirl
 		"mote_wobble": 1.2,  # TUNING (not in GDD)
 		"vortex": 1.0,  # TUNING (not in GDD)

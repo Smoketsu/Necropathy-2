@@ -22,6 +22,10 @@
 ## through DebugCheats, between ticks.
 extends Node3D
 
+## The light batches belong to the terrain and retire with it.
+const StageLights := preload("res://scripts/view/stage_lights.gd")
+## Stage's projected contacts and decorative illumination.
+var lights: StageLights
 ## Builds the models for small scatter and rims together.
 const Detail := preload("res://scripts/view/clutter_models.gd")
 ## Stage-specific scenery shared by the mesh and clutter passes.
@@ -436,6 +440,7 @@ func _apply_settings() -> void:
 	fx.effects_enabled = bool(st["effects"])
 	atmo.apply(sim.stage, _atmo_full(), shot.no_fog or web_lite)
 	atmo.terrain_params(terrain_mat, sim.ground.rim_start)
+	lights.enable(_atmo_full())
 	var on: bool = bool(st["models"])
 	models_node.visible = on
 	models_node.warder = bool(st["warder"])
@@ -604,6 +609,9 @@ func _process(delta: float) -> void:
 	_camera(m, cam_right, delta)
 	landmarks.follow(view_pos)
 	atmo.update(cam, delta)
+	lights.follow(view_pos, cam.global_position, sim.swarm)
+	if not web_lite:
+		terrain_mat.set_shader_parameter("rider", view_pos)
 	if shot.path != "":
 		shot.update(self, cam, delta)
 
@@ -813,9 +821,19 @@ func _build_terrain() -> void:
 	prop_clutter = Node3D.new()  # the clutter kinds that are 3D props (shown while models are on)
 	terrain_root.add_child(prop_clutter)
 	var detail := Detail.new(sim, prop_clutter, landmarks, hs)
+	lights = StageLights.new()
+	terrain_root.add_child(lights)
+	if not web_lite:
+		detail.lights = lights
+		lights.terrain = mat
+		lights.setup(hs, q, atmo.sun.transform.basis.z, StageLights.D.LOOK[sim.stage.id][2])
+		for site: Dictionary in landmarks.sites:
+			var frame: Transform3D = site.frame
+			lights.register(landmarks.kit[0][site.slot], frame.origin, frame.basis.x.length())
 	var billboard: Shader = load("res://shaders/billboard.gdshader")
 	clutter_swapped = Clutter.build(terrain_root, g, billboard, prop_clutter, sim.stage["clutter"], trails, landmarks, detail)
 	clutter_swapped.append_array(FeatureProps.build(terrain_root, g, billboard, sim.stage.get("lip_props", []), trails, landmarks, detail))
+	lights.enable(_atmo_full())
 	landmarks.follow(sim.motor.pos)
 	Detail.toggle(prop_clutter, clutter_swapped, true)
 	atmo.build_water_wall(terrain_root, g)  # the Maelstrom's wall of standing water

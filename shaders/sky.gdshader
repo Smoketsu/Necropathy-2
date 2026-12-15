@@ -58,7 +58,7 @@ void sky() {
 		// Clouds: a flat layer projected on the sky (no azimuth seam), stretched along x into bands.
 		vec2 cp = EYEDIR.xz / (e + 0.12);
 		float band = vnoise(vec2(cp.x * 1.2 + TIME * 0.01, cp.y * 4.0)) * 0.65 + vnoise(vec2(cp.x * 3.1 - TIME * 0.015, cp.y * 9.0 + 5.0)) * 0.35;
-		float cl = smoothstep(0.5, 0.75, band) * smoothstep(cloud_height, cloud_height * 0.3, e) * smoothstep(0.0, 0.06, e) * cloud_color.a;
+		float cl = smoothstep(0.5, 0.75, band) * (1.0 - smoothstep(cloud_height * 0.3, cloud_height, e)) * smoothstep(0.0, 0.06, e) * cloud_color.a;
 		// Stars: a sparse hashed field on 3D cells of the direction, faint near the horizon.
 		if (stars > 0.0 && e > 0.0) {
 			vec3 sc = floor(EYEDIR * 220.0);
@@ -84,13 +84,13 @@ void sky() {
 			float rr = 1.0 - e;
 			vec2 sp = vec2(cos(ang), sin(ang)) * (1.5 + rr * 5.0);
 			float arms = 0.5 + 0.5 * sin(ang * 3.0 + rr * 4.0) * 0.6 + (vnoise(sp * 1.7) - 0.5) * 0.8;
-			float vk = smoothstep(0.45, 0.85, arms) * smoothstep(0.02, 0.2, e) * smoothstep(1.0, 0.75, e) * vortex;
+			float vk = smoothstep(0.45, 0.85, arms) * smoothstep(0.02, 0.2, e) * (1.0 - smoothstep(0.75, 1.0, e)) * vortex;
 			col = mix(col, cloud_color.rgb * (0.8 + 0.6 * rr), vk);
 			col = mix(col, zenith_color, smoothstep(0.82, 0.97, e) * vortex);
 		}
 		// Lightning: the whole sky lights for a moment, brightest overhead.
 		col += vec3(0.75, 0.82, 1.0) * flash * (0.35 + 0.65 * smoothstep(0.0, 0.5, e));
-		float disc = smoothstep(body_size, body_size * 0.8, d);
+		float disc = 1.0 - smoothstep(body_size * 0.88, body_size, d);
 		col = mix(col, body_color.rgb, disc * body_color.a * (1.0 - cl * 0.7));
 	}
 	COLOR = col;
