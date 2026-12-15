@@ -18,7 +18,8 @@
 ##     (a model without one of them skips that set). A ghost warrior plays its attack timed from its
 ##     own attack timer, so the authored hit frame lands on the sim's slash tick; a recruit or
 ##     footman touching the necromancer plays its attack over and over (JAB_PERIOD).
-## Enemy crowds also bake a far level of detail of every pose (CrowdLod: about a third of the
+## Black Tide crews share one mesh per distance and a texture of joint poses.
+## Other enemy crowds also bake a far level of detail of every pose (CrowdLod: about a third of the
 ## triangles) and draw an instance from it beyond LOD_DISTANCE of the camera.
 ## A figure that stands plays its authored idle (baked frames for the crowds).
 ## Reactions, all made from the sim's plain data between frames: an enemy model whose HP dropped
@@ -107,6 +108,8 @@ var seen_kind: PackedInt32Array = PackedInt32Array()
 var flash_at: PackedFloat32Array = PackedFloat32Array()
 ## View time each slot's jabbing began (its attack clip loops from here; < 0 = not jabbing), s.
 var jab_start: PackedFloat32Array = PackedFloat32Array()
+## Time of a timed crew strike in view seconds, so its recovery finishes after the warning clears.
+var strike_at: PackedFloat32Array = PackedFloat32Array()
 ## Process frame of the last begin() (a gap means the models were switched off: forget the slots).
 var last_frame: int = -10
 ## Crowd key of each pooled corpse ("" = a free slot; index = corpse slot, 0..CORPSE_CAP-1).
@@ -165,6 +168,7 @@ func _init() -> void:
 	flash_at.resize(C.ALIVE_CAP)
 	jab_start.resize(C.ALIVE_CAP)
 	jab_start.fill(-1.0)
+	strike_at.resize(C.ALIVE_CAP)
 	c_key.resize(FX.CORPSE_CAP)
 	c_pos.resize(FX.CORPSE_CAP)
 	c_yaw.resize(FX.CORPSE_CAP)
@@ -174,13 +178,13 @@ func _init() -> void:
 	c_born.resize(FX.CORPSE_CAP)
 
 
-## Desktop prewarms every pose. Web uses _crowd's first-use cache so the single browser
+## Desktop prewarms Act I. Act II batches are built on demand. Web uses _crowd's first-use cache so the single browser
 ## thread can display the world before baking units that may never appear in this run.
 func _ready() -> void:
 	if OS.has_feature("web"):
 		return
 	for km: Array in MD.ENEMY_MODELS.values():
-		if km[1] == "baked" and not crowds.has(km[0]):
+		if km[1] == "baked" and not String(km[0]).begins_with(MD.TIDE) and not crowds.has(km[0]):
 			crowds[km[0]] = _bake(km[0], C.ALIVE_CAP)
 
 
@@ -284,8 +288,8 @@ func put_player(m: NecroMotor, p: Vector3, taken: float, cast: bool = false) -> 
 ## necromancer at `toward` (they always advance on it) and jab at it while touching it; a skinned
 ## one faces its own motion. A drop in the slot's HP since the last frame flashes it; a new
 ## enemy in a slot that held a model enemy means that one died (a corpse). `slam_in`: seconds
-## until its slam goes off (-1 = none winding up; Sir Alaric's Hammerfall plays its attack from it).
-func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3, slam_in: float = -1.0) -> bool:
+## until impact (-1 if there is no warning). A nonzero heading locks the crowd model to its shield or lane.
+func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3, slam_in: float = -1.0, heading: Vector2 = Vector2.ZERO) -> bool:
 	var km: Array = kind_model[sw.kind[i]]
 	if km.is_empty():
 		return false
@@ -295,6 +299,7 @@ func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3, slam_in: flo
 		seen_gen[i] = sw.gen[i]
 		flash_at[i] = -1e9
 		jab_start[i] = -1.0
+		strike_at[i] = -1e9
 	elif sw.hp[i] < seen_hp[i]:
 		flash_at[i] = view_t
 	seen_hp[i] = sw.hp[i]
@@ -305,13 +310,15 @@ func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3, slam_in: flo
 	var path: String = km[0]
 	var to: Vector2 = Vector2(toward.x - p.x, toward.z - p.z)
 	if km[1] == "skinned":
+		if int(skinned_used.get(path, 0)) >= MD.SKINNED_CAP:
+			return false
 		slot_yaw[i] = _put_skinned(path, p, to, km[2], flash, slam_in)
 		return true
 	var want: float = _yaw_of(to) if to.length() > 0.01 else slot_yaw[i]
 	if slot_gen[i] != sw.gen[i]:
 		slot_gen[i] = sw.gen[i]
 		slot_yaw[i] = want
-	slot_yaw[i] = lerp_angle(slot_yaw[i], want, turn_k)
+	slot_yaw[i] = _yaw_of(heading) if not heading.is_zero_approx() else lerp_angle(slot_yaw[i], want, turn_k)
 	# A jab while it touches the necromancer (the sim's contact test, with a little slack): its attack
 	# clip, once every JAB_PERIOD from the moment it touched (so a crowd does not jab in step); a clip
 	# under way when it lets go plays to its end.
@@ -333,6 +340,15 @@ func put_enemy(sw: EnemySwarm, i: int, p: Vector3, toward: Vector3, slam_in: flo
 			jab_start[i] = -1.0
 	elif not touching:
 		jab_start[i] = -1.0
+	# A ranged or charged attack plays at its authored speed, independently of contact jabs.
+	if c.has("atlas"):
+		var clip: Array = c["sets"][MD.ATTACK_ANIM]
+		var hit: float = float(clip[2]) * MD.CONTACT_PHASE
+		if slam_in >= 0.0 and slam_in <= hit:
+			strike_at[i] = view_t + slam_in
+		var elapsed: float = view_t - strike_at[i] + hit
+		if elapsed >= 0.0 and elapsed < float(clip[2]):
+			pose = _clip_frame(clip, elapsed, false)
 	if pose < 0 and sw.speed[i] <= MD.STAND_SPEED:
 		pose = _idle_frame(c, i)  # stopped (a windup): the idle
 	_put_crowd(path, C.ALIVE_CAP, p, Basis(Vector3.UP, slot_yaw[i]).scaled(Vector3.ONE * MD.MODEL_SCALE * float(km[2])),
@@ -581,6 +597,9 @@ func _put_crowd(path: String, cap: int, p: Vector3, b: Basis, rate: float, slot:
 		f = pose
 	elif rate <= 0.0:
 		f = c["stand"]
+	if c.has("atlas"):
+		custom.a = float(f)
+		f = 0
 	var used: Array = c["used"]
 	var mm: MultiMesh = c["frames"][f]
 	if not (c["far"] as Array).is_empty() and p.distance_squared_to(cam_pos) > MD.LOD_DISTANCE * MD.LOD_DISTANCE:
@@ -603,8 +622,6 @@ func _put_skinned(path: String, p: Vector3, to: Vector2, size: float, flash: flo
 	var pool: Array = skinned.get(path, [])
 	skinned[path] = pool
 	var n: int = int(skinned_used.get(path, 0))
-	if n >= MD.SKINNED_CAP:
-		return _yaw_of(to)
 	if n >= pool.size():
 		var root: Node3D = _instance(path)
 		pool.append({"root": root, "tree": _tree(root, false), "yaw": _yaw_of(to), "prev": p, "loco": 0.0, "atk_end": -1e9, "mat": _glow_material(root)})
@@ -700,7 +717,9 @@ func _instance(path: String) -> Node3D:
 		if ap.has_animation(looped):
 			ap.get_animation(looped).loop_mode = Animation.LOOP_LINEAR
 	ap.play(MD.WALK_ANIM)
-	if not stops.has(path) and not MD.HEROES.values().has(path):
+	if path.begins_with(MD.TIDE):
+		stops[path] = PackedFloat32Array([0.0, ap.current_animation_length * 0.5])
+	elif not stops.has(path) and not MD.HEROES.values().has(path):
 		var skel := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 		var length: float = ap.current_animation_length
 		var gaps := PackedFloat32Array()
@@ -757,13 +776,6 @@ func _bake(path: String, cap: int) -> Dictionary:
 		var bone: int = skin.get_bind_bone(b)
 		bind_bone.append(bone if bone >= 0 else skel.find_bone(skin.get_bind_name(b)))
 	var length: float = ap.get_animation(MD.WALK_ANIM).length
-	var mat: Material = _crowd_material(mi.get_active_material(0) as StandardMaterial3D, "res://shaders/crowd_model.gdshader")
-	var frames: Array = []
-	# The same poses with fewer triangles for distant crowds.
-	var far: Array = []
-	var cluster: PackedInt32Array = CrowdLod.clusters(verts, MD.LOD_CELL)
-	var far_tris: PackedInt32Array = CrowdLod.far_triangles(src[Mesh.ARRAY_INDEX], cluster)
-	var far_map: PackedInt32Array = CrowdLod.remap(far_tris, verts.size())
 	var sets: Dictionary = {MD.WALK_ANIM: [0, MD.BAKE_FRAMES, length]}
 	var poses: Array = []  # [animation, time s] of every frame, in frame order
 	for f in MD.BAKE_FRAMES:
@@ -776,6 +788,15 @@ func _bake(path: String, cap: int) -> Dictionary:
 		sets[extra[0]] = [poses.size(), cnt, al]
 		for f in cnt:
 			poses.append([extra[0], al * float(f) / float(cnt if extra[2] else cnt - 1)])
+	if path.begins_with(MD.TIDE):
+		return _tide_batch(root, mi, bind_bone, to_root, poses, sets, cap)
+	var mat: Material = _crowd_material(mi.get_active_material(0) as StandardMaterial3D, "res://shaders/crowd_model.gdshader")
+	var frames: Array = []
+	# The same poses with fewer triangles for distant crowds.
+	var far: Array = []
+	var cluster: PackedInt32Array = CrowdLod.clusters(verts, MD.LOD_CELL)
+	var far_tris: PackedInt32Array = CrowdLod.far_triangles(src[Mesh.ARRAY_INDEX], cluster)
+	var far_map: PackedInt32Array = CrowdLod.remap(far_tris, verts.size())
 	for pose: Array in poses:
 		if ap.current_animation != pose[0]:
 			ap.play(pose[0])
@@ -829,6 +850,58 @@ func _bake(path: String, cap: int) -> Dictionary:
 			_crowd_material(mi.get_active_material(0) as StandardMaterial3D, "res://shaders/crowd_corpse.gdshader"))
 	crowd["corpse_used"] = 0
 	return crowd
+
+
+## Rigid Black Tide crews. Store just three affine rows per joint per pose.
+## One near and one simplified batch per kind, irrespective of animation phase.
+func _tide_batch(root: Node3D, mi: MeshInstance3D, bones: PackedInt32Array, to_root: Transform3D,
+		poses: Array, sets: Dictionary, cap: int) -> Dictionary:
+	var ap: AnimationPlayer = _anim(root)
+	var skel := mi.get_node(mi.skeleton) as Skeleton3D
+	var atlas := Image.create(bones.size() * 3, poses.size(), false, Image.FORMAT_RGBAF)
+	for f in poses.size():
+		var pose: Array = poses[f]
+		if ap.current_animation != pose[0]:
+			ap.play(pose[0])
+		ap.seek(float(pose[1]), true)
+		for j in bones.size():
+			var t: Transform3D = to_root * skel.get_bone_global_pose(bones[j]) * mi.skin.get_bind_pose(j)
+			for axis in 3:
+				atlas.set_pixel(j * 3 + axis, f, Color(t.basis.x[axis], t.basis.y[axis], t.basis.z[axis], t.origin[axis]))
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/tide.gdshader")
+	mat.set_shader_parameter("poses", ImageTexture.create_from_image(atlas))
+	mat.set_shader_parameter("albedo_tex", (mi.get_active_material(0) as StandardMaterial3D).albedo_texture)
+	mat.set_shader_parameter("flash_color", FX.HIT_FLASH_COLOR)
+	mat.set_shader_parameter("rim_color", MD.ELITE_RIM_COLOR)
+	mat.set_shader_parameter("rim_power", MD.ELITE_RIM_POWER)
+	var arrays: Array = mi.mesh.surface_get_arrays(0)
+	var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var joints: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var stride: int = joints.size() / tags.size()
+	for i in tags.size():
+		# Use Godot's imported bind order even if it differs from the original GLB.
+		tags[i].x = float(joints[i * stride])
+	arrays[Mesh.ARRAY_TEX_UV2] = tags
+	arrays[Mesh.ARRAY_BONES] = null
+	arrays[Mesh.ARRAY_WEIGHTS] = null
+	arrays[Mesh.ARRAY_TANGENT] = null
+	var near_mesh: ArrayMesh = _mesh(arrays, mat)
+	# Fine trim is tagged per face. Leave the silhouette and articulated joints intact.
+	var simple := PackedInt32Array()
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for i in indices.size():
+		if tags[indices[i]].y < 0.5:
+			simple.append(indices[i])
+	var far_mesh: ArrayMesh = near_mesh
+	if simple.size() < indices.size():
+		arrays[Mesh.ARRAY_INDEX] = simple
+		far_mesh = _mesh(arrays, mat)
+	root.queue_free()
+	return {"atlas": true, "frames": [_multimesh(near_mesh, cap, null)], "used": [0],
+			"far": [_multimesh(far_mesh, cap, null)], "far_used": [0], "sets": sets,
+			"length": sets[MD.WALK_ANIM][2], "stand": 0,
+			"corpse": _multimesh(far_mesh, FX.CORPSE_CAP, null), "corpse_used": 0}
 
 
 ## A static mesh of one surface from `arrays`, drawn with `mat`.

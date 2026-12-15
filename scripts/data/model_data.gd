@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Reduced rigs, authored looking toward +Z. The view turns them toward -Z.
 const CAST: String = "res://assets/models/cast/"  # GDD §11
+## Rigid Black Tide rigs facing -Z. UV2 marks removable detail.
+const TIDE: String = "res://assets/models/tide/"  # GDD §11
 ## Character ID to gameplay model. Unknown future heroes use their own billboard.
 const HEROES: Dictionary = {
 	"gravecaller": CAST + "gravecaller.glb",
@@ -47,6 +49,26 @@ const ENEMY_MODELS: Dictionary = {
 	# 1.333 × Sir Alaric's 3.0 m model = 4.0 m, twice the necromancer's 2.0 m (owner request Dec 1,
 	# 2026: "a much exaggerated scale, maybe 2x what the necromancer is"; was BOSS_SCALE).
 	"alaric": ["res://assets/models/sir_alaric_rigged.glb", "skinned", 1.333, Color.WHITE, 0.0],  # TUNING (not in GDD)
+	# Act II crews, elites and bosses. Sizes and gold tint are TUNING (not in GDD).
+	"deckhand": [TIDE + "deckhand.glb", "baked", 0.8, Color.WHITE, 0.0],
+	"musketeer": [TIDE + "musketeer.glb", "baked", 0.78, Color.WHITE, 0.0],
+	"gunnery_mate": [TIDE + "gunnery_mate.glb", "baked", 0.86, Color.WHITE, 0.0],
+	"powder_runner": [TIDE + "powder_runner.glb", "baked", 0.83, Color.WHITE, 0.0],
+	"boarding_bruiser": [TIDE + "boarding_bruiser.glb", "baked", 1.1, Color.WHITE, 0.0],
+	"boatswain": [TIDE + "boatswain.glb", "baked", 0.9, Color.WHITE, 0.0],
+	"swashbuckler": [TIDE + "swashbuckler.glb", "baked", 0.91, Color.WHITE, 0.0],
+	"voodoo_navigator": [TIDE + "voodoo_navigator.glb", "baked", 0.94, Color.WHITE, 0.0],
+	"elite_bruiser": [TIDE + "elite_bruiser.glb", "baked", 1.2, Color(1.0, 0.88, 0.55), 1.0],
+	"elite_runner": [TIDE + "elite_runner.glb", "baked", 1.0, Color(1.0, 0.88, 0.55), 1.0],
+	"hull_crab": [TIDE + "hull_crab.glb", "baked", 1.0, Color.WHITE, 0.0],
+	"reef_shark": [TIDE + "reef_shark.glb", "baked", 1.0, Color.WHITE, 0.0],
+	"ghost_longboat": [TIDE + "ghost_longboat.glb", "baked", 1.0, Color.WHITE, 0.0],
+	"crow": [TIDE + "crow.glb", "skinned", 1.75, Color.WHITE, 0.0],
+	"marrec": [TIDE + "marrec.glb", "skinned", 1.85, Color.WHITE, 0.0],
+	"vandermere": [TIDE + "vandermere.glb", "skinned", 1.95, Color.WHITE, 0.0],
+	"gorran": [TIDE + "gorran.glb", "skinned", 1.26, Color.WHITE, 0.0],
+	"ghost_bosun": [TIDE + "ghost_bosun.glb", "skinned", 1.18, Color.WHITE, 0.0],
+	"hollow_eye": [TIDE + "hollow_eye.glb", "skinned", 1.14, Color.WHITE, 0.0],
 }
 ## Weapon ID to [base mesh ID, evolution mesh ID, base scale, evolved scale, evolved rim].
 ## Scales multiply the authored dimensions, including the hover gap. TUNING (not in GDD).
@@ -150,6 +172,12 @@ const ATTACK_HIT: Dictionary = {  # TUNING (not in GDD)
 	"res://assets/models/cathedral_guardian_rigged.glb": 0.2,
 	"res://assets/models/vael_rigged.glb": 0.2,
 	"res://assets/models/seraphine_rigged.glb": 0.2,
+	TIDE + "crow.glb": 0.5,
+	TIDE + "marrec.glb": 0.5,
+	TIDE + "vandermere.glb": 0.5,
+	TIDE + "gorran.glb": 0.5,
+	TIDE + "ghost_bosun.glb": 0.5,
+	TIDE + "hollow_eye.glb": 0.5,
 }
 ## Cross-fade between a skinned figure's idle and walk, s.
 const ANIM_BLEND: float = 0.12  # TUNING (not in GDD), coordinator brief: about 0.1-0.15 s
@@ -167,8 +195,8 @@ const LOD_CELL: float = 0.04  # TUNING (not in GDD), owner brief: about 25-35% o
 ## Distance from the camera beyond which a crowd enemy draws its far level of detail, m (a 1.8 m
 ## footman is about 37 px tall there at 1280×720 and 70° FOV).
 const LOD_DISTANCE: float = 25.0  # TUNING (not in GDD)
-## Most instances of a skinned enemy model drawn at once (Sir Alaric is alone; a spare for safety).
-const SKINNED_CAP: int = 2  # TUNING (not in GDD)
+## Skinned instances per kind, allocated on demand. Roster previews stage three minibosses.
+const SKINNED_CAP: int = 3  # TUNING (not in GDD)
 
 ## Ground speed at which the walk plays at its authored rate, m/s (a stride of the 2.333 s cycle).
 const WALK_REF_SPEED: float = 4.5  # TUNING (not in GDD), the recruit's walking speed

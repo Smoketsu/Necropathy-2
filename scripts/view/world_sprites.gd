@@ -152,10 +152,20 @@ func update(sim: Sim, delta: float, cam_right: Vector3, player_flip: float, effe
 			continue
 		var ep := Vector3(sw.xs[i], sw.ys[i], sw.zs[i])
 		var slam_in: float = -1.0  # seconds until its slam goes off (Sir Alaric's model times its hammer by it)
-		var kit := sim.spawner.behaviours[sw.kind[i]] as CovenantKit
-		if kit != null and kit.mode[i] == CovenantKit.SLAM_WARN:
+		var behavior: EnemyBehavior = sim.spawner.behaviours[sw.kind[i]]
+		var kit := behavior as CovenantKit
+		var heading := Vector2.ZERO
+		if models != null and E.KINDS[sw.kind[i]].get("act", "") == "black_tide":
+			slam_in = _tide_hit(behavior, i)
+			# Keep the shell and the charging crew aligned with the actual danger arc or lane.
+			if behavior is ShieldKit:
+				var shield := behavior as ShieldKit
+				heading = Vector2(shield.face_x[i], shield.face_z[i])
+			elif kit != null and kit.mode[i] in [CovenantKit.AIM, CovenantKit.CHARGE_WARN, CovenantKit.CHARGE]:
+				heading = Vector2(kit.dir_x[i], kit.dir_z[i])
+		elif kit != null and kit.mode[i] == CovenantKit.SLAM_WARN:
 			slam_in = kit.timer[i]
-		if models != null and models.put_enemy(sw, i, ep, m.pos, slam_in):
+		if models != null and models.put_enemy(sw, i, ep, m.pos, slam_in, heading):
 			continue
 		var spr: String = E.KINDS[sw.kind[i]]["sprite"]
 		_put("e:" + spr, spr, sprite_shader, C.ALIVE_CAP, 1.0, ep, 1.0 if (m.pos - ep).dot(cam_right) >= 0.0 else -1.0)
@@ -258,3 +268,28 @@ func _make(path: String, shader: Shader, count: int, scale: float) -> MultiMesh:
 	mi.custom_aabb = AABB(Vector3(-200, -100, -200), Vector3(400, 300, 400))  # instances roam the whole map
 	add_child(mi)
 	return mmesh
+
+
+## Seconds to a Black Tide strike, read from the same timers as the warnings.
+## Moving barrages have independent marks. Use the earliest pending impact.
+static func _tide_hit(behavior: EnemyBehavior, i: int) -> float:
+	if behavior is KegKit:
+		return (behavior as KegKit).fuse_left[i]
+	if behavior is HolyGroundKit:
+		var caster := behavior as HolyGroundKit
+		return caster.timer[i] if caster.mode[i] == HolyGroundKit.AIM else -1.0
+	var kit := behavior as CovenantKit
+	if kit == null:
+		return -1.0
+	if kit.mode[i] in [CovenantKit.AIM, CovenantKit.CHARGE_WARN, CovenantKit.SLAM_WARN, TideMinibossKit.BARRAGE]:
+		return kit.timer[i]
+	var next: float = INF
+	if kit is BossKit:
+		for strike: Dictionary in (kit as BossKit).strikes:
+			if float(strike["warn"]) > 0.0:
+				next = minf(next, float(strike["warn"]))
+	elif kit is TideMinibossKit:
+		for time: float in (kit as TideMinibossKit).st:
+			if time > 0.0:
+				next = minf(next, time)
+	return next if is_finite(next) else -1.0

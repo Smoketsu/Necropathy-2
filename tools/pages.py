@@ -1,6 +1,6 @@
 """Prepare a Godot 4.3 Web export for Pages. Run from the project root with
 python3 tools/pages.py build/web ../web
-The two content-addressed parts fit under 12 MiB each on this release.
+Content-addressed parts stay below 12 MiB each.
 Copy only the generated index.html and new parts if the engine is unchanged.
 """
 import hashlib

@@ -186,12 +186,18 @@ jump) and the Powder Hauler (spills four Powder Runners). The minibosses (`TideM
 move to the Cathedral Guardian's charge or slam: Bosun Gorran's Keg Toss (five discs on and around the necromancer),
 Old Hollow-Eye's Tentacle Lash (a 28 m lane from him through the necromancer) and the Ghost Bosun's Whistle (seven
 marks round the necromancer, a drowned deckhand climbing out of each). Captain Crow, Admiral Marrec and Captain
-Vandermere fight with Sir Alaric's kit (`PlaceholderBossKit`) until their own kits land. `--act=2` plays Act II in the autotest and the view (`--stage=` /
-Until the pirate kinds are built, Act II's timeline (`spawn_tide_data.gd`) fields the
-Covenant's kinds with Act II's pacing (one placeholder row per role); Captain Crow, Admiral Marrec and Captain
-Vandermere have their own kits (below, "Act II's captains"); its minibosses (Bosun Gorran, Old Hollow-Eye, the Ghost
-Bosun) use the Cathedral Guardian's charge and slam. `--act=2` plays Act II in the autotest and the view (`--stage=` /
-`--stages=` are positions in the act); the debug menu has a row of stage buttons per act; the Web page takes `?act=2`.
+Vandermere each have their own boss fight.
+
+With Models enabled, all 19 Black Tide enemies appear as animated figures. The 13 crew and creature
+types share a joint pose texture per kind. The three minibosses and three captains use independent
+skeletons. Turn Models off to use the original sprites. Attack timing and facing come from the
+existing warning and shield data. The simulation and progression are unchanged.
+
+For an immediate Web playtest use `?act=2&stage=1`, `?act=2&stage=2` or `?act=2&stage=3`.
+Use the plain URL for normal progression. To rebuild the meshes, install NumPy, SciPy and Pillow,
+then run `python3 tools/models/build_tide.py` and `godot --headless --import`. Run
+`godot --headless --script res://scripts/test/tide_check.gd` to check all clips, near and distant
+crowds, boss attacks and deaths at the enemy cap. Its timing covers CPU view submission only.
 
 ## Sound
 

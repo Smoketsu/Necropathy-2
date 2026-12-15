@@ -15,3 +15,6 @@ __pycache__/
 assets/models/cast/*.png*
 assets/models/atelier/*/*.png*
 assets/models/atelier/*/*.glb.import
+
+# Palette images extracted from embedded Black Tide textures.
+assets/models/tide/*.png*
